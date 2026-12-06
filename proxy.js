@@ -4,6 +4,7 @@ import {
   BRAVE_ACCESS_COOKIE_VALUE,
   isAllowedBrowserRequest
 } from "./src/browser-access.js";
+import { getPageSecurityPolicy } from "./src/page-security.js";
 
 export function proxy(request) {
   const pathname = request.nextUrl.pathname;
@@ -31,7 +32,10 @@ export function proxy(request) {
     "next",
     `${request.nextUrl.pathname}${request.nextUrl.search}`
   );
-  return NextResponse.redirect(challengeUrl, 307);
+  const response = NextResponse.redirect(challengeUrl, 307);
+  response.headers.set("Cache-Control", "no-store");
+  response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+  return response;
 }
 
 export const config = {

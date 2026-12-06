@@ -91,7 +91,7 @@ export function CartoonCard({
   }
 
   return (
-    <article className={"movie-card series-card series-card-tv" + (isMovie ? " cartoon-movie-card" : " cartoon-series-card")}>
+    <article className={"movie-card situla-card-surface series-card series-card-tv" + (isMovie ? " cartoon-movie-card" : " cartoon-series-card")}>
       <Link
         href={href}
         className="media-open-button block w-full text-left"

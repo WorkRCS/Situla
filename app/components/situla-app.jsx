@@ -329,7 +329,7 @@ const MovieCard = memo(function MovieCard({ movie, onOpen, onSave, saved, naviga
   );
 
   return (
-    <article className="movie-card">
+    <article className="movie-card situla-card-surface">
       <button
         type="button"
         onClick={handleOpen}
@@ -345,6 +345,8 @@ const MovieCard = memo(function MovieCard({ movie, onOpen, onSave, saved, naviga
         onClick={() => onSave(movie)}
         className={"save-button" + (saved ? " saved" : "")}
         aria-label={saved ? "Remove from saved list" : "Save movie"}
+        aria-pressed={Boolean(saved)}
+        title={saved ? "Remove from saved list" : "Save movie"}
       >
         <Icon name={saved ? "check" : "bookmark"} size={15} />
       </button>
@@ -551,7 +553,7 @@ const SeriesCard = memo(function SeriesCard({ item, kind, onOpen, onSave, saved 
   );
 
   return (
-    <article className={"movie-card series-card series-card-" + kind + (cardClassName ? " " + cardClassName : "")}>
+    <article className={"movie-card situla-card-surface series-card series-card-" + kind + (cardClassName ? " " + cardClassName : "")}>
       <button
         type="button"
         onClick={handleOpen}
