@@ -57,7 +57,7 @@ test("search popup and its input preserve the original portal and interaction be
   assert.match(app, /createPortal\([\s\S]*className="search-overlay"/);
   assert.match(app, /role="dialog" aria-modal="true"/);
   assert.match(app, /className="header-search-shortcut"/);
-  assert.match(app, /className="search-filter-toggle"/);
+  assert.match(app, /className=\{"search-filter-toggle"/);
   assert.match(design, /\.search-dialog/);
   assert.match(design, /\.suggestion-item/);
 });
