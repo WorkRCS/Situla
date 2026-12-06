@@ -54,7 +54,12 @@ export default function BrowserCheckPage() {
     }
 
     verifyBrave();
-    return (
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  return (
     <main className="browser-check-page">
       <section className="browser-check-card" aria-labelledby="browser-check-title">
         <div className="browser-check-mark" aria-hidden="true">S</div>
