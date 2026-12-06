@@ -132,7 +132,8 @@ test("Kids Home keeps its hero and only one vertical mixed Discover More feed", 
   assert.equal(kidsHome.includes("media-row"), false);
   assert.ok(cartoons.includes('const homeView = view === "kidsHome";'));
   assert.ok(cartoons.includes('const mixedView = view === "cartoons";'));
-  assert.ok(cartoons.includes('limit: "5"'));
+  assert.ok(cartoons.includes('limit: "48"'));
+  assert.ok(cartoons.includes("items.slice(0, visibleCount).map"));
 });
 
 
@@ -199,7 +200,8 @@ test("Cartoon listing pages use the same responsive catalogue frame and Movie/TV
   assert.equal(catalog.includes("SITULA KIDS · APPROVED CATALOGUE"), false);
   assert.equal(catalog.includes("Random</option>"), false);
   assert.ok(catalog.includes("listingSentinelRef"));
-  assert.ok(catalog.includes('limit: "5"'));
+  assert.ok(catalog.includes('limit: "48"'));
+  assert.ok(catalog.includes("items.slice(0, visibleCount).map"));
   assert.ok(css.includes(".catalog-infinite-sentinel"));
   assert.ok(css.includes("@media (max-width:767px)"));
   for (const token of ["series-detail-page", "tv-detail-page", "series-detail-hero", "series-detail-layout", "series-detail-panel", "episode-guide-grid"]) {

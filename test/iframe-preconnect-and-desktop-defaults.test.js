@@ -34,9 +34,9 @@ test("every existing video and editorial iframe placement receives an origin hin
     assert.match(source, /IframeConnectionHints/, paths[index]);
     assert.match(source, /<iframe/, paths[index]);
   }
-  assert.match(sources[0], /<IframeConnectionHints src=\{playerUrl\} \/>/);
-  assert.match(sources[1], /<IframeConnectionHints src=\{playerUrl\} \/>/);
-  assert.match(sources[2], /<IframeConnectionHints src=\{playerUrl\} \/>/);
+  assert.match(sources[0], /<IframeConnectionHints src=\{connectionHintUrl\} \/>/);
+  assert.match(sources[1], /<IframeConnectionHints src=\{iframeUrl\} \/>/);
+  assert.match(sources[2], /<IframeConnectionHints src=\{connectionHintUrl\} \/>/);
   assert.match(sources[3], /<IframeConnectionHints src=\{media\.src\} \/>/);
   assert.match(sources[4], /<IframeConnectionHints src=\{item\.posterUrl\} \/>/);
   assert.match(sources[5], /<IframeConnectionHints src=\{item\.posterUrl\} \/>/);

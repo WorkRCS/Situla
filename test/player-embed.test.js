@@ -239,7 +239,8 @@ test("Home content refreshes remain dynamic while catalog listing pages are hero
   const cartoons = await read("../app/components/cartoons-catalog.jsx");
   assert.match(app, /chooseFreshSpotlight\(homeHeroItems, "situla:spotlight:home", "heroId"\)/);
   assert.match(app, /mixHomeSpotlight\(\{/);
-  assert.match(app, /new URLSearchParams\(\{ page: "1", limit: "60" \}\)/);
+  assert.match(app, /new URLSearchParams\(\{ page: "1", limit: "60", random: "true" \}\)/);
+  assert.match(app, /params\.set\("exclude", recentIds\.join\(","\)\)/);
   assert.doesNotMatch(app, /new URLSearchParams\(\{ page: "1", limit: "36", random: "true" \}\)/);
   assert.match(app, /loadSeries\("tv"\)/);
   assert.match(app, /loadSeries\("anime"\)/);

@@ -161,7 +161,8 @@ test("landing cards explicitly navigate and use live database catalogue ordering
   assert.equal(normalHome.includes("home-discovery"), false);
   assert.equal(normalHome.includes("home-hero-peeks"), false);
 
-  assert.ok(app.includes("new URLSearchParams({ page: \"1\", limit: \"60\" })"));
+  assert.ok(app.includes("new URLSearchParams({ page: \"1\", limit: \"60\", random: \"true\" })"));
+  assert.ok(app.includes('params.set("exclude", recentIds.join(","))'));
   assert.ok(app.includes('fetch(endpoint, { cache: "no-store", signal })'));
   assert.ok(!app.includes('new URLSearchParams({ page: "1", limit: "36", random: "true" })'));
 

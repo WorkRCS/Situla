@@ -39,7 +39,8 @@ test("mixed Cartoon catalogue API is separate from the Kids Home landing view", 
   assert.ok(component.includes("fillShelf"));
   assert.ok(component.includes("cartoonFeedItems"));
   assert.ok(component.includes("current + 5"));
-  assert.ok(component.includes('limit: "5"'));
+  assert.ok(component.includes('limit: "48"'));
+  assert.ok(component.includes("items.slice(0, visibleCount).map"));
   assert.equal(component.includes("catalog-toolbar-sort-only"), false);
 });
 
