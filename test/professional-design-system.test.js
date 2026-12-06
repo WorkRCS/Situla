@@ -104,3 +104,42 @@ test("responsive visual refinements do not introduce alternate grid column count
   assert.match(design, /@media \(max-width:767px\)/);
   assert.match(design, /prefers-reduced-motion:reduce/);
 });
+
+
+test("the canonical layout contract loads after both legacy and visual stylesheets", async () => {
+  const [layout, contract] = await Promise.all([
+    read("../app/layout.jsx"),
+    read("../app/situla-layout-system.css")
+  ]);
+  assert.match(layout, /import "\.\/globals\.css";\s*import "\.\/situla-design-system\.css";\s*import "\.\/situla-layout-system\.css";/);
+  assert.match(contract, /--situla-rail-expanded:\s*220px/);
+  assert.match(contract, /--situla-rail-collapsed:\s*72px/);
+  assert.match(contract, /--situla-header-desktop:\s*60px/);
+  assert.match(contract, /@media \(min-width:\s*1101px\)/);
+  assert.match(contract, /@media \(min-width:\s*768px\) and \(max-width:\s*1100px\)/);
+  assert.match(contract, /@media \(max-width:\s*767px\)/);
+});
+
+test("header, sidebar and page content use the same desktop rail width and fixed vertical rhythm", async () => {
+  const contract = await read("../app/situla-layout-system.css");
+  assert.match(contract, /\.site-app-header\s*\{[\s\S]*?width:\s*calc\(100% - var\(--site-sidebar-column\)\)/);
+  assert.match(contract, /\.home-page-layout,\s*\.app-view-layout\s*\{[\s\S]*?margin:\s*0 0 0 var\(--site-sidebar-column\)/);
+  assert.match(contract, /\.site-sidebar\.home-sidebar,[\s\S]*?width:\s*var\(--site-sidebar-column\)/);
+  assert.match(contract, /height:\s*calc\(var\(--situla-header-desktop\) \+ 1px\)/);
+  assert.match(contract, /scrollbar-gutter:\s*stable/);
+});
+
+test("tablet and phone use full-width page frames and a safe-area-aware fixed dock", async () => {
+  const contract = await read("../app/situla-layout-system.css");
+  assert.match(contract, /\.home-page-layout,\s*\.app-view-layout\s*\{[\s\S]*?width:\s*100%[\s\S]*?margin:\s*0/);
+  assert.match(contract, /\.site-sidebar\.home-sidebar,[\s\S]*?display:\s*none !important/);
+  assert.match(contract, /min-height:\s*calc\(var\(--situla-dock-height\) \+ env\(safe-area-inset-bottom\)\)/);
+  assert.match(contract, /\.bottom-nav\.is-kids-nav,[\s\S]*?grid-template-columns:\s*repeat\(5/);
+});
+
+test("navigation chrome and home background do not continuously animate or resample blur", async () => {
+  const contract = await read("../app/situla-layout-system.css");
+  assert.match(contract, /\.site-app-header\s*\{[\s\S]*?backdrop-filter:\s*none !important/);
+  assert.match(contract, /\.site-sidebar\.home-sidebar,[\s\S]*?backdrop-filter:\s*none !important/);
+  assert.match(contract, /\.home-mode-panel,\s*\.cartoons-home-catalog\s*\{[\s\S]*?transition:\s*none !important/);
+});
