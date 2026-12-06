@@ -80,12 +80,6 @@ app.use('/api/*', async (c, next) => {
   await next();
 });
 
-// Bound the entire API path, including Redis and entitlement checks. Short bursts queue briefly.
-app.use('/api/*', createRequestConcurrencyGuard({
-  maxConcurrent: 8,
-  maxQueued: 48,
-  queueTimeoutMs: 800
-}));
 function kidsModeEnabled(principal) {
   return principal?.ownerType === 'user'
     ? Boolean(principal.user?.kidsMode)
@@ -213,6 +207,13 @@ for (const path of [
 // Cache only after account and Kids Mode boundaries have been verified.
 // A cache hit must never bypass an account's current content restrictions.
 app.use('/api/*', catalogResponseCache);
+
+// Cache hits return before consuming a database admission slot. Cache misses and non-cache APIs remain bounded.
+app.use('/api/*', createRequestConcurrencyGuard({
+  maxConcurrent: 8,
+  maxQueued: 48,
+  queueTimeoutMs: 800
+}));
 
 app.get('/api/kids-mode', async (c) => {
   try {
@@ -1541,12 +1542,20 @@ app.get('/api/cartoons/series/:tmdbId/seasons/:seasonNumber', async (c) => {
   }
   try {
     await connectDatabase();
-    const series = await CartoonSeries.findOne(approvedCartoonSeriesFilter({ tmdbId })).select('tmdbId title').lean();
+    const [series, items] = await Promise.all([
+      CartoonSeries.findOne(approvedCartoonSeriesFilter({ tmdbId })).select('-seasons').lean(),
+      CartoonEpisode.find({
+        seriesTmdbId: tmdbId, seasonNumber, kidsApproved: true
+      }).select('tmdbEpisodeId seasonNumber episodeNumber name overview airDate runtime stillUrl voteAverage')
+        .sort({ episodeNumber: 1 }).lean()
+    ]);
     if (!series) return c.json({ error: 'Approved cartoon series not found.' }, 404);
-    const items = await CartoonEpisode.find({
-      seriesTmdbId: tmdbId, seasonNumber, kidsApproved: true
-    }).sort({ episodeNumber: 1 }).lean();
-    return c.json({ series: { tmdbId, title: series.title }, seasonNumber, items: items.map(cartoonEpisodeDto) });
+    return c.json({
+      item: cartoonSeriesDto(series),
+      series: { tmdbId, title: series.title },
+      seasonNumber,
+      items: items.map(cartoonEpisodeDto)
+    });
   } catch (error) {
     return apiError(c, error, 'Cartoon episodes are temporarily unavailable.');
   }
@@ -2103,7 +2112,7 @@ app.get('/api/movies/:imdbId', async (c) => {
 app.get('/api/tv', async (c) => {
   try {
     await connectDatabase();
-    const { page, limit } = pageOptions(c);
+    const { page, limit } = pageOptions(c, 10, 60);
     const query = safeText(c.req.query('q'));
     const filter = { tmdbId: { $type: 'number', $gt: 0 }, adult: { $ne: true } };
     if (/^[0-9]+$/.test(query) && Number(query) > 0) filter.tmdbId = Number(query);
@@ -2186,7 +2195,7 @@ app.get('/api/tv/:tmdbId', async (c) => {
 app.get('/api/anime', async (c) => {
   try {
     await connectDatabase();
-    const { page, limit } = pageOptions(c);
+    const { page, limit } = pageOptions(c, 10, 60);
     const query = safeText(c.req.query('q'));
     const filter = { type: { $in: ['TV', 'ONA'] } };
     if (/^\d+$/.test(query)) filter.malId = Number(query);

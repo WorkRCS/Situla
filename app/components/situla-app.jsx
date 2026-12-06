@@ -1376,13 +1376,18 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
     const controller = new AbortController();
 
     async function loadSeries(mediaType) {
-      const params = new URLSearchParams({ page: "1", limit: "60" });
+      const recentKey = "situla:recent-catalog:" + mediaType;
+      const recentIds = readRecentCatalogIds(recentKey);
+      const params = new URLSearchParams({ page: "1", limit: "60", random: "true" });
+      if (recentIds.length) params.set("exclude", recentIds.join(","));
       const endpoint = (mediaType === "tv" ? "/api/tv?" : "/api/anime?") + params.toString();
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]);
       const response = await fetch(endpoint, { cache: "no-store", signal });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || "Series picks are unavailable.");
-      return Array.isArray(payload.items) ? payload.items : [];
+      const items = Array.isArray(payload.items) ? payload.items : [];
+      rememberRecentCatalogIds(recentKey, items.map((item) => mediaType === "tv" ? item.tmdbId : item.malId));
+      return items;
     }
 
     Promise.allSettled([

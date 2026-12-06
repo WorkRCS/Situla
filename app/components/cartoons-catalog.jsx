@@ -249,6 +249,7 @@ export default function CartoonsCatalog({ view = "cartoons", kidsMode = true, is
   const [hasMore, setHasMore] = useState(false);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
+  const [visibleCount, setVisibleCount] = useState(5);
   const [shuffleSeed, setShuffleSeed] = useState("");
   const [loadMoreError, setLoadMoreError] = useState("");
   const [error, setError] = useState("");
@@ -272,6 +273,7 @@ export default function CartoonsCatalog({ view = "cartoons", kidsMode = true, is
       setError("");
       setLoadMoreError("");
       setPage(1);
+      setVisibleCount(5);
       setHasMore(false);
       setTotal(0);
       setShuffleSeed("");
@@ -287,7 +289,7 @@ export default function CartoonsCatalog({ view = "cartoons", kidsMode = true, is
           if (!response.ok) throw new Error(payload.error || "Cartoon catalog is unavailable.");
           if (!controller.signal.aborted) setHome(payload);
         } else {
-          const params = new URLSearchParams({ page: "1", limit: "5", sort });
+          const params = new URLSearchParams({ page: "1", limit: "48", sort });
           if (sort === "random") params.set("seed", createCartoonRefreshSeed());
           if (selectedGenre !== "All") params.set("genre", selectedGenre);
           const response = await fetch(endpoint + "?" + params.toString(), {
@@ -298,10 +300,11 @@ export default function CartoonsCatalog({ view = "cartoons", kidsMode = true, is
           if (!controller.signal.aborted) {
             const nextItems = Array.isArray(payload.items) ? payload.items : [];
             setItems(nextItems);
+            setVisibleCount(5);
             setGenres(Array.isArray(payload.genres) ? payload.genres : []);
             setTotal(Number(payload.pagination?.total) || nextItems.length);
             setPage(1);
-            setHasMore(Number(payload.pagination?.totalPages) > 1);
+            setHasMore(nextItems.length > 5 || Number(payload.pagination?.totalPages) > 1);
             setShuffleSeed(String(payload.shuffleSeed || ""));
           }
         }
@@ -321,11 +324,21 @@ export default function CartoonsCatalog({ view = "cartoons", kidsMode = true, is
 
   const loadMore = useCallback(async () => {
     if (!hasMore || loadingMore || loadMoreError) return;
+    if (visibleCount < items.length) {
+      const nextVisibleCount = Math.min(items.length, visibleCount + 5);
+      setVisibleCount(nextVisibleCount);
+      setHasMore(nextVisibleCount < items.length || page < Math.ceil(total / 48));
+      return;
+    }
+    if (page >= Math.ceil(total / 48)) {
+      setHasMore(false);
+      return;
+    }
     const nextPage = page + 1;
     setLoadingMore(true);
     setLoadMoreError("");
     try {
-      const params = new URLSearchParams({ page: String(nextPage), limit: "5", sort });
+      const params = new URLSearchParams({ page: String(nextPage), limit: "48", sort });
       if (selectedGenre !== "All") params.set("genre", selectedGenre);
       if (sort === "random" && shuffleSeed) params.set("seed", shuffleSeed);
       const response = await fetch(endpoint + "?" + params.toString(), {
@@ -334,25 +347,28 @@ export default function CartoonsCatalog({ view = "cartoons", kidsMode = true, is
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || "More cartoons could not be loaded.");
       const nextItems = Array.isArray(payload.items) ? payload.items : [];
-      setItems((current) => {
-        const seen = new Set(current.map((item) => String(item.mediaType || kind) + ":" + String(item.tmdbId)));
-        return [...current, ...nextItems.filter((item) => {
-          const key = String(item.mediaType || kind) + ":" + String(item.tmdbId);
-          if (!item.tmdbId || seen.has(key)) return false;
-          seen.add(key);
-          return true;
-        })];
+      const seen = new Set(items.map((item) => String(item.mediaType || kind) + ":" + String(item.tmdbId)));
+      const additions = nextItems.filter((item) => {
+        const key = String(item.mediaType || kind) + ":" + String(item.tmdbId);
+        if (!item.tmdbId || seen.has(key)) return false;
+        seen.add(key);
+        return true;
       });
+      setItems((current) => [...current, ...additions]);
       setPage(nextPage);
-      setTotal(Number(payload.pagination?.total) || total);
-      setHasMore(nextPage < Number(payload.pagination?.totalPages || 0));
+      const nextTotal = Number(payload.pagination?.total) || total;
+      setTotal(nextTotal);
+      const nextVisibleCount = Math.min(items.length + additions.length, visibleCount + 5);
+      setVisibleCount(nextVisibleCount);
+      setHasMore(nextPage < Number(payload.pagination?.totalPages || Math.ceil(nextTotal / 48)) ||
+        nextVisibleCount < items.length + additions.length);
       if (payload.shuffleSeed) setShuffleSeed(String(payload.shuffleSeed));
     } catch (requestError) {
       setLoadMoreError(requestError.message || "More cartoons could not be loaded.");
     } finally {
       setLoadingMore(false);
     }
-  }, [hasMore, loadingMore, loadMoreError, page, sort, selectedGenre, shuffleSeed, endpoint, total, kind]);
+  }, [hasMore, loadingMore, loadMoreError, page, sort, selectedGenre, shuffleSeed, endpoint, total, kind, items, visibleCount]);
 
   const sortedHome = useMemo(() => {
     if (!home) return null;
@@ -500,7 +516,7 @@ export default function CartoonsCatalog({ view = "cartoons", kidsMode = true, is
       {items.length ? (
         <>
           <div className="catalog-grid">
-            {items.map((item) => {
+            {items.slice(0, visibleCount).map((item) => {
               const itemKind = item.mediaType === "cartoon_movie" ? "movie" : mixedView ? "series" : kind;
               const mediaType = itemKind === "movie" ? "cartoon_movie" : "cartoon_tv";
               return <CartoonCard key={itemKind + ":" + item.tmdbId}

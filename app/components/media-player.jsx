@@ -290,14 +290,15 @@ export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode
     return () => window.removeEventListener("message", onPlayerMessage);
   }, [kind, tmdbId, malId, season, episode, audio, title, posterUrl, tvRoute?.tmdbId, tvRoute?.season, tvRoute?.episode, seriesInfo?.externalImdbId]);
 
-  const playerUrl = (() => {
+  const connectionHintUrl = (() => {
     if (kind === "tv") {
-      if (verifiedMediaKey !== mediaKey || !playbackSessionId || !tvRoute) return null;
+      if (verifiedMediaKey !== mediaKey || !tvRoute) return null;
       return tvSeriesPlaybackUrl(tvRoute.tmdbId, tvRoute.season, tvRoute.episode, startAt);
     }
-    if (verifiedMediaKey !== mediaKey || !playbackSessionId || !animeRoute) return null;
+    if (verifiedMediaKey !== mediaKey || !animeRoute) return null;
     return animeSeriesPlaybackUrl(animeRoute.malId, animeRoute.episode, animeRoute.audio, startAt);
   })();
+  const playerUrl = playbackSessionId ? connectionHintUrl : null;
 
   useEffect(() => {
     const frame = iframeRef.current;
@@ -328,9 +329,9 @@ export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode
 
   return (
     <main className="watch-screen series-watch-screen">
+      <IframeConnectionHints src={connectionHintUrl} />
       {playerUrl ? (
         <>
-        <IframeConnectionHints src={playerUrl} />
         <iframe
           id="situla-series-player"
           ref={iframeRef}

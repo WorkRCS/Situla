@@ -237,9 +237,10 @@ export default function PlayerExperience({ imdbId }) {
     return () => window.removeEventListener("message", onPlayerMessage);
   }, [movie, imdbId]);
 
-  const playerUrl = catalogVerified && languageReady && playbackSessionId
+  const connectionHintUrl = catalogVerified && languageReady
     ? playerLanguage === "hi" ? hindiMoviePlaybackUrl(imdbId, startAt) : moviePlaybackUrl(imdbId, startAt)
     : null;
+  const playerUrl = playbackSessionId ? connectionHintUrl : null;
 
   useEffect(() => {
     const frame = iframeRef.current;
@@ -249,9 +250,9 @@ export default function PlayerExperience({ imdbId }) {
 
   return (
     <main className="watch-screen">
+      <IframeConnectionHints src={connectionHintUrl} />
       {playerUrl ? (
         <>
-        <IframeConnectionHints src={playerUrl} />
         <iframe
           ref={iframeRef}
           key={playerLanguage + ":" + playerUrl}

@@ -9,6 +9,7 @@ import {
   SERIES_PLAYBACK_ORIGIN
 } from "../../src/player-urls.js";
 import IframeConnectionHints from "./iframe-connection-hints.jsx";
+import { attachFullscreenLandscapeLock } from "../../src/player-fullscreen.js";
 
 function readResume(key) {
   try {
@@ -79,12 +80,13 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
       setIframeUrl("");
       setPlaybackReady(false);
       try {
-        const response = await fetch(
-          isMovie
-            ? "/api/cartoons/movies/" + encodeURIComponent(tmdbId)
-            : "/api/cartoons/series/" + encodeURIComponent(tmdbId),
-          { cache: "no-store", credentials: "same-origin", signal: controller.signal }
-        );
+        const endpoint = isMovie
+          ? "/api/cartoons/movies/" + encodeURIComponent(tmdbId)
+          : "/api/cartoons/series/" + encodeURIComponent(tmdbId) + "/seasons/" +
+            encodeURIComponent(seasonNumber) + "?episode=" + encodeURIComponent(episodeNumber);
+        const response = await fetch(endpoint, {
+          cache: "no-store", credentials: "same-origin", signal: controller.signal
+        });
         const payload = await response.json().catch(() => ({}));
         if (!response.ok || !payload.item) throw new Error(payload.error || "Approved cartoon title not found.");
         if (controller.signal.aborted) return;
@@ -97,14 +99,7 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
           if (!url) throw new Error("This cartoon movie has an invalid playback ID.");
           setIframeUrl(url);
         } else {
-          const episodeResponse = await fetch(
-            "/api/cartoons/series/" + encodeURIComponent(tmdbId) + "/seasons/" +
-            encodeURIComponent(seasonNumber) + "?episode=" + encodeURIComponent(episodeNumber),
-            { cache: "no-store", credentials: "same-origin", signal: controller.signal }
-          );
-          const episodePayload = await episodeResponse.json().catch(() => ({}));
-          if (!episodeResponse.ok) throw new Error(episodePayload.error || "This episode is not in the approved episode guide.");
-          const selectedEpisode = (Array.isArray(episodePayload.items) ? episodePayload.items : [])
+          const selectedEpisode = (Array.isArray(payload.items) ? payload.items : [])
             .find((entry) => Number(entry.episodeNumber) === Number(episodeNumber));
           if (!selectedEpisode) throw new Error("This episode is not in the approved episode guide.");
           setEpisode(selectedEpisode);
@@ -246,6 +241,12 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
     : "";
   const playerUrl = iframeUrl && sessionId && !error ? iframeUrl : null;
 
+  useEffect(() => {
+    const frame = iframeRef.current;
+    if (!frame) return undefined;
+    return attachFullscreenLandscapeLock(frame);
+  }, [playerUrl]);
+
   function backToDetail() {
     if (typeof window !== "undefined" && window.history.length > 1) {
       router.back();
@@ -256,9 +257,9 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
 
   return (
     <main className={"watch-screen" + (isMovie ? "" : " series-watch-screen")}>
+      <IframeConnectionHints src={iframeUrl} />
       {playerUrl ? (
         <>
-        <IframeConnectionHints src={playerUrl} />
         <iframe
           ref={iframeRef}
           key={playerUrl}
