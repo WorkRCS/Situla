@@ -6,12 +6,21 @@ import {
 } from "./src/browser-access.js";
 import { getPageSecurityPolicy } from "./src/page-security.js";
 
+function applyPageSecurityHeaders(response, pathname) {
+  const policy = getPageSecurityPolicy(pathname);
+  if (policy.cacheControl) response.headers.set("Cache-Control", policy.cacheControl);
+  if (policy.xRobotsTag) response.headers.set("X-Robots-Tag", policy.xRobotsTag);
+  return response;
+}
+
 export function proxy(request) {
   const pathname = request.nextUrl.pathname;
 
   // The verification page must be reachable before access is granted.
   if (pathname === "/browser-check") {
-    return NextResponse.next();
+    const response = NextResponse.next();
+    response.headers.set("Cache-Control", "no-store");
+    return applyPageSecurityHeaders(response, pathname);
   }
 
   const hasVerifiedBraveCookie =
@@ -24,13 +33,13 @@ export function proxy(request) {
 
   // Includes page requests and API routes: unsupported browsers receive no app data.
   if (hasVerifiedBraveCookie || allowedByBrowser) {
-    return NextResponse.next();
+    return applyPageSecurityHeaders(NextResponse.next(), pathname);
   }
 
   const challengeUrl = new URL("/browser-check", request.url);
   challengeUrl.searchParams.set(
     "next",
-    `${request.nextUrl.pathname}${request.nextUrl.search}`
+    request.nextUrl.pathname + request.nextUrl.search
   );
   const response = NextResponse.redirect(challengeUrl, 307);
   response.headers.set("Cache-Control", "no-store");
