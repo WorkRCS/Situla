@@ -11,6 +11,7 @@ import {
   Sparkles, Tv, UserRound, X
 } from "lucide-react";
 import { PREMIUM_BILLING } from "../../src/membership-preview.js";
+import { AccountProfileSkeleton } from "./page-skeletons.jsx";
 
 function AccountBrand() {
   return (

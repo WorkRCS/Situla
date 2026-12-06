@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { formatRuntimeDuration } from "../../../src/media-time.js";
+import { SeriesDetailSkeleton } from "../../components/page-skeletons.jsx";
 
 export default function TvSeriesExperience({ tmdbId }) {
   const router = useRouter();

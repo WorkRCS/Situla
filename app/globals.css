@@ -11484,3 +11484,10 @@ option { color: #f7f7fa; background: #111620; }
   .skeleton-shape,.skeleton-poster,.skeleton-line,.skeleton-label { animation:none !important; }
   .home-hero-deck-skeleton .home-hero-deck-track { transition:none !important; }
 }
+
+
+/* Skeleton grid breakpoints follow the final shared catalogue card breakpoints. */
+.skeleton-card-controls { grid-template-columns:minmax(0,1fr); }
+@media (min-width:768px) and (max-width:1100px) {
+  .page-skeleton-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+}

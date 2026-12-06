@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { SeriesDetailSkeleton } from "../../components/page-skeletons.jsx";
 
 function episodeRouteNumber(item) {
   return Number(item?.episodeNumber) || 1;

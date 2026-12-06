@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Baby, Bookmark, Check, Film, Star, Tv, ArrowUpRight, Sparkles, Share2 } from "lucide-react";
 import ThreeCardHero from "./three-card-hero.jsx";
+import { CatalogGridSkeleton, HomeHeroSkeleton } from "./page-skeletons.jsx";
 import { optimizeTmdbImageUrl } from "../../src/media-image.js";
 import { formatRuntimeDuration } from "../../src/media-time.js";
 

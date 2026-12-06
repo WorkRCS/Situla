@@ -15,6 +15,7 @@ import UpcomingSection from "./upcoming-section.jsx";
 import { SITE_KIDS_MOBILE_NAV_ITEMS, SITE_MOBILE_NAV_ITEMS, SiteSidebar } from "./site-sidebar.jsx";
 import CartoonsCatalog, { CartoonCard } from "./cartoons-catalog.jsx";
 import ThreeCardHero from "./three-card-hero.jsx";
+import { CatalogCardSkeleton, CatalogGridSkeleton, CatalogShelfSkeleton, HomeHeroSkeleton } from "./page-skeletons.jsx";
 import { createHistoryResumeTarget } from "../../src/watch-history.js";
 import { optimizeTmdbImageUrl } from "../../src/media-image.js";
 import { formatRuntimeDuration } from "../../src/media-time.js";
@@ -721,22 +722,9 @@ function MovieShelf({ title, eyebrow, description = "", variant = "movies", movi
 }
 
 
-function SkeletonCard() {
-  return <div className="skeleton-card" aria-hidden="true"><div className="skeleton-poster" /><div className="skeleton-line wide" /><div className="skeleton-line short" /></div>;
-}
-
-function SkeletonShelf({ title = "Loading titles…" }) {
-  return (
-    <section className="netflix-shelf skeleton-shelf" aria-label={title}>
-      <div className="section-heading shelf-heading"><h2>{title}</h2></div>
-      <div className="media-row flex gap-4 overflow-hidden">{Array.from({ length: 7 }, (_, index) => <SkeletonCard key={index} />)}</div>
-    </section>
-  );
-}
-
-function SkeletonGrid({ count = 12 }) {
-  return <div className="skeleton-grid">{Array.from({ length: count }, (_, index) => <SkeletonCard key={index} />)}</div>;
-}
+function SkeletonCard() { return <CatalogCardSkeleton />; }
+function SkeletonShelf({ title = "Loading titles…" }) { return <CatalogShelfSkeleton title={title} />; }
+function SkeletonGrid({ count = 12 }) { return <CatalogGridSkeleton count={count} />; }
 
 function HomeMixedShelf({ items, activeHeroId = "", onMovieOpen, onSeriesOpen, onSave, savedIds, pendingNavigation = "", onMoviePreload, onSeriesPreload }) {
   const shelfDrag = useMediaRowPointerDrag();

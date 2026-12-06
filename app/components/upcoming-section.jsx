@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Bell, CalendarClock, Crown, Flame, ListChecks, LoaderCircle, Share2, Sparkles, Star } from "lucide-react";
 import IframeConnectionHints from "./iframe-connection-hints.jsx";
+import { UpcomingGridSkeleton } from "./page-skeletons.jsx";
 
 const UPCOMING_TABS = [
   { id: "movie", label: "Movies", subtitle: "Upcoming Movies" },

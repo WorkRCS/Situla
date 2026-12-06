@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import AnnouncementManager from "./announcement-manager.jsx";
 import UpcomingManager from "./upcoming-manager.jsx";
+import { AdminDashboardSkeleton, AdminRecordsSkeleton } from "./page-skeletons.jsx";
 
 const PAGE_SIZE = 10;
 const dateTime = (value) => value ? new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—";
