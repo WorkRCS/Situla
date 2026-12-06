@@ -44,6 +44,18 @@ test("mixed Cartoon catalogue API is separate from the Kids Home landing view", 
   assert.equal(component.includes("catalog-toolbar-sort-only"), false);
 });
 
+test("Cartoon TV watch metadata and selected season guide are returned by one endpoint", async () => {
+  const [player, api] = await Promise.all([
+    read("../app/components/cartoon-media-player.jsx"),
+    read("../src/app.js")
+  ]);
+  assert.match(player, /\/api\/cartoons\/series\/[\s\S]*?\/seasons\//);
+  assert.doesNotMatch(player, /fetch\([\s\S]*?\/api\/cartoons\/series\/[\s\S]*?\n[\s\S]*?fetch\([\s\S]*?\/seasons\//);
+  const route = api.slice(api.indexOf("app.get('/api/cartoons/series/:tmdbId/seasons/:seasonNumber'"), api.indexOf("app.get('/api/cartoons/search/filters'"));
+  assert.match(route, /Promise\.all\(\[\s*CartoonSeries\.findOne[\s\S]*?CartoonEpisode\.find/);
+  assert.match(route, /item: cartoonSeriesDto\(series\)/);
+});
+
 
 test("Cartoon search matches partial titles, aliases and small typing mistakes safely", () => {
   const partial = buildCartoonSearchAlternatives("ider", ["title", "aliases"]);

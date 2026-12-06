@@ -103,6 +103,8 @@ test("Kids Movie and TV player shares landscape lock and watch permission policy
   assert.match(cartoon, /attachFullscreenLandscapeLock/);
   assert.match(cartoon, /\}, \[playerUrl\]\)/);
   assert.match(cartoon, /<IframeConnectionHints src=\{iframeUrl\} \/>/);
+  assert.match(cartoon, /\/api\/cartoons\/series\/[\s\S]*?\/seasons\//);
+  assert.doesNotMatch(cartoon, /\?episode=/);
   assert.match(policy, /source: "\/cartoons\/watch\/:path\*"/);
   assert.match(policy, /fullscreen=\(self "https:\/\/vidbolt\.pro"/);
 });

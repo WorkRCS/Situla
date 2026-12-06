@@ -83,7 +83,7 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
         const endpoint = isMovie
           ? "/api/cartoons/movies/" + encodeURIComponent(tmdbId)
           : "/api/cartoons/series/" + encodeURIComponent(tmdbId) + "/seasons/" +
-            encodeURIComponent(seasonNumber) + "?episode=" + encodeURIComponent(episodeNumber);
+            encodeURIComponent(seasonNumber);
         const response = await fetch(endpoint, {
           cache: "no-store", credentials: "same-origin", signal: controller.signal
         });
