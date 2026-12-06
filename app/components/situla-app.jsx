@@ -329,7 +329,7 @@ const MovieCard = memo(function MovieCard({ movie, onOpen, onSave, saved, naviga
   );
 
   return (
-    <article className="movie-card situla-card-surface">
+    <article className="movie-card" data-situla-card="true">
       <button
         type="button"
         onClick={handleOpen}
@@ -553,7 +553,7 @@ const SeriesCard = memo(function SeriesCard({ item, kind, onOpen, onSave, saved 
   );
 
   return (
-    <article className={"movie-card situla-card-surface series-card series-card-" + kind + (cardClassName ? " " + cardClassName : "")}>
+    <article className={"movie-card series-card series-card-" + kind + (cardClassName ? " " + cardClassName : "")} data-situla-card="true">
       <button
         type="button"
         onClick={handleOpen}

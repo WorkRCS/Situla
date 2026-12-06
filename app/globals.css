@@ -11093,7 +11093,7 @@ option { color: #f7f7fa; background: #111620; }
 
 
 /* Shared media-card readability pass for Normal and Kids catalogue shelves. */
-.situla-card-surface .catalog-badge {
+.movie-card[data-situla-card="true"] .catalog-badge {
   left: 9px !important;
   top: 9px !important;
   max-width: calc(100% - 62px) !important;
@@ -11106,7 +11106,7 @@ option { color: #f7f7fa; background: #111620; }
   letter-spacing: .045em !important;
   text-overflow: ellipsis !important;
 }
-.movie-card.situla-card-surface > .save-button,
+.movie-card[data-situla-card="true"] > .save-button,
 .movie-card.situla-card-surface > .share-button,
 .movie-card.situla-card-surface.series-card-tv > .save-button,
 .movie-card.situla-card-surface.series-card-tv > .share-button {
