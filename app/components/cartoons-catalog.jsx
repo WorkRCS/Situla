@@ -534,7 +534,7 @@ export default function CartoonsCatalog({ view = "cartoons", kidsMode = true, is
           <span><strong>{Number(total || items.length).toLocaleString("en-IN")}</strong><small>APPROVED TITLES</small></span>
         </div>
       </header>
-      {error && <p className="catalog-load-more-error" role="alert">{error}</p>
+      {error && <p className="catalog-load-more-error" role="alert">{error}</p>}
       {items.length ? (
         <>
           <div className="catalog-grid">
