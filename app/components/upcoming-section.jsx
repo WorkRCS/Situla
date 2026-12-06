@@ -228,6 +228,14 @@ export default function UpcomingSection() {
 
   return (
     <section className="upcoming-page" aria-label="Upcoming releases">
+      <header className="upcoming-page-heading">
+        <div>
+          <span className="upcoming-page-eyebrow">WHAT'S NEXT ON SITULA</span>
+          <h1>Upcoming</h1>
+          <p>Keep track of release dates and add the titles you are looking forward to.</p>
+        </div>
+        <div className="upcoming-page-total"><strong>{items.length.toLocaleString("en-IN")}</strong><span>{showMine ? "ON YOUR LIST" : "RELEASES"}</span></div>
+      </header>
       <div className="upcoming-toolbar">
         <div className="upcoming-tabs" role="tablist" aria-label="Upcoming content categories">
           {UPCOMING_TABS.map((tab) => (

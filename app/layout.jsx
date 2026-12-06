@@ -1,5 +1,6 @@
 import "bootstrap-icons/font/bootstrap-icons.css";
 import "./globals.css";
+import "./situla-design-system.css";
 import PresenceTracker from "./components/presence-tracker.jsx";
 import RouteProgress from "./components/route-progress.jsx";
 import PersistentSitulaApp from "./components/persistent-situla-app.jsx";

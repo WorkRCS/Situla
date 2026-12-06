@@ -726,6 +726,22 @@ function SkeletonCard() { return <CatalogCardSkeleton />; }
 function SkeletonShelf({ title = "Loading titles…" }) { return <CatalogShelfSkeleton title={title} />; }
 function SkeletonGrid({ count = 12 }) { return <CatalogGridSkeleton count={count} />; }
 
+function CatalogPageHeading({ eyebrow, title, description, count, icon = "film" }) {
+  return (
+    <header className="catalog-page-heading">
+      <div className="catalog-page-heading-copy">
+        <span className="catalog-page-eyebrow">{eyebrow}</span>
+        <h1>{title}</h1>
+        <p>{description}</p>
+      </div>
+      <div className="catalog-page-total" aria-label={count + " titles"}>
+        <span className="catalog-page-total-icon"><Icon name={icon} size={18} /></span>
+        <span><strong>{count}</strong><small>IN COLLECTION</small></span>
+      </div>
+    </header>
+  );
+}
+
 function HomeMixedShelf({ items, activeHeroId = "", onMovieOpen, onSeriesOpen, onSave, savedIds, pendingNavigation = "", onMoviePreload, onSeriesPreload }) {
   const shelfDrag = useMediaRowPointerDrag();
   const trendingItems = items.filter((item) => item.heroId !== activeHeroId);
@@ -1987,6 +2003,7 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
               >
                 <Search size={18} strokeWidth={2} aria-hidden="true" />
                 <span className="header-search-label">{!kidsModeReady ? "Search" : kidsMode ? "Search cartoons" : "Search movies, TV & anime"}</span>
+                <span className="header-search-shortcut" aria-hidden="true"><kbd>⌘</kbd><kbd>K</kbd></span>
               </button>
             </div>
             <div className="header-account-wrap">
@@ -2088,7 +2105,11 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
         >
           <section className="search-dialog" role="dialog" aria-modal="true" aria-labelledby="search-dialog-title">
             <div className="search-dialog-heading">
-              <h2 id="search-dialog-title">Search</h2>
+              <div className="search-dialog-heading-copy">
+                <h2 id="search-dialog-title">Search</h2>
+                <p>Find your next favourite across Situla.</p>
+              </div>
+              <span className="search-dialog-key-hint" aria-hidden="true"><kbd>ESC</kbd> TO CLOSE</span>
               <button type="button" className="search-dialog-close" onClick={() => setSearchOpen(false)} aria-label="Close search">
                 <BootstrapIcon icon="x-lg" size={16} />
               </button>
@@ -2435,7 +2456,8 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
         )}
 
         {tab === "movies" && (
-          <section className="pb-8" aria-label="Movies catalog">
+          <section className="pb-8 catalog-page-section" aria-label="Movies catalog">
+            <CatalogPageHeading eyebrow="THE FILM COLLECTION" title="Movies" description="A handpicked collection of films, ready for your next movie night." count={movies.length.toLocaleString("en-IN")} icon="film" />
             {loading && !movies.length ? (
               <SkeletonGrid count={12} />
             ) : movies.length ? (
@@ -2456,7 +2478,8 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
         )}
 
         {tab === "tv" && (
-          <section className="pb-8" aria-label="TV series catalog">
+          <section className="pb-8 catalog-page-section" aria-label="TV series catalog">
+            <CatalogPageHeading eyebrow="SERIES TO SETTLE INTO" title="TV Series" description="Discover stories that unfold across seasons and episodes." count={tvShows.length.toLocaleString("en-IN")} icon="tv" />
             {loading && !tvShows.length ? (
               <SkeletonGrid count={12} />
             ) : tvShows.length ? (
@@ -2477,7 +2500,8 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
         )}
 
         {tab === "anime" && (
-          <section className="pb-8" aria-label="Anime catalog">
+          <section className="pb-8 catalog-page-section" aria-label="Anime catalog">
+            <CatalogPageHeading eyebrow="ANIMATION & ANIME" title="Anime" description="Explore animated worlds, standout series and essential favourites." count={animeShows.length.toLocaleString("en-IN")} icon="spark" />
             {loading && !animeShows.length ? (
               <SkeletonGrid count={12} />
             ) : animeShows.length ? (
@@ -2500,10 +2524,8 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
         {tab === "upcoming" && <UpcomingSection />}
 
         {tab === "search" && (
-          <section className="pb-8">
-            <div className="section-heading">
-              <div><span>FIND YOUR NEXT WATCH</span><h1 className="mt-1 text-2xl font-black">Search</h1></div>
-            </div>
+          <section className="pb-8 catalog-page-section">
+            <CatalogPageHeading eyebrow="DISCOVER SOMETHING NEW" title="Search" description="Find films, series and anime across the Situla catalogue." count={searchResults.length.toLocaleString("en-IN")} icon="search" />
             {loading ? (
               <SkeletonGrid count={12} />
             ) : error ? (
@@ -2523,7 +2545,7 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
 
         {tab === "saved" && (
           <section className="pb-8">
-            <div className="section-heading"><div><span>YOUR COLLECTION</span><h1 className="mt-1 text-2xl font-black">My List</h1></div></div>
+            <CatalogPageHeading eyebrow="YOUR COLLECTION" title="My List" description="Everything you have saved, together in one place." count={visibleSavedMovies.length.toLocaleString("en-IN")} icon="saved" />
             {visibleSavedMovies.length ? (
               <div className="catalog-grid">
                 {visibleSavedMovies.map((item) => {
@@ -2552,7 +2574,7 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
 
         {tab === "settings" && (
           <section className="max-w-2xl pb-8">
-            <div className="section-heading"><div><span>YOUR APP</span><h1 className="mt-1 text-2xl font-black">Settings</h1></div></div>
+            <CatalogPageHeading eyebrow="YOUR SITULA EXPERIENCE" title="Settings" description="Your watch history, app information and viewing preferences." count={sortedHistory.length.toLocaleString("en-IN")} icon="settings" />
             <div className="space-y-3">
               <Card className="history-card">
                 <Disclosure defaultOpen>
