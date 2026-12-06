@@ -130,7 +130,7 @@ export default function CartoonSeriesDetail({ tmdbId }) {
     return (
       <main className="app-shell min-h-screen series-detail-page tv-detail-page">
         <div className="series-detail-container mx-auto max-w-[1180px] px-4 py-6 md:px-8 md:py-10">
-          <div className="empty-panel">Loading cartoon series…</div>
+          <SeriesDetailSkeleton kind="tv" />
         </div>
       </main>
     );

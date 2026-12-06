@@ -629,7 +629,9 @@ export default function AdminDashboard() {
               </article>)}
             </div>}
             {listReady && !listLoading && rows.length === 0 && !error && <EmptyState title={modal === "sales" ? "No payment records yet" : modal === "guests" ? "No guest records yet" : "No users match this search"} detail={modal === "sales" ? "No transactions were returned for this filter. Payment checkout integration is not connected yet." : modal === "guests" ? "No guest identities have been recorded yet. A guest record appears after guest activity is captured." : search ? "Try another email address or switch the user segment." : "No registered member accounts were returned for this segment."} />}
-            {listLoading && <div className="admin-list-loading"><LoaderCircle className="admin-spin" size={18} /> Loading records…</div>}
+            {listLoading && (rows.length === 0
+              ? <AdminRecordsSkeleton count={4} />
+              : <div className="admin-list-loading"><LoaderCircle className="admin-spin" size={18} /> Loading records…</div>)}
             <div className="admin-load-sentinel" ref={sentinelRef} />
             {rows.length > 0 && hasMore && <button className="admin-load-more" disabled={listLoading} onClick={()=>loadPage(page + 1, false, listRequestVersion.current)}>{listLoading ? "Loading…" : "Load 10 more"}</button>}
             {rows.length > 0 && !hasMore && <p className="admin-end-list">Showing all {total.toLocaleString("en-IN")} records</p>}

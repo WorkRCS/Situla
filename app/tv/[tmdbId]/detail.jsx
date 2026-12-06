@@ -102,7 +102,7 @@ export default function TvSeriesExperience({ tmdbId }) {
       <div className="series-detail-container mx-auto max-w-[1180px] px-4 py-6 md:px-8 md:py-10">
         <button className="watch-control mb-5" onClick={() => router.back()} aria-label="Go back"><i className="bi bi-arrow-left" aria-hidden="true" /></button>
         {loading ? (
-          <div className="empty-panel">Loading TV series…</div>
+          <SeriesDetailSkeleton kind="tv" showBack={false} />
         ) : error && !series ? (
           <div className="empty-panel"><h1 className="font-bold text-white">TV series unavailable</h1><p className="mt-2 text-sm">{error}</p></div>
         ) : series ? (

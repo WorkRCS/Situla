@@ -480,12 +480,7 @@ export function ProfilePage() {
     return (
       <main className="account-page profile-page">
         <AccountPageTopbar profile />
-        <section className="profile-signed-out">
-          <span className="profile-empty-icon"><LockKeyhole size={25} /></span>
-          <span className="account-eyebrow">SITULA ACCOUNT</span>
-          <h1>Loading your account.</h1>
-          <p>Checking your secure server session.</p>
-        </section>
+        <AccountProfileSkeleton />
       </main>
     );
   }

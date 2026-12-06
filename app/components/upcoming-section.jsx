@@ -260,7 +260,7 @@ export default function UpcomingSection() {
       {error && <p className="upcoming-inline-message" role="status">{error}</p>}
 
       {loading ? (
-        <div className="upcoming-loading"><LoaderCircle className="upcoming-spin" size={25} /><span>Preparing the release list…</span></div>
+        <UpcomingGridSkeleton count={8} />
       ) : items.length ? (
         <div className="upcoming-grid">
           {items.map((item) => (

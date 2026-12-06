@@ -2387,7 +2387,7 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
               />
             ) : loading || !homeSeriesReady ? (
               <>
-                <div className="hero-skeleton"><div className="skeleton-hero-copy"><div className="skeleton-line short" /><div className="skeleton-line hero-title" /><div className="skeleton-line wide" /><div className="skeleton-line medium" /><div className="skeleton-hero-button" /></div></div>
+                <HomeHeroSkeleton />
               </>
             ) : (
               <div className="empty-panel"><Icon name="film" size={32} /><p className="mt-3 font-bold text-white">Your catalog is getting ready</p><p className="mt-2 text-xs">{error || "Approved titles from the Situla API will appear here."}</p></div>

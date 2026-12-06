@@ -120,7 +120,7 @@ export default function AnimeSeriesExperience({ malId }) {
         </button>
 
         {loading ? (
-          <div className="empty-panel">Loading anime details and episode guide…</div>
+          <SeriesDetailSkeleton kind="anime" showBack={false} />
         ) : error ? (
           <div className="empty-panel">
             <h1 className="font-bold text-white">Anime unavailable</h1>

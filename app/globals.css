@@ -11256,3 +11256,231 @@ option { color: #f7f7fa; background: #111620; }
   .movie-card[data-situla-card="true"] > .save-button,
   .movie-card[data-situla-card="true"] > .share-button { transition: none !important; }
 }
+
+
+/* Page skeleton system — geometry mirrors the real component that replaces it. */
+.skeleton-shape,.skeleton-poster,.skeleton-line,.skeleton-label {
+  display:block;
+  background:linear-gradient(105deg,#151923 18%,#242b39 38%,#1a202c 55%,#151923 72%);
+  background-size:240% 100%;
+  animation:situla-shimmer 1.3s ease-in-out infinite;
+}
+.skeleton-shape { height:12px; border-radius:6px; }
+.skeleton-card { position:relative; width:clamp(126px,14vw,176px); min-width:0; flex:0 0 clamp(126px,14vw,176px); gap:0; }
+.skeleton-card .movie-poster {
+  width:100%; aspect-ratio:2/3; overflow:hidden; border:1px solid rgba(255,255,255,.075);
+  border-radius:13px; background:#171b25; box-shadow:0 10px 26px rgba(0,0,0,.18);
+}
+.skeleton-card .skeleton-card-badge { position:absolute; top:9px; left:9px; width:64px; height:22px; border-radius:7px; background:rgba(56,63,77,.9); }
+.skeleton-card .skeleton-card-rating { position:absolute; right:8px; bottom:8px; width:48px; height:23px; border-radius:7px; background:rgba(60,67,82,.9); }
+.skeleton-card-title { width:82%; height:13px; margin-top:11px; border-radius:5px; }
+.skeleton-card-meta { width:58%; height:9px; margin-top:7px; border-radius:5px; }
+.skeleton-card-controls { position:absolute; top:9px; right:8px; display:grid; gap:6px; }
+.skeleton-card-control { width:29px; height:29px; border-radius:50%; background:#343b49; }
+.page-skeleton-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch; gap:clamp(14px,3.5vw,19px) clamp(10px,3vw,14px); }
+.page-skeleton-grid .skeleton-card { width:100%; min-width:0; flex:initial; }
+.page-skeleton-grid .skeleton-card .movie-poster { width:100%; }
+.skeleton-section-title { width:190px; max-width:60%; height:20px; border-radius:6px; }
+.skeleton-section-kicker { width:88px; height:8px; }
+.skeleton-media-row { padding-bottom:3px; }
+.skeleton-media-row .skeleton-card { flex:0 0 clamp(126px,14vw,176px); }
+.page-skeleton-shelf { min-width:0; }
+.page-skeleton-shelf .section-heading { min-height:25px; }
+.skeleton-kicker-line { width:100px; height:8px; margin-bottom:10px; border-radius:5px; }
+.skeleton-section-heading-line { width:180px; height:19px; border-radius:6px; }
+.skeleton-section-description-line { width:min(330px,80vw); height:10px; margin-top:9px; border-radius:5px; }
+
+/* The real Home hero is a three-card carousel; keep all five carousel positions. */
+.home-hero-deck-skeleton { pointer-events:none; user-select:none; }
+.home-hero-deck-skeleton .home-hero-deck-track { transition:none !important; }
+.home-hero-deck-skeleton .home-hero-deck-slide.is-adjacent { filter:none; opacity:.72; }
+.home-hero-deck-skeleton .home-hero-deck-slide.is-outer { filter:none; opacity:.3; }
+.home-hero-deck-skeleton .hero-card.skeleton-hero-card {
+  display:flex; width:100%; height:100%; min-height:0 !important; align-items:flex-end;
+  border:1px solid rgba(255,255,255,.08); border-radius:clamp(14px,1.6vw,21px);
+  background:linear-gradient(110deg,#151923,#202633 55%,#151923); box-shadow:none;
+}
+.skeleton-hero-content { display:grid; width:min(540px,100%); gap:11px; }
+.skeleton-hero-eyebrow { width:145px; height:9px; }
+.skeleton-hero-kicker { width:190px; max-width:75%; height:9px; }
+.skeleton-hero-title { width:min(390px,90%); height:clamp(25px,3vw,43px); border-radius:7px; }
+.skeleton-hero-title-short { width:min(260px,65%); }
+.skeleton-hero-meta { display:flex; gap:8px; margin-top:5px; }
+.skeleton-hero-meta span { width:48px; height:17px; border-radius:8px; }
+.skeleton-hero-meta span:nth-child(2) { width:60px; }
+.skeleton-hero-meta span:nth-child(3) { width:42px; }
+.skeleton-hero-description { display:grid; gap:6px; width:min(450px,100%); margin-top:3px; }
+.skeleton-hero-description span { height:9px; }
+.skeleton-hero-description span:last-child { width:68%; }
+.skeleton-hero-actions { display:flex; gap:8px; margin-top:7px; }
+.skeleton-hero-actions span { width:116px; height:37px; border-radius:9px; }
+.skeleton-hero-actions span:last-child { width:128px; }
+.skeleton-hero-side::before { content:""; position:absolute; inset:0; background:linear-gradient(105deg,#171c27,#242b38 48%,#171c27); }
+.skeleton-hero-side-kicker,.skeleton-hero-side-title { position:absolute; z-index:1; left:14px; bottom:42px; width:60px; height:7px; }
+.skeleton-hero-side-title { bottom:20px; width:76%; height:11px; }
+.skeleton-hero-arrow { pointer-events:none; }
+.skeleton-hero-arrow::after { content:""; width:18px; height:18px; border-radius:50%; background:#485061; }
+
+/* TV, Anime and Cartoon detail skeleton uses the actual hero/sidebar/episode layout. */
+.series-detail-skeleton { width:100%; min-width:0; }
+.skeleton-detail-back { width:42px; height:42px; margin-bottom:19px; border-radius:11px; }
+.skeleton-detail-hero { align-items:flex-end; border-color:rgba(255,255,255,.08); background:linear-gradient(112deg,#171b25 0%,#222936 48%,#11141c 100%); }
+.skeleton-detail-hero .series-detail-hero-content { display:grid; gap:11px; }
+.skeleton-detail-eyebrow { width:145px; height:8px; }
+.skeleton-detail-title { width:min(590px,88%); height:clamp(29px,4.5vw,56px); border-radius:8px; }
+.skeleton-detail-title-short { width:min(330px,60%); }
+.skeleton-detail-hero .series-detail-meta { margin-top:6px; }
+.skeleton-detail-hero .series-detail-meta span { width:65px; height:24px; border:0; background:#252c39; }
+.skeleton-detail-hero .series-detail-meta span:nth-child(2) { width:88px; }
+.skeleton-detail-hero .series-detail-meta span:nth-child(3) { width:74px; }
+.skeleton-detail-hero .series-detail-meta span:nth-child(4) { width:55px; }
+.skeleton-detail-layout { align-items:start; }
+.skeleton-detail-poster { aspect-ratio:2/3; background:#171c27; }
+.skeleton-detail-poster > span { width:100%; height:100%; border-radius:0; }
+.skeleton-detail-link { width:78%; height:10px; }
+.skeleton-detail-layout .series-detail-genres span { width:62px; height:24px; border-radius:999px; }
+.skeleton-detail-layout .series-detail-genres span:nth-child(2) { width:86px; }
+.skeleton-detail-layout .series-detail-genres span:nth-child(3) { width:72px; }
+.skeleton-detail-description { display:grid; gap:9px; margin-top:18px; }
+.skeleton-detail-description span { width:100%; height:9px; }
+.skeleton-detail-description span:nth-child(3) { width:88%; }
+.skeleton-detail-description span:nth-child(4) { width:62%; }
+.skeleton-detail-panel { margin-top:27px; }
+.skeleton-panel-heading { width:220px; max-width:70%; height:18px; }
+.skeleton-detail-controls { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-top:19px; }
+.skeleton-detail-controls span { height:44px; border:1px solid rgba(255,255,255,.06); border-radius:11px; }
+.skeleton-detail-button { width:150px; height:42px; margin-top:18px; border-radius:9px; }
+.skeleton-episode-section { margin-top:28px; padding:15px; border:1px solid rgba(255,255,255,.07); border-radius:17px; background:rgba(15,18,26,.65); }
+.skeleton-episode-heading { display:grid; gap:8px; margin-bottom:15px; }
+.skeleton-episode-heading span:first-child { width:100px; height:8px; }
+.skeleton-episode-heading span:last-child { width:170px; height:20px; }
+.skeleton-episode-card { display:flex; min-width:0; gap:12px; padding:8px; border:1px solid rgba(255,255,255,.06); border-radius:12px; background:rgba(255,255,255,.02); }
+.skeleton-episode-still { width:118px; flex:0 0 118px; aspect-ratio:16/9; border-radius:8px; }
+.skeleton-episode-title { width:92%; height:12px; }
+.skeleton-episode-meta { width:48%; height:8px; margin-top:8px; }
+.skeleton-episode-overview { display:grid; gap:6px; margin-top:9px; }
+.skeleton-episode-overview span { height:7px; }
+.skeleton-episode-overview span:last-child { width:70%; }
+
+/* Upcoming, Profile and Admin skeletons follow their actual card and panel frames. */
+.skeleton-upcoming-tag { position:absolute; top:10px; left:10px; width:66px; height:21px; border-radius:7px; }
+.skeleton-upcoming-tag-small { top:37px; width:52px; }
+.skeleton-upcoming-rating { position:absolute; bottom:10px; left:10px; width:48px; height:23px; border-radius:7px; }
+.skeleton-upcoming-share { position:absolute; top:10px; right:10px; width:34px; height:34px; border-radius:50%; }
+.skeleton-upcoming-title { width:82%; height:13px; margin-top:10px; }
+.skeleton-upcoming-date { width:74%; height:9px; }
+.skeleton-upcoming-action { width:100%; height:39px; margin-top:13px; border-radius:9px; }
+.skeleton-upcoming-tab { width:82px; height:37px; border-radius:9px; }
+.skeleton-upcoming-mine { width:135px; height:37px; border-radius:9px; }
+.skeleton-upcoming-heading { width:158px; height:10px; }
+.skeleton-upcoming-count { width:58px; height:12px; margin-top:8px; }
+.skeleton-upcoming-sort { width:182px; height:10px; }
+.upcoming-grid-skeleton .upcoming-card-meta { margin-top:5px; }
+.profile-content-skeleton { display:grid; gap:18px; }
+.profile-content-skeleton .profile-page-heading { align-items:center; }
+.skeleton-profile-eyebrow { width:106px; height:8px; }
+.skeleton-profile-heading { width:min(340px,70vw); height:31px; margin-top:10px; }
+.skeleton-profile-subheading { width:min(280px,62vw); height:10px; margin-top:8px; }
+.skeleton-profile-pill { width:132px; height:30px; border-radius:999px; }
+.skeleton-profile-card { display:grid; gap:13px; }
+.skeleton-profile-card-kicker { width:110px; height:8px; }
+.skeleton-profile-card-title { width:min(250px,68%); height:21px; }
+.skeleton-profile-card-copy { width:76%; height:10px; }
+.skeleton-profile-progress { width:100%; height:10px; margin-top:11px; border-radius:999px; }
+.skeleton-profile-benefit { min-height:84px; border-radius:13px; }
+.skeleton-profile-detail-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:13px; }
+.skeleton-profile-detail-grid span { height:64px; border-radius:10px; }
+.skeleton-admin-brand { width:168px; height:34px; border-radius:9px; }
+.skeleton-admin-top-link { width:118px; height:14px; }
+.skeleton-admin-kicker { width:150px; height:8px; }
+.skeleton-admin-title { width:min(390px,72vw); height:43px; margin-top:12px; }
+.skeleton-admin-description { width:min(520px,78vw); height:12px; margin-top:11px; }
+.skeleton-admin-refresh { width:130px; height:39px; border-radius:9px; }
+.skeleton-admin-tab { width:105px; height:48px; margin-right:9px; border-radius:8px 8px 0 0; }
+.skeleton-admin-panel-heading { display:grid; gap:10px; margin-bottom:22px; }
+.skeleton-admin-panel-heading span:first-child { width:132px; height:8px; }
+.skeleton-admin-panel-heading span:nth-child(2) { width:210px; height:23px; }
+.skeleton-admin-panel-heading span:nth-child(3) { width:min(380px,75%); height:10px; }
+.skeleton-admin-metric { min-height:105px; border-radius:14px; }
+.admin-records-skeleton { display:grid; gap:12px; margin-top:20px; }
+.skeleton-admin-record { padding:18px; }
+.skeleton-admin-record-heading { display:flex; align-items:center; gap:13px; }
+.skeleton-admin-record-heading > span:first-child { width:40px; height:40px; border-radius:50%; }
+.skeleton-admin-record-heading > span:last-child { display:grid; width:min(280px,70%); gap:8px; }
+.skeleton-admin-record-heading > span:last-child span:first-child { width:70%; height:11px; }
+.skeleton-admin-record-heading > span:last-child span:last-child { width:95%; height:8px; }
+.skeleton-admin-record-facts { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-top:19px; }
+.skeleton-admin-record-facts > span { display:grid; gap:8px; }
+.skeleton-admin-record-facts > span span:first-child { width:58%; height:8px; }
+.skeleton-admin-record-facts > span span:last-child { width:86%; height:11px; }
+
+/* The root route fallback now uses a page silhouette, not a generic spinner card. */
+.site-route-skeleton { min-height:100dvh; padding:0 0 40px; background:#090b11; color:#f4f5f8; }
+.site-route-skeleton-header { display:flex; height:66px; align-items:center; gap:18px; padding:0 clamp(13px,3vw,40px); border-bottom:1px solid rgba(255,255,255,.07); background:#0c0e14; }
+.site-route-skeleton-logo { width:116px; height:34px; border-radius:8px; }
+.site-route-skeleton-search { width:min(420px,45vw); height:39px; margin-left:auto; border-radius:12px; }
+.site-route-skeleton-avatar { width:39px; height:39px; border-radius:50%; }
+.site-route-skeleton-workspace { display:grid; grid-template-columns:220px minmax(0,1fr); gap:28px; width:min(1600px,100%); margin:0 auto; padding:26px clamp(14px,2vw,32px); }
+.site-route-skeleton-sidebar { display:grid; align-content:start; gap:13px; padding:14px 9px; }
+.site-route-skeleton-sidebar span { width:100%; height:37px; border-radius:8px; }
+.site-route-skeleton-main { min-width:0; padding:10px 12px; }
+.site-route-skeleton-heading { display:grid; gap:10px; margin-bottom:22px; }
+.site-route-skeleton-heading span:first-child { width:180px; height:27px; }
+.site-route-skeleton-heading span:last-child { width:min(320px,72%); height:10px; }
+.site-route-skeleton .page-skeleton-grid { margin-top:12px; }
+.site-route-skeleton .page-skeleton-shelf { margin-top:25px; }
+.site-server-page-loading.site-route-upcoming { display:block; min-height:100dvh; padding:24px clamp(12px,3vw,40px); background:#090b11; }
+.site-server-page-loading.site-route-upcoming .upcoming-page { width:min(1500px,100%); margin:0 auto; }
+.watch-screen-skeleton { background:#030407; }
+.watch-frame-skeleton { position:absolute; inset:0; display:grid; place-items:center; background:linear-gradient(140deg,#080a10,#000 52%,#080a10); }
+.skeleton-player-center { width:56px; height:56px; border:1px solid rgba(255,255,255,.1); border-radius:50%; background:#252c39; }
+.watch-topbar-skeleton { display:flex; align-items:center; gap:12px; }
+.skeleton-watch-back,.skeleton-watch-action { width:42px; height:42px; border-radius:10px; }
+.skeleton-watch-eyebrow { width:115px; height:7px; }
+.skeleton-watch-title { width:190px; height:13px; margin-top:8px; }
+.skeleton-login-panel { display:grid; gap:13px; }
+.skeleton-login-panel span { height:45px; border-radius:9px; }
+.skeleton-login-panel span:first-child { height:28px; width:66%; }
+.skeleton-login-panel span:last-child { height:42px; background:#393f4d; }
+.skeleton-login-poster-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.skeleton-login-poster-grid span { aspect-ratio:2/3; border-radius:10px; }
+.skeleton-account-home { width:118px; height:34px; border-radius:8px; }
+.skeleton-account-topbar { pointer-events:none; }
+.site-route-skeleton * { box-sizing:border-box; }
+@media (max-width:899px) {
+  .site-route-skeleton-workspace { grid-template-columns:1fr; gap:8px; padding-top:17px; }
+  .site-route-skeleton-sidebar { display:none; }
+  .site-route-skeleton-main { padding-inline:12px; }
+}
+@media (max-width:599px) {
+  .site-route-skeleton-header { height:62px; gap:9px; padding-inline:11px; }
+  .site-route-skeleton-logo { width:82px; height:31px; }
+  .site-route-skeleton-search { flex:1; width:auto; height:37px; }
+  .site-route-skeleton-avatar { width:34px; height:34px; }
+  .site-route-skeleton-workspace { padding:13px 12px calc(86px + env(safe-area-inset-bottom)); }
+  .site-route-skeleton-main { padding-inline:0; }
+  .skeleton-detail-layout { grid-template-columns:minmax(0,1fr); }
+  .skeleton-detail-layout .series-detail-sidebar { grid-template-columns:minmax(96px,31%) minmax(0,1fr); }
+  .skeleton-episode-still { width:92px; flex-basis:92px; }
+  .skeleton-profile-detail-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .skeleton-admin-record-facts { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .site-server-page-loading.site-route-upcoming { padding:16px 10px calc(86px + env(safe-area-inset-bottom)); }
+  .page-upcoming-skeleton .upcoming-toolbar { flex-direction:column; align-items:stretch; }
+}
+@media (max-width:767px) {
+  .skeleton-detail-hero { min-height:clamp(250px,46svh,360px); }
+  .skeleton-detail-title { height:30px; }
+  .skeleton-detail-controls { grid-template-columns:minmax(0,1fr); gap:10px; }
+  .skeleton-detail-panel { padding:14px; }
+  .skeleton-episode-section { padding:11px; }
+  .skeleton-admin-tab { width:62px; height:42px; }
+  .skeleton-profile-pill { width:112px; }
+}
+@media (min-width:600px) and (max-width:899px) { .page-skeleton-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media (min-width:900px) and (max-width:1100px) { .page-skeleton-grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+@media (min-width:1101px) { .page-skeleton-grid { grid-template-columns:repeat(5,minmax(0,1fr)); } }
+@media (min-width:1450px) { .page-skeleton-grid { grid-template-columns:repeat(7,minmax(0,1fr)); } }
+@media (prefers-reduced-motion:reduce) {
+  .skeleton-shape,.skeleton-poster,.skeleton-line,.skeleton-label { animation:none !important; }
+  .home-hero-deck-skeleton .home-hero-deck-track { transition:none !important; }
+}

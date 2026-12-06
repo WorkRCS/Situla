@@ -447,8 +447,19 @@ export default function CartoonsCatalog({ view = "cartoons", kidsMode = true, is
     return () => observer.disconnect();
   }, [homeView, homeFeedCount, cartoonFeedItems.length]);
 
+  if (loading && homeView && !home) {
+    return (
+      <section className="pb-8 cartoons-home-catalog cartoons-home-skeleton" aria-label="Loading Kids Home" aria-busy="true">
+        <HomeHeroSkeleton />
+        <section className="home-scroll-feed cartoons-home-feed">
+          <div className="section-heading shelf-heading"><div><span className="skeleton-kicker-line" /><span className="skeleton-section-heading-line" /><span className="skeleton-section-description-line" /></div></div>
+          <CatalogGridSkeleton count={5} />
+        </section>
+      </section>
+    );
+  }
   if (loading && !homeView && !items.length) {
-    return <section className="catalog-page-state"><span className="inline-loading-spinner" /><p>Loading approved cartoons…</p></section>;
+    return <section className="catalog-page-state page-catalog-skeleton" aria-label="Loading approved cartoons" aria-busy="true"><CatalogGridSkeleton count={5} /></section>;
   }
   if (error && !home && !items.length) {
     return <section className="catalog-page-state"><Baby size={30} /><h1>Cartoons are unavailable</h1><p>{error}</p></section>;
