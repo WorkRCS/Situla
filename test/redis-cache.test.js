@@ -6,6 +6,7 @@ import {
   createCatalogResponseCache,
   getCatalogCachePolicy
 } from '../src/redis-cache.js';
+import { shuffleCartoonCatalog } from '../src/cartoon-catalog.js';
 
 test('catalog cache allowlist covers landing, movie, TV, anime, A-to-Z search and detail reads only', () => {
   const paths = [
@@ -226,5 +227,52 @@ test('simultaneous identical cache misses share one downstream catalogue request
   assert.equal(second.headers.get('x-situla-cache'), 'COALESCED');
   assert.deepEqual(await first.json(), { items: [{ tmdbId: 1399 }] });
   assert.deepEqual(await second.json(), { items: [{ tmdbId: 1399 }] });
+  assert.equal(calls, 1);
+});
+
+
+test('Kids random refreshes share a short-lived catalogue pool while later pages keep their seed', () => {
+  const homeA = buildCatalogCacheKey('https://situla.example/api/cartoons/home?seed=refresh-a', 'public');
+  const homeB = buildCatalogCacheKey('https://situla.example/api/cartoons/home?seed=refresh-b', 'public');
+  const pageOneA = buildCatalogCacheKey('https://situla.example/api/cartoons/catalog?page=1&limit=48&sort=random&seed=refresh-a', 'public');
+  const pageOneB = buildCatalogCacheKey('https://situla.example/api/cartoons/catalog?page=1&limit=48&sort=random&seed=refresh-b', 'public');
+  const pageTwoA = buildCatalogCacheKey('https://situla.example/api/cartoons/catalog?page=2&limit=48&sort=random&seed=refresh-a', 'public');
+  const pageTwoB = buildCatalogCacheKey('https://situla.example/api/cartoons/catalog?page=2&limit=48&sort=random&seed=refresh-b', 'public');
+  assert.equal(homeA, homeB);
+  assert.equal(pageOneA, pageOneB);
+  assert.notEqual(pageTwoA, pageTwoB);
+});
+
+test('Kids Home cache hits remix Movies, TV and featured picks for each refresh seed', async () => {
+  const redis = { get: async () => null, set: async () => 'OK' };
+  const movies = [
+    { mediaType: 'cartoon_movie', tmdbId: 11, featured: true },
+    { mediaType: 'cartoon_movie', tmdbId: 12, featured: false },
+    { mediaType: 'cartoon_movie', tmdbId: 13, featured: false },
+    { mediaType: 'cartoon_movie', tmdbId: 14, featured: false }
+  ];
+  const series = [
+    { mediaType: 'cartoon_tv', tmdbId: 21, featured: true },
+    { mediaType: 'cartoon_tv', tmdbId: 22, featured: false },
+    { mediaType: 'cartoon_tv', tmdbId: 23, featured: false }
+  ];
+  let calls = 0;
+  const app = new Hono();
+  app.use('/api/*', createCatalogResponseCache({ getRedis: () => redis }));
+  app.get('/api/cartoons/home', (c) => {
+    calls += 1;
+    return c.json({ movies, series, featuredMovie: movies[0], featuredSeries: series[0], shuffleSeed: c.req.query('seed') });
+  });
+
+  const first = await app.request('/api/cartoons/home?seed=refresh-a');
+  const second = await app.request('/api/cartoons/home?seed=refresh-b');
+  const actual = await second.json();
+  assert.equal(first.status, 200);
+  assert.equal(second.headers.get('x-situla-cache'), 'HIT');
+  assert.equal(actual.shuffleSeed, 'refresh-b');
+  assert.deepEqual(actual.movies, shuffleCartoonCatalog(movies, 'refresh-b:movies'));
+  assert.deepEqual(actual.series, shuffleCartoonCatalog(series, 'refresh-b:series'));
+  assert.equal(actual.featuredMovie.tmdbId, 11);
+  assert.equal(actual.featuredSeries.tmdbId, 21);
   assert.equal(calls, 1);
 });

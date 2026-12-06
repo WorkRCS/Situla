@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Redis } from '@upstash/redis';
+import { shuffleCartoonCatalog } from './cartoon-catalog.js';
 
 const CACHE_NAMESPACE = 'situla:catalog:v1';
 const DEFAULT_MAX_CACHE_BYTES = 1_500_000;
@@ -77,6 +78,13 @@ export function buildCatalogCacheKey(requestUrl, variant = 'public', namespace =
     url.searchParams.delete('random');
     url.searchParams.delete('exclude');
   }
+  const cartoonHome = url.pathname === '/api/cartoons/home';
+  const firstRandomCartoonPage = [
+    '/api/cartoons/catalog', '/api/cartoons/movies', '/api/cartoons/series'
+  ].includes(url.pathname) &&
+    url.searchParams.get('sort') === 'random' &&
+    Number(url.searchParams.get('page') || 1) === 1;
+  if (cartoonHome || firstRandomCartoonPage) url.searchParams.delete('seed');
   url.searchParams.sort();
   const canonical = url.pathname + url.search + '|variant=' + String(variant || 'public');
   const digest = createHash('sha256').update(canonical).digest('hex');
@@ -149,8 +157,37 @@ export function createCatalogResponseCache({
     memoryBytes += bytes;
   }
 
-  function serveCached(c, entry, status, layer) {
+  function remixCartoonCacheEntry(entry, policy, requestUrl) {
+    if (!entry || !['cartoon-home', 'cartoon-catalog', 'cartoon-movies', 'cartoon-series'].includes(policy?.kind)) {
+      return entry;
+    }
+    try {
+      const url = new URL(requestUrl, 'http://localhost');
+      const seed = String(url.searchParams.get('seed') || '');
+      if (!seed) return entry;
+      const payload = JSON.parse(entry.body);
+      if (policy.kind === 'cartoon-home') {
+        if (Array.isArray(payload.movies)) {
+          payload.movies = shuffleCartoonCatalog(payload.movies, seed + ':movies');
+          payload.featuredMovie = payload.movies.find((item) => item.featured) || payload.movies[0] || null;
+        }
+        if (Array.isArray(payload.series)) {
+          payload.series = shuffleCartoonCatalog(payload.series, seed + ':series');
+          payload.featuredSeries = payload.series.find((item) => item.featured) || payload.series[0] || null;
+        }
+      } else if (url.searchParams.get('sort') === 'random' && Array.isArray(payload.items)) {
+        payload.items = shuffleCartoonCatalog(payload.items, seed);
+      }
+      payload.shuffleSeed = seed;
+      return { ...entry, body: JSON.stringify(payload) };
+    } catch {
+      return entry;
+    }
+  }
+
+  function serveCached(c, entry, status, layer, policy, requestUrl) {
     // A direct replacement response must not inherit the failed downstream status.
+    const outputEntry = remixCartoonCacheEntry(entry, policy, requestUrl);
     const headers = new Headers({
       'Content-Type': 'application/json; charset=UTF-8',
       'Cache-Control': 'no-store',
@@ -160,7 +197,7 @@ export function createCatalogResponseCache({
     if (status === 'STALE') {
       headers.set('X-Situla-Cache-Age', String(Math.max(0, Math.floor((Date.now() - entry.freshUntil) / 1000))));
     }
-    const response = new Response(entry.body, { status: 200, headers });
+    const response = new Response(outputEntry.body, { status: 200, headers });
     c.res = response;
     return response;
   }
@@ -191,7 +228,7 @@ export function createCatalogResponseCache({
     let staleCandidate = readMemory(key, now);
 
     if (staleCandidate && staleCandidate.freshUntil > now) {
-      return serveCached(c, staleCandidate, 'HIT', 'memory');
+      return serveCached(c, staleCandidate, 'HIT', 'memory', policy, c.req.url);
     }
 
     if (redis) {
@@ -202,7 +239,7 @@ export function createCatalogResponseCache({
           if (!staleCandidate || cached.staleUntil > staleCandidate.staleUntil) staleCandidate = cached;
           if (cached.freshUntil > Date.now()) {
             writeMemory(key, cached.body, cached.freshUntil, cached.staleUntil, Buffer.byteLength(cached.body, 'utf8'));
-            return serveCached(c, cached, 'HIT', 'redis');
+            return serveCached(c, cached, 'HIT', 'redis', policy, c.req.url);
           }
         }
       } catch {
@@ -217,7 +254,7 @@ export function createCatalogResponseCache({
       const shared = await withinTimeout(pending, 12_000).catch(() => null);
       if (shared && shared.staleUntil > Date.now()) {
         writeMemory(key, shared.body, shared.freshUntil, shared.staleUntil, Buffer.byteLength(shared.body, 'utf8'));
-        return serveCached(c, shared, 'COALESCED', 'memory');
+        return serveCached(c, shared, 'COALESCED', 'memory', policy, c.req.url);
       }
     }
 
@@ -229,7 +266,7 @@ export function createCatalogResponseCache({
       const response = c.res;
       if (response?.status >= 500 && staleCandidate && staleCandidate.staleUntil > Date.now()) {
         resolveFlight(staleCandidate);
-        return serveCached(c, staleCandidate, 'STALE');
+        return serveCached(c, staleCandidate, 'STALE', null, policy, c.req.url);
       }
 
       const contentType = response?.headers?.get('content-type') || '';

@@ -101,7 +101,9 @@ test("catalog cache runs after Kids Mode and account access boundaries", async (
   const api = await read("../src/app.js");
   const boundaryRegistration = api.indexOf("]) app.use(path, enforceAdultCatalogBoundary);");
   const cacheRegistration = api.indexOf("app.use('/api/*', catalogResponseCache);");
+  const guardRegistration = api.indexOf("app.use('/api/*', createRequestConcurrencyGuard(");
   assert.ok(boundaryRegistration >= 0 && cacheRegistration > boundaryRegistration);
+  assert.ok(guardRegistration > cacheRegistration, "cache hits should bypass database admission");
   const premiumAccess = api.slice(api.indexOf("async function getPremiumCatalogAccess"), api.indexOf("async function findNewestFeedPage"));
   assert.match(premiumAccess, /c\.get\('situlaPrincipal'\)/);
   assert.match(premiumAccess, /getWatchPolicy\(principal\.user \|\| null\)/);

@@ -69,7 +69,10 @@ test("Cartoon Movies and TV listings omit their heading, sort controls and genre
   assert.ok(source.includes("cartoons-listing-catalog"));
   assert.ok(source.includes('className="catalog-grid"'));
   assert.ok(source.includes("listingSentinelRef"));
-  assert.ok(source.includes('limit: "5"'));
+  assert.ok(source.includes('limit: "48"'));
+  assert.ok(source.includes("const [visibleCount, setVisibleCount] = useState(5)"));
+  assert.ok(source.includes("items.slice(0, visibleCount).map"));
+  assert.ok(source.includes("visibleCount < items.length"));
 });
 
 
@@ -141,6 +144,8 @@ test("Normal and Kids Home use the same manual three-card hero without changing 
   assert.ok(app.includes('"/api/movies/discover"'));
   assert.ok(app.includes('"/api/tv?page=1&limit=10&random=true"'));
   assert.ok(app.includes('"/api/anime?page=1&limit=10&random=true"'));
+  assert.ok(app.includes('limit: "60", random: "true"'));
+  assert.ok(app.includes('params.set("exclude", recentIds.join(","))'));
   assert.ok(cartoons.includes('fetch("/api/cartoons/home?seed="'));
   assert.ok(cartoons.includes('situla:kids:home-spotlight:v1'));
   assert.ok(cartoons.includes('setSort("random")'));

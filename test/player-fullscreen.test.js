@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { attachFullscreenLandscapeLock } from "../src/player-fullscreen.js";
+
+const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
 function createDocumentMock() {
   const listeners = new Set();
@@ -89,4 +92,30 @@ test("rejected orientation locks do not break fullscreen or playback", async () 
   await Promise.resolve();
   await Promise.resolve();
   detach();
+});
+
+
+test("Kids Movie and TV player shares landscape lock and watch permission policy", async () => {
+  const [cartoon, policy] = await Promise.all([
+    read("../app/components/cartoon-media-player.jsx"),
+    read("../next.config.mjs")
+  ]);
+  assert.match(cartoon, /attachFullscreenLandscapeLock/);
+  assert.match(cartoon, /\}, \[playerUrl\]\)/);
+  assert.match(cartoon, /<IframeConnectionHints src=\{iframeUrl\} \/>/);
+  assert.match(policy, /source: "\/cartoons\/watch\/:path\*"/);
+  assert.match(policy, /fullscreen=\(self "https:\/\/vidbolt\.pro"/);
+});
+
+test("all watch page families preconnect before playback authorization finishes", async () => {
+  const [movie, series, cartoon] = await Promise.all([
+    read("../app/watch/[imdbId]/player.jsx"),
+    read("../app/components/media-player.jsx"),
+    read("../app/components/cartoon-media-player.jsx")
+  ]);
+  assert.match(movie, /const connectionHintUrl = catalogVerified && languageReady/);
+  assert.match(movie, /<IframeConnectionHints src=\{connectionHintUrl\} \/>/);
+  assert.match(series, /const connectionHintUrl = \(\(\) =>/);
+  assert.match(series, /<IframeConnectionHints src=\{connectionHintUrl\} \/>/);
+  assert.match(cartoon, /<IframeConnectionHints src=\{iframeUrl\} \/>/);
 });
