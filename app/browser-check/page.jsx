@@ -54,45 +54,14 @@ export default function BrowserCheckPage() {
     }
 
     verifyBrave();
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  return (
-    <main
-      style={{
-        minHeight: "100vh",
-        display: "grid",
-        placeItems: "center",
-        padding: "32px 20px",
-        background: "#08090e",
-        color: "#f5f6fa",
-        textAlign: "center",
-        fontFamily: "Arial, sans-serif"
-      }}
-    >
-      <section style={{ width: "100%", maxWidth: 460 }}>
-        <div
-          aria-hidden="true"
-          style={{
-            width: 64,
-            height: 64,
-            margin: "0 auto 24px",
-            display: "grid",
-            placeItems: "center",
-            borderRadius: 18,
-            background: "#e8b65b",
-            color: "#08090e",
-            fontSize: 30,
-            fontWeight: 800
-          }}
-        >
-          S
-        </div>
-        <h1 style={{ margin: "0 0 14px", fontSize: 28 }}>Brave Browser required</h1>
-        <p style={{ margin: 0, color: "#aab3c2", lineHeight: 1.6 }}>{message}</p>
+    return (
+    <main className="browser-check-page">
+      <section className="browser-check-card" aria-labelledby="browser-check-title">
+        <div className="browser-check-mark" aria-hidden="true">S</div>
+        <span className="browser-check-eyebrow">SITULA · BROWSER VERIFICATION</span>
+        <h1 id="browser-check-title">Brave Browser required</h1>
+        <p className="browser-check-message" role="status" aria-live="polite">{message}</p>
+        <span className="browser-check-footnote">Your requested page will open after browser verification.</span>
       </section>
     </main>
   );
-}

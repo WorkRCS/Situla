@@ -95,3 +95,25 @@ test("series and anime cards have subtle category accents while sharing consiste
   assert.match(design, /\.movie-card\[data-situla-card="true"\] \.movie-poster/);
   assert.match(design, /aspect-ratio:2\/3/);
 });
+
+
+test("standalone browser verification, player, suspended and copyright pages share the new app surface", async () => {
+  const [browser, seriesPlayer, cartoonPlayer, suspended, copyright, design] = await Promise.all([
+    read("../app/browser-check/page.jsx"),
+    read("../app/components/media-player.jsx"),
+    read("../app/components/cartoon-media-player.jsx"),
+    read("../app/components/suspended-page.jsx"),
+    read("../app/copyright/page.jsx"),
+    read("../app/situla-design-system.css")
+  ]);
+  assert.match(browser, /className="browser-check-page"/);
+  assert.match(browser, /className="browser-check-card"/);
+  assert.match(seriesPlayer, /series-watch-context/);
+  assert.match(cartoonPlayer, /watch-topbar/);
+  assert.match(suspended, /className="suspended-page"/);
+  assert.match(copyright, /className="copyright-page"/);
+  assert.match(design, /\.watch-topbar/);
+  assert.match(design, /\.browser-check-card/);
+  assert.match(design, /\.suspended-page/);
+  assert.match(design, /\.copyright-policy-card/);
+});
