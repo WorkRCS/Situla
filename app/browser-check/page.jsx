@@ -65,3 +65,4 @@ export default function BrowserCheckPage() {
       </section>
     </main>
   );
+}
