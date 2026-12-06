@@ -95,21 +95,57 @@ export function SiteSidebar({
   }, [collapsed, onCollapsedChange]);
 
   useEffect(() => {
-    if (typeof upcomingHasUnread === "boolean") return;
+    if (typeof upcomingHasUnread === "boolean") return undefined;
     let active = true;
+    let interval = 0;
+    let requestController = null;
+
     async function refreshStatus() {
+      if (!active || document.visibilityState !== "visible" || requestController) return;
+      const controller = new AbortController();
+      requestController = controller;
       try {
-        const response = await fetch("/api/upcoming/status", { cache: "no-store", credentials: "same-origin" });
+        const response = await fetch("/api/upcoming/status", {
+          cache: "no-store",
+          credentials: "same-origin",
+          signal: controller.signal
+        });
         const payload = await response.json().catch(() => ({}));
-        if (active && response.ok) setStatusUnread(Boolean(payload.hasUnread));
-      } catch {}
+        if (active && !controller.signal.aborted && response.ok) {
+          setStatusUnread(Boolean(payload.hasUnread));
+        }
+      } catch {
+        // A hidden-tab abort is expected; the next visible refresh will retry.
+      } finally {
+        if (requestController === controller) requestController = null;
+      }
     }
-    refreshStatus();
-    const interval = window.setInterval(refreshStatus, 30_000);
+
+    function stopPolling() {
+      if (interval) window.clearInterval(interval);
+      interval = 0;
+      requestController?.abort();
+      requestController = null;
+    }
+
+    function startPolling() {
+      if (!active || document.visibilityState !== "visible") return;
+      void refreshStatus();
+      if (!interval) interval = window.setInterval(refreshStatus, 30_000);
+    }
+
+    function onVisibilityChange() {
+      if (document.visibilityState === "visible") startPolling();
+      else stopPolling();
+    }
+
+    startPolling();
+    document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("focus", refreshStatus);
     return () => {
       active = false;
-      window.clearInterval(interval);
+      stopPolling();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("focus", refreshStatus);
     };
   }, [upcomingHasUnread]);

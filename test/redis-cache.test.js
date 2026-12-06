@@ -24,6 +24,8 @@ test('catalog cache allowlist covers landing, movie, TV, anime, A-to-Z search an
     '/api/cartoons/movies?page=1',
     '/api/cartoons/series?page=1',
     '/api/cartoons/search?q=spider',
+    '/api/cartoons/search/filters',
+    '/api/search/filters?type=all',
     '/api/cartoons/movies/123',
     '/api/cartoons/series/123',
     '/api/cartoons/series/123/seasons/1'
@@ -44,6 +46,9 @@ test('cache policy varies TTL and premium scope by route and query', () => {
   assert.equal(getCatalogCachePolicy('GET', 'https://situla.example/api/movies/tt0133093').ttl, 300);
   assert.equal(getCatalogCachePolicy('GET', 'https://situla.example/api/cartoons/home').ttl, 60);
   assert.equal(getCatalogCachePolicy('GET', 'https://situla.example/api/cartoons/search?q=spider').ttl, 15);
+  assert.equal(getCatalogCachePolicy('GET', 'https://situla.example/api/search/filters?type=all').ttl, 300);
+  assert.equal(getCatalogCachePolicy('GET', 'https://situla.example/api/search/filters?type=all').premiumAware, false);
+  assert.equal(getCatalogCachePolicy('GET', 'https://situla.example/api/cartoons/search/filters').ttl, 300);
   assert.equal(getCatalogCachePolicy('GET', 'https://situla.example/api/cartoons/movies/123').ttl, 300);
   assert.equal(getCatalogCachePolicy('GET', 'https://situla.example/api/cartoons/series/123/seasons/1').ttl, 300);
   assert.equal(getCatalogCachePolicy('GET', 'https://situla.example/api/upcoming'), null);

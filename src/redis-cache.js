@@ -45,6 +45,11 @@ export function getCatalogCachePolicy(method, requestUrl) {
   const hasQuery = Boolean(String(url.searchParams.get('q') || '').trim());
   const hasYear = Number(url.searchParams.get('year') || 0) > 0;
 
+  // Search filter metadata is read repeatedly but changes only when the catalogue is refreshed.
+  // Keep it in the same bounded cache as catalogue reads to avoid repeated distinct() scans.
+  if (path === '/api/search/filters') return { ttl: 300, premiumAware: false, kind: 'search-filters' };
+  if (path === '/api/cartoons/search/filters') return { ttl: 300, premiumAware: false, kind: 'cartoon-search-filters' };
+
   if (path === '/api/movies/discover') return { ttl: 90, premiumAware: true, kind: 'movie-discovery' };
   if (path === '/api/cartoons/home') return { ttl: 60, premiumAware: false, kind: 'cartoon-home' };
   if (path === '/api/cartoons/catalog') return { ttl: url.searchParams.get('sort') === 'random' ? 20 : 45, premiumAware: false, kind: 'cartoon-catalog' };

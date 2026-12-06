@@ -151,3 +151,25 @@ test("catalogue cards defer off-screen rendering and avoid expensive scroll-time
   assert.match(finalPass, /@media \(hover:none\), \(pointer:coarse\)/);
 });
 
+
+
+test("sidebar status polling pauses in hidden tabs and resumes when visible", async () => {
+  const sidebar = await read("../app/components/site-sidebar.jsx");
+  assert.match(sidebar, /document\.visibilityState !== "visible"/);
+  assert.match(sidebar, /document\.addEventListener\("visibilitychange", onVisibilityChange\)/);
+  assert.match(sidebar, /document\.removeEventListener\("visibilitychange", onVisibilityChange\)/);
+  assert.match(sidebar, /function stopPolling\(\)/);
+  assert.match(sidebar, /requestController\?\.abort\(\)/);
+});
+
+test("shared workspace controls use consistent accessible interaction styling", async () => {
+  const css = await read("../app/globals.css");
+  const refinement = css.slice(css.lastIndexOf("/* Shared workspace refinement:"));
+  assert.ok(refinement.includes(".site-app-header"));
+  assert.ok(refinement.includes(".site-sidebar-footer"));
+  assert.ok(refinement.includes(".home-side-link.active"));
+  assert.ok(refinement.includes(".header-account-popover"));
+  assert.ok(refinement.includes(".site-footer-links a"));
+  assert.match(refinement, /:focus-visible/);
+  assert.match(refinement, /prefers-reduced-motion:\s*reduce/);
+});
