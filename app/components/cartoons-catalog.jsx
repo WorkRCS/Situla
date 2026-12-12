@@ -7,6 +7,7 @@ import ThreeCardHero from "./three-card-hero.jsx";
 import { CatalogGridSkeleton, HomeHeroSkeleton } from "./page-skeletons.jsx";
 import { optimizeTmdbImageUrl } from "../../src/media-image.js";
 import { formatRuntimeDuration } from "../../src/media-time.js";
+import { uniqueMediaItems } from "../../src/saved-media.js";
 
 function formatYear(value) {
   const year = Number(value);
@@ -289,7 +290,13 @@ export default function CartoonsCatalog({ view = "cartoons", kidsMode = true, is
           });
           const payload = await response.json().catch(() => ({}));
           if (!response.ok) throw new Error(payload.error || "Cartoon catalog is unavailable.");
-          if (!controller.signal.aborted) setHome(payload);
+          if (!controller.signal.aborted) {
+            setHome({
+              ...payload,
+              movies: uniqueMediaItems(payload.movies, "cartoon_movie"),
+              series: uniqueMediaItems(payload.series, "cartoon_tv")
+            });
+          }
         } else {
           const params = new URLSearchParams({ page: "1", limit: "48", sort });
           if (sort === "random") params.set("seed", createCartoonRefreshSeed());
@@ -300,7 +307,7 @@ export default function CartoonsCatalog({ view = "cartoons", kidsMode = true, is
           const payload = await response.json().catch(() => ({}));
           if (!response.ok) throw new Error(payload.error || pageTitle + " is unavailable.");
           if (!controller.signal.aborted) {
-            const nextItems = Array.isArray(payload.items) ? payload.items : [];
+            const nextItems = uniqueMediaItems(payload.items, mixedView ? undefined : movieView ? "cartoon_movie" : "cartoon_tv");
             setItems(nextItems);
             setVisibleCount(5);
             setGenres(Array.isArray(payload.genres) ? payload.genres : []);
@@ -538,10 +545,6 @@ export default function CartoonsCatalog({ view = "cartoons", kidsMode = true, is
           <span className="catalog-page-eyebrow">{kidsMode ? "SITULA KIDS · APPROVED STORIES" : "THE ANIMATED COLLECTION"}</span>
           <h1>{pageTitle}</h1>
           <p>{mixedView ? "Explore animated movies and series selected for the Situla catalogue." : movieView ? "Animated films for family movie nights and curious minds." : "Follow animated worlds through seasons and episodes."}</p>
-        </div>
-        <div className="catalog-page-total" aria-label={total + " approved titles"}>
-          <span className="catalog-page-total-icon"><Film size={18} /></span>
-          <span><strong>{Number(total || items.length).toLocaleString("en-IN")}</strong><small>APPROVED TITLES</small></span>
         </div>
       </header>
       {error && <p className="catalog-load-more-error" role="alert">{error}</p>}

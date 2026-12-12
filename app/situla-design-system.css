@@ -277,19 +277,6 @@ button { -webkit-tap-highlight-color:transparent; }
   font-size:11px;
   line-height:1.65;
 }
-.catalog-page-total,.upcoming-page-total {
-  flex:none;
-  border:1px solid var(--situla-v2-border);
-  border-radius:10px;
-  background:rgba(255,255,255,.025);
-}
-.catalog-page-total-icon {
-  border-radius:8px;
-  color:var(--situla-v2-gold);
-  background:rgba(233,189,118,.08);
-}
-.catalog-page-total strong,.upcoming-page-total strong { color:#f2d49d; font-size:15px; font-weight:850; }
-.catalog-page-total small,.upcoming-page-total span { color:#8594a8; font-size:7px; font-weight:850; letter-spacing:.12em; }
 .section-heading { align-items:flex-end; gap:14px; }
 .section-heading h1,.section-heading h2 {
   color:#f3f5f9;
@@ -482,7 +469,6 @@ button { -webkit-tap-highlight-color:transparent; }
 }
 .upcoming-page-heading > div:first-child { min-width:0; }
 .upcoming-page-heading p { font-size:10px; }
-.upcoming-page-total { padding:9px 12px; }
 .upcoming-tabs {
   border:1px solid var(--situla-v2-border);
   border-radius:10px;
@@ -509,7 +495,6 @@ button { -webkit-tap-highlight-color:transparent; }
   border-bottom:1px solid rgba(221,231,245,.08);
 }
 .upcoming-results-heading > div > span { color:var(--situla-v2-gold); font-size:8px; font-weight:850; }
-.upcoming-results-heading strong { color:#edf1f7; font-size:12px; }
 .upcoming-results-heading small { color:#8998ab; font-size:9px; }
 .upcoming-card { border-radius:11px; }
 .upcoming-poster {
@@ -828,9 +813,6 @@ button { -webkit-tap-highlight-color:transparent; }
   .catalog-page-heading,.upcoming-page-heading { align-items:flex-start; gap:10px; margin-bottom:15px; padding-bottom:12px; }
   .catalog-page-heading h1,.upcoming-page-heading h1 { font-size:clamp(25px,7vw,32px); }
   .catalog-page-heading-copy > p,.upcoming-page-heading p { font-size:9px; line-height:1.55; }
-  .catalog-page-total,.upcoming-page-total { padding:7px 8px; }
-  .catalog-page-total strong,.upcoming-page-total strong { font-size:13px; }
-  .catalog-page-total small,.upcoming-page-total span { font-size:6px; }
   .section-heading h1,.section-heading h2 { font-size:19px; }
   .home-hero-deck-slide .hero-title { font-size:clamp(24px,7vw,36px); }
   .home-hero-deck-slide .hero-description { font-size:10px; }
@@ -839,7 +821,6 @@ button { -webkit-tap-highlight-color:transparent; }
   .search-dialog { border-radius:15px !important; }
 }
 @media (max-width:380px) {
-  .catalog-page-total,.upcoming-page-total { display:none; }
   .catalog-page-heading h1,.upcoming-page-heading h1 { font-size:25px; }
   .search-dialog-heading h2 { font-size:17px; }
 }

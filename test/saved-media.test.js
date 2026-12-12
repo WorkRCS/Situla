@@ -4,7 +4,8 @@ import {
   normalizeSavedMediaList,
   savedMediaKey,
   savedMediaType,
-  toggleSavedMedia
+  toggleSavedMedia,
+  uniqueMediaItems
 } from "../src/saved-media.js";
 
 test("saved collection accepts Movies, TV series, and Anime with type-safe IDs", () => {
@@ -69,4 +70,20 @@ test("invalid IDs cannot be added to the saved collection", () => {
   assert.deepEqual(toggleSavedMedia([], { tmdbId: -1 }, "cartoon_tv"), []);
   assert.deepEqual(toggleSavedMedia([], { malId: "not-a-number" }, "anime"), []);
   assert.deepEqual(toggleSavedMedia([], { imdbId: "movie-1" }), []);
+});
+
+test("catalog media lists discard duplicate IDs without merging different media types", () => {
+  const firstMovie = { imdbId: "tt1234567", title: "First copy" };
+  const duplicateMovie = { imdbId: "TT1234567", title: "Duplicate copy" };
+  const sameNumericIdTv = { tmdbId: 123, mediaType: "tv", title: "TV" };
+  const sameNumericIdAnime = { malId: 123, mediaType: "anime", title: "Anime" };
+
+  assert.deepEqual(
+    uniqueMediaItems([firstMovie, duplicateMovie], "movie"),
+    [firstMovie]
+  );
+  assert.deepEqual(
+    uniqueMediaItems([sameNumericIdTv, sameNumericIdAnime]),
+    [sameNumericIdTv, sameNumericIdAnime]
+  );
 });

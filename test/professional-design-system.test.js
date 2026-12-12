@@ -77,6 +77,18 @@ test("all primary pages use a consistent heading hierarchy without changing thei
   assert.match(design, /\.upcoming-page-heading/);
 });
 
+test("public catalog headings hide item counts and the old collection label", async () => {
+  const [app, cartoons, upcoming] = await Promise.all([
+    read("../app/components/situla-app.jsx"),
+    read("../app/components/cartoons-catalog.jsx"),
+    read("../app/components/upcoming-section.jsx")
+  ]);
+  for (const source of [app, cartoons, upcoming]) {
+    assert.doesNotMatch(source, /IN COLLECTION|APPROVED TITLES|catalog-page-total|upcoming-page-total/);
+  }
+  assert.doesNotMatch(upcoming, /items\.length \+ " titles"/);
+});
+
 test("player, browser verification, suspended and copyright views share the presentation layer", async () => {
   const [browser, player, cartoonPlayer, suspended, copyright, design] = await Promise.all([
     read("../app/browser-check/page.jsx"),

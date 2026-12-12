@@ -29,6 +29,17 @@ export function savedMediaKey(item, preferredType) {
   return null;
 }
 
+export function uniqueMediaItems(items, preferredType) {
+  if (!Array.isArray(items)) return [];
+  const seen = new Set();
+  return items.filter((item) => {
+    const key = savedMediaKey(item, preferredType);
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export function normalizeSavedMediaList(items, limit = 100) {
   if (!Array.isArray(items)) return [];
   const normalized = [];

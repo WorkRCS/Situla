@@ -24,7 +24,7 @@ import {
   resolveAccountUserRefresh,
   setCachedAccountUser
 } from "../../src/client-account-session.js";
-import { normalizeSavedMediaList, savedMediaKey, savedMediaType, toggleSavedMedia } from "../../src/saved-media.js";
+import { normalizeSavedMediaList, savedMediaKey, savedMediaType, toggleSavedMedia, uniqueMediaItems } from "../../src/saved-media.js";
 import { ArrowUpRight, Baby, BadgeCheck, CalendarDays, Heart, LogOut, Search, ShieldCheck, UserRound, Share2, MousePointerClick, SlidersHorizontal } from "lucide-react";
 const BOOTSTRAP_ICONS = {
   home: "house-door-fill",
@@ -726,17 +726,13 @@ function SkeletonCard() { return <CatalogCardSkeleton />; }
 function SkeletonShelf({ title = "Loading titles…" }) { return <CatalogShelfSkeleton title={title} />; }
 function SkeletonGrid({ count = 12 }) { return <CatalogGridSkeleton count={count} />; }
 
-function CatalogPageHeading({ eyebrow, title, description, count, icon = "film" }) {
+function CatalogPageHeading({ eyebrow, title, description }) {
   return (
     <header className="catalog-page-heading">
       <div className="catalog-page-heading-copy">
         <span className="catalog-page-eyebrow">{eyebrow}</span>
         <h1>{title}</h1>
         <p>{description}</p>
-      </div>
-      <div className="catalog-page-total" aria-label={count + " titles"}>
-        <span className="catalog-page-total-icon"><Icon name={icon} size={18} /></span>
-        <span><strong>{count}</strong><small>IN COLLECTION</small></span>
       </div>
     </header>
   );
@@ -1325,7 +1321,7 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
         let response = await fetch(endpoint, { cache: "no-store", signal: requestSignal });
         let payload = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(payload.error || "Movie catalog is not available.");
-        let items = Array.isArray(payload.items) ? payload.items : [];
+        let items = uniqueMediaItems(payload.items, tab === "search" ? undefined : "movie");
         if (isDiscover && !items.length && (recentIds.length > 0 || Number(payload.pagination?.total) > 0)) {
           // Retry from the beginning if a stored recently-seen list exhausted
           // a small catalog, or if discovery returned a stale/partial empty page.
@@ -1333,7 +1329,7 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
           const fallback = await response.json().catch(() => ({}));
           if (response.ok && Array.isArray(fallback.items) && fallback.items.length) {
             payload = fallback;
-            items = fallback.items;
+            items = uniqueMediaItems(fallback.items, "movie");
           } else if (!response.ok) {
             throw new Error(fallback.error || "Movie catalog is not available.");
           }
@@ -1404,7 +1400,7 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
       const response = await fetch(endpoint, { cache: "no-store", signal });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || "Series picks are unavailable.");
-      const items = Array.isArray(payload.items) ? payload.items : [];
+      const items = uniqueMediaItems(payload.items, mediaType);
       rememberRecentCatalogIds(recentKey, items.map((item) => mediaType === "tv" ? item.tmdbId : item.malId));
       return items;
     }
@@ -1510,7 +1506,7 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
         const response = await fetch(endpoint, { cache: "no-store", signal });
         const payload = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(payload.error || "Series catalog is not available.");
-        const items = Array.isArray(payload.items) ? payload.items : [];
+        const items = uniqueMediaItems(payload.items, tab === "tv" ? "tv" : "anime");
         rememberRecentCatalogIds(recentKey, items.map((item) => tab === "tv" ? item.tmdbId : item.malId));
         if (tab === "tv") {
           setTvShows(items);
@@ -2478,7 +2474,7 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
 
         {tab === "movies" && (
           <section className="pb-8 catalog-page-section" aria-label="Movies catalog">
-            <CatalogPageHeading eyebrow="THE FILM COLLECTION" title="Movies" description="A handpicked collection of films, ready for your next movie night." count={movies.length.toLocaleString("en-IN")} icon="film" />
+            <CatalogPageHeading eyebrow="THE FILM COLLECTION" title="Movies" description="A handpicked collection of films, ready for your next movie night." />
             {loading && !movies.length ? (
               <SkeletonGrid count={12} />
             ) : movies.length ? (
@@ -2500,7 +2496,7 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
 
         {tab === "tv" && (
           <section className="pb-8 catalog-page-section" aria-label="TV series catalog">
-            <CatalogPageHeading eyebrow="SERIES TO SETTLE INTO" title="TV Series" description="Discover stories that unfold across seasons and episodes." count={tvShows.length.toLocaleString("en-IN")} icon="tv" />
+            <CatalogPageHeading eyebrow="SERIES TO SETTLE INTO" title="TV Series" description="Discover stories that unfold across seasons and episodes." />
             {loading && !tvShows.length ? (
               <SkeletonGrid count={12} />
             ) : tvShows.length ? (
@@ -2522,7 +2518,7 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
 
         {tab === "anime" && (
           <section className="pb-8 catalog-page-section" aria-label="Anime catalog">
-            <CatalogPageHeading eyebrow="ANIMATION & ANIME" title="Anime" description="Explore animated worlds, standout series and essential favourites." count={animeShows.length.toLocaleString("en-IN")} icon="spark" />
+            <CatalogPageHeading eyebrow="ANIMATION & ANIME" title="Anime" description="Explore animated worlds, standout series and essential favourites." />
             {loading && !animeShows.length ? (
               <SkeletonGrid count={12} />
             ) : animeShows.length ? (
@@ -2546,7 +2542,7 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
 
         {tab === "search" && (
           <section className="pb-8 catalog-page-section">
-            <CatalogPageHeading eyebrow="DISCOVER SOMETHING NEW" title="Search" description="Find films, series and anime across the Situla catalogue." count={searchResults.length.toLocaleString("en-IN")} icon="search" />
+            <CatalogPageHeading eyebrow="DISCOVER SOMETHING NEW" title="Search" description="Find films, series and anime across the Situla catalogue." />
             {loading ? (
               <SkeletonGrid count={12} />
             ) : error ? (
@@ -2566,7 +2562,7 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
 
         {tab === "saved" && (
           <section className="pb-8">
-            <CatalogPageHeading eyebrow="YOUR COLLECTION" title="My List" description="Everything you have saved, together in one place." count={visibleSavedMovies.length.toLocaleString("en-IN")} icon="saved" />
+            <CatalogPageHeading eyebrow="YOUR COLLECTION" title="My List" description="Everything you have saved, together in one place." />
             {visibleSavedMovies.length ? (
               <div className="catalog-grid">
                 {visibleSavedMovies.map((item) => {
@@ -2595,7 +2591,7 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
 
         {tab === "settings" && (
           <section className="max-w-2xl pb-8">
-            <CatalogPageHeading eyebrow="YOUR SITULA EXPERIENCE" title="Settings" description="Your watch history, app information and viewing preferences." count={sortedHistory.length.toLocaleString("en-IN")} icon="settings" />
+            <CatalogPageHeading eyebrow="YOUR SITULA EXPERIENCE" title="Settings" description="Your watch history, app information and viewing preferences." />
             <div className="space-y-3">
               <Card className="history-card">
                 <Disclosure defaultOpen>

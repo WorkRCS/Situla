@@ -98,7 +98,14 @@ export default function UpcomingSection() {
         if (response.status === 401 && showMine) throw new Error("Sign in to view your waiting list.");
         throw new Error(payload.error || "Upcoming titles could not be loaded.");
       }
-      setItems(Array.isArray(payload.items) ? payload.items : []);
+      const seenIds = new Set();
+      const uniqueItems = (Array.isArray(payload.items) ? payload.items : []).filter((item) => {
+        const id = String(item?.id || "");
+        if (!id || seenIds.has(id)) return false;
+        seenIds.add(id);
+        return true;
+      });
+      setItems(uniqueItems);
       setLoadError("");
     } catch (loadError) {
       if (!silent && loadError?.name !== "AbortError") setLoadError(loadError.message || "Upcoming titles could not be loaded.");
@@ -262,7 +269,6 @@ export default function UpcomingSection() {
           <h1>Upcoming</h1>
           <p>Keep track of release dates and add the titles you are looking forward to.</p>
         </div>
-        <div className="upcoming-page-total"><strong>{items.length.toLocaleString("en-IN")}</strong><span>{showMine ? "ON YOUR LIST" : "RELEASES"}</span></div>
       </header>
       <div className="upcoming-toolbar">
         <div className="upcoming-tabs" role="tablist" aria-label="Upcoming content categories">
@@ -290,7 +296,7 @@ export default function UpcomingSection() {
       </div>
 
       <div className="upcoming-results-heading">
-        <div><span>{activeLabel.toUpperCase()}</span><strong>{loading ? "Loading…" : items.length + " titles"}</strong></div>
+        <div><span>{activeLabel.toUpperCase()}</span></div>
         <small>Sorted by release date · Your local time</small>
       </div>
 
