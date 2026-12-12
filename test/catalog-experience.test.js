@@ -129,7 +129,7 @@ test("global search uses shared type/year filters and direct media navigation", 
   assert.doesNotMatch(api, /activeGroups.*Math\.random\(\)/s);
 });
 
-test("premium and standard plans share the same vertical mixed Home discovery layout", async () => {
+test("premium and standard plans share the same horizontal mixed Home discovery shelves", async () => {
   const app = await read("../app/components/situla-app.jsx");
   const homeDiscovery = await read("../src/home-discovery.js");
   const homeStart = app.indexOf('className="home-mode-panel"');
@@ -138,9 +138,10 @@ test("premium and standard plans share the same vertical mixed Home discovery la
 
   assert.match(homeDiscovery, /const topTvShows = takeUniqueHomeItems\([\s\S]*?premiumCatalog\s*\?\s*\(a, b\) => homeReleaseDate\(b\) - homeReleaseDate\(a\)/);
   assert.match(homeDiscovery, /const topAnimeShows = takeUniqueHomeItems\([\s\S]*?premiumCatalog\s*\?\s*\(a, b\) => homeReleaseDate\(b\) - homeReleaseDate\(a\)/);
-  assert.match(normalHome, /className="home-scroll-feed"/);
-  assert.match(normalHome, /homeBrowseItems\.slice\(0, homeFeedCount\)/);
-  assert.match(normalHome, /<h2>Discover More<\/h2>/);
+  assert.match(normalHome, /homeEditorialShelves\.filter/);
+  assert.match(normalHome, /title="Continue watching"/);
+  assert.match(app, /title: "Trending now"/);
+  assert.doesNotMatch(normalHome, /home-scroll-feed|catalog-grid/);
   assert.doesNotMatch(normalHome, /<SeriesShelf|<MovieShelf|<MixedSeriesShelf|home-mixed-shelf|home-genre-row/);
 });
 

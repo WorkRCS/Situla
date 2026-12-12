@@ -25,7 +25,7 @@ import {
   setCachedAccountUser
 } from "../../src/client-account-session.js";
 import { normalizeSavedMediaList, savedMediaKey, savedMediaType, toggleSavedMedia, uniqueMediaItems } from "../../src/saved-media.js";
-import { ArrowUpRight, Baby, BadgeCheck, CalendarDays, Heart, LogOut, Search, ShieldCheck, UserRound, Share2, MousePointerClick, SlidersHorizontal } from "lucide-react";
+import { ArrowUpRight, Baby, BadgeCheck, CalendarDays, ChevronLeft, ChevronRight, Heart, LogOut, Search, ShieldCheck, UserRound, Share2, MousePointerClick, SlidersHorizontal } from "lucide-react";
 const BOOTSTRAP_ICONS = {
   home: "house-door-fill",
   search: "search",
@@ -683,6 +683,32 @@ function MixedSeriesShelf({ title, eyebrow, description = "", variant = "popular
   );
 }
 
+function HomeShelf({ title, eyebrow, description, id, children }) {
+  const trackRef = useRef(null);
+  const scroll = (direction) => {
+    const track = trackRef.current;
+    if (!track) return;
+    track.scrollBy({ left: direction * Math.max(320, track.clientWidth * 0.78), behavior: "smooth" });
+  };
+
+  return (
+    <section className="cinema-shelf" aria-labelledby={id}>
+      <header className="cinema-shelf-heading">
+        <div>
+          {eyebrow && <span className="cinema-shelf-eyebrow">{eyebrow}</span>}
+          <h2 id={id}>{title}</h2>
+          {description && <p>{description}</p>}
+        </div>
+        <div className="cinema-shelf-controls" aria-label={title + " carousel controls"}>
+          <button type="button" onClick={() => scroll(-1)} aria-label={"Scroll " + title + " left"}><ChevronLeft size={18} /></button>
+          <button type="button" onClick={() => scroll(1)} aria-label={"Scroll " + title + " right"}><ChevronRight size={18} /></button>
+        </div>
+      </header>
+      <div className="cinema-shelf-track" ref={trackRef}>{children}</div>
+    </section>
+  );
+}
+
 function MovieShelf({ title, eyebrow, description = "", variant = "movies", movies, onOpen, onSave, savedIds, pendingNavigation = "", onPreload }) {
   const shelfDrag = useMediaRowPointerDrag();
   if (!movies.length) return null;
@@ -852,8 +878,6 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
   const kidsModeSaveInFlightRef = useRef(false);
   const [upcomingHasUnread, setUpcomingHasUnread] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
-  const [homeFeedCount, setHomeFeedCount] = useState(5);
-  const homeFeedSentinelRef = useRef(null);
   const catalogLoadSentinelRef = useRef(null);
   const demoSignedIn = Boolean(accountUser);
   const navigationItems = !kidsModeReady ? [] : kidsMode ? KIDS_NAV_ITEMS : NAV_ITEMS;
@@ -1434,6 +1458,24 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
     [heroMovies, homeTvShows, homeAnimeShows]
   );
   const homeHeroItems = useMemo(() => homeBrowseItems.slice(0, 20), [homeBrowseItems]);
+  const homeEditorialShelves = useMemo(() => {
+    const heroIds = new Set([...homeHeroItems.slice(0, 5), homeHeroItems[heroIndex]].filter(Boolean).map((item) => item.heroId));
+    const pool = homeBrowseItems.filter((item) => !heroIds.has(item.heroId));
+    const popularity = (item) => Number(item.popularity) || Number(item.voteCount) || Number(item.scoredBy) || 0;
+    const rating = (item) => Number(item.heroRating) || 0;
+    const releaseDate = (item) => Date.parse(item.releaseDate || item.firstAirDate || item.airedFrom || "") || 0;
+    const trending = [...pool].sort((a, b) => popularity(b) - popularity(a) || rating(b) - rating(a)).slice(0, 8);
+    const usedIds = new Set(trending.map((item) => item.heroId));
+    const remaining = pool.filter((item) => !usedIds.has(item.heroId));
+    const newReleases = [...remaining].sort((a, b) => releaseDate(b) - releaseDate(a) || rating(b) - rating(a)).slice(0, 8);
+    for (const item of newReleases) usedIds.add(item.heroId);
+    const picks = pool.filter((item) => !usedIds.has(item.heroId)).slice(0, 8);
+    return [
+      { id: "trending", title: "Trending now", eyebrow: "POPULAR ON SITULA", items: trending },
+      { id: "new-releases", title: "New releases", eyebrow: "FRESHLY ADDED", items: newReleases },
+      { id: "for-you", title: "Picked for you", eyebrow: "YOUR NEXT FAVORITE", items: picks }
+    ];
+  }, [homeBrowseItems, homeHeroItems, heroIndex]);
   const searchRecommendations = useMemo(() => {
     const candidates = [
       ...homeBrowseItems,
@@ -1451,10 +1493,6 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
       return true;
     }).slice(0, 8);
   }, [homeBrowseItems, movies, tvShows, animeShows]);
-
-  useEffect(() => {
-    setHomeFeedCount(5);
-  }, [homeBrowseItems]);
 
   const premiumCatalog = accountUser?.planId === "premium";
   const homeCollections = useMemo(() => buildHomeCollections({
@@ -1863,18 +1901,6 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
   }
 
   useEffect(() => {
-    const sentinel = homeFeedSentinelRef.current;
-    if (tab !== "home" || kidsMode || !kidsModeReady || !sentinel || homeFeedCount >= homeBrowseItems.length) return undefined;
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) {
-        setHomeFeedCount((current) => Math.min(homeBrowseItems.length, current + 5));
-      }
-    }, { rootMargin: "750px 0px" });
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [tab, kidsMode, kidsModeReady, homeFeedCount, homeBrowseItems.length]);
-
-  useEffect(() => {
     const canLoadMore = tab === "tv" ? hasMoreTv
       : tab === "anime" ? hasMoreAnime
         : (tab === "home" || tab === "movies") ? hasMoreMovies : false;
@@ -1970,6 +1996,34 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
   const searchDisplayItems = searchInput.trim() || searchHasActiveFilters
     ? suggestions
     : kidsMode ? suggestions : searchRecommendations;
+
+  function renderHomeMediaItem(item) {
+    if (item.mediaType === "movie") {
+      return (
+        <MovieCard
+          key={item.heroId}
+          movie={item}
+          onOpen={openHomeMovie}
+          onSave={toggleSaved}
+          saved={savedIds.has(savedMediaKey(item, "movie"))}
+          navigating={pendingHomeNavigation === movieNavigationKey(item)}
+          onPreload={prefetchHomeMovie}
+        />
+      );
+    }
+    return (
+      <SeriesCard
+        key={item.heroId}
+        item={item}
+        kind={item.mediaType}
+        onOpen={openHomeSeries}
+        onSave={toggleSaved}
+        saved={savedIds.has(savedMediaKey(item, item.mediaType))}
+        navigating={pendingHomeNavigation === seriesNavigationKey(item, item.mediaType)}
+        onPreload={prefetchHomeSeries}
+      />
+    );
+  }
 
   return (
     <main className="app-shell">
@@ -2330,7 +2384,7 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
                 onPaletteChange={setHeroPaletteColors}
                 getImage={(item) => {
                   const image = item.heroImage || item.backdropUrl || item.bannerUrl || item.posterUrl || item.heroPoster;
-                  return image ? optimizeTmdbImageUrl(image, "w342") : "";
+                  return image ? optimizeTmdbImageUrl(image, "w780") : "";
                 }}
                 getTitle={(item) => item.heroTitle || "Untitled"}
                 ariaLabel="Movies, TV series and anime spotlight"
@@ -2344,7 +2398,7 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
                         <img
                           key={String(heroItem.heroId || heroItem.imdbId || heroItem.tmdbId || heroItem.malId)}
                           className="hero-image"
-                          src={optimizeTmdbImageUrl(heroItem.heroImage || heroItem.backdropUrl || heroItem.bannerUrl || heroItem.posterUrl, "w342")}
+                          src={optimizeTmdbImageUrl(heroItem.heroImage || heroItem.backdropUrl || heroItem.bannerUrl || heroItem.posterUrl, "w1280")}
                           alt=""
                           fetchPriority="high"
                           decoding="async"
@@ -2354,7 +2408,7 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
                             const fallback = heroItem.heroPoster || heroItem.posterUrl || heroItem.posterFallbackUrl;
                             if (fallback && !imageElement.dataset.posterFallback) {
                               imageElement.dataset.posterFallback = "true";
-                              imageElement.src = optimizeTmdbImageUrl(fallback, "w342");
+                              imageElement.src = optimizeTmdbImageUrl(fallback, "w500");
                             } else {
                               imageElement.style.display = "none";
                             }
@@ -2421,33 +2475,36 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
             )}
 
 
-            {homeBrowseItems.length > 0 && (
-              <section className="home-scroll-feed" aria-label="Discover more movies, TV series and anime">
-                <div className="section-heading shelf-heading">
-                  <div>
-                    <span>DISCOVER MORE</span>
-                    <h2>Discover More</h2>
-                    <p className="home-collection-description">A continuously mixed selection of movies, TV series and anime from Situla’s catalogue.</p>
-                  </div>
-                </div>
-                <div className="catalog-grid">
-                  {homeBrowseItems.slice(0, homeFeedCount).map((item) => item.mediaType === "movie" ? (
-                    <MovieCard key={item.heroId} movie={item} onOpen={openHomeMovie} onSave={toggleSaved}
-                      saved={savedIds.has(savedMediaKey(item, "movie"))} navigating={pendingHomeNavigation === movieNavigationKey(item)}
-                      onPreload={prefetchHomeMovie} />
-                  ) : (
-                    <SeriesCard key={item.heroId} item={item} kind={item.mediaType} onOpen={openHomeSeries} onSave={toggleSaved}
-                      saved={savedIds.has(savedMediaKey(item, item.mediaType))} navigating={pendingHomeNavigation === seriesNavigationKey(item, item.mediaType)}
-                      onPreload={prefetchHomeSeries} />
-                  ))}
-                </div>
-                {homeFeedCount < homeBrowseItems.length && (
-                  <div ref={homeFeedSentinelRef} className="catalog-infinite-sentinel" aria-live="polite">
-                    <span className="catalog-infinite-hint">Scroll to load 5 more titles</span>
-                  </div>
-                )}
-              </section>
+            {sortedHistory.length > 0 && (
+              <HomeShelf id="continue-watching" title="Continue watching" eyebrow="PICK UP WHERE YOU LEFT OFF">
+                {sortedHistory.slice(0, 10).map((item) => {
+                  const duration = Math.max(0, Number(item.duration) || 0);
+                  const watched = Math.min(duration || Number(item.watched) || 0, Math.max(0, Number(item.watched) || 0));
+                  const progress = duration > 0 ? Math.max(0, Math.min(100, (watched / duration) * 100)) : 0;
+                  return (
+                    <article className="cinema-continue-card" key={item.key}>
+                      <button type="button" className="cinema-continue-action" onClick={() => resumeHistoryItem(item)}>
+                        <span className="cinema-continue-art">
+                          {item.posterUrl ? <img src={optimizeTmdbImageUrl(item.posterUrl, "w342")} alt="" loading="lazy" decoding="async" /> : <span className="cinema-continue-fallback"><Icon name="film" size={22} /></span>}
+                          <span className="cinema-continue-play"><Icon name="play" size={15} /></span>
+                        </span>
+                        <span className="cinema-continue-copy">
+                          <strong>{item.title || "Continue watching"}</strong>
+                          <small>{item.mediaType === "tv" ? "TV series" : item.mediaType === "anime" ? "Anime" : "Movie"} · {duration > 0 ? formatRuntime(Math.ceil(Math.max(0, duration - watched) / 60)) + " left" : formatHistoryDate(item.updatedAt)}</small>
+                          <span className="cinema-progress"><span style={{ width: progress + "%" }} /></span>
+                        </span>
+                      </button>
+                    </article>
+                  );
+                })}
+              </HomeShelf>
             )}
+
+            {homeEditorialShelves.filter((shelf) => shelf.items.length > 0).map((shelf) => (
+              <HomeShelf key={shelf.id} id={"home-shelf-" + shelf.id} title={shelf.title} eyebrow={shelf.eyebrow}>
+                {shelf.items.map(renderHomeMediaItem)}
+              </HomeShelf>
+            ))}
 
             {loading && movies.length > 0 && <p className="mt-5 text-center text-xs text-[#858b9b]">Refreshing catalog…</p>}
             {error && <p className="mt-4 text-center text-xs text-rose-300" role="status">{error} <CatalogRetryButton onRetry={retryCatalog} /></p>}

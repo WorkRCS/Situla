@@ -148,10 +148,12 @@ test("landing cards explicitly navigate and use live database catalogue ordering
   const homeEnd = app.indexOf('<div className="kids-mode-panel"', homeStart);
   const normalHome = app.slice(homeStart, homeEnd);
   assert.ok(normalHome.includes('className="hero-card home-hero-card"'));
-  assert.ok(normalHome.includes('className="home-scroll-feed"'));
-  assert.ok(normalHome.includes("<h2>Discover More</h2>"));
-  assert.ok(normalHome.includes("homeFeedSentinelRef"));
-  assert.ok(normalHome.includes("homeBrowseItems.slice(0, homeFeedCount)"));
+  assert.ok(normalHome.includes("homeEditorialShelves.filter"));
+  assert.ok(normalHome.includes('title="Continue watching"'));
+  assert.ok(app.includes('className="cinema-shelf"'));
+  assert.ok(app.includes('title: "Trending now"'));
+  assert.ok(!normalHome.includes("homeFeedSentinelRef"));
+  assert.ok(!normalHome.includes("homeFeedCount"));
   assert.equal(normalHome.includes('className="home-hero-atmosphere"'), false);
   assert.equal(normalHome.includes("HomeMixedShelf"), false);
   assert.equal(normalHome.includes("MixedSeriesShelf"), false);

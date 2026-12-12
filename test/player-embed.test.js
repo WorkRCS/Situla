@@ -167,10 +167,11 @@ test("landing page exposes primary navigation and cinematic responsive hero styl
 });
 
 
-test("Situla Home renders a Hero followed by one vertical mixed Discover More grid", async () => {
+test("Situla Home renders a cinematic hero followed by responsive horizontal media shelves", async () => {
   const app = await read("../app/components/situla-app.jsx");
   const cartoons = await read("../app/components/cartoons-catalog.jsx");
   const css = await read("../app/globals.css");
+  const cinemaCss = await read("../app/situla-cinema.css");
   const normalStart = app.indexOf('className="home-mode-panel"');
   const normalEnd = app.indexOf('className="kids-mode-panel"', normalStart);
   const normalHome = app.slice(normalStart, normalEnd);
@@ -180,9 +181,11 @@ test("Situla Home renders a Hero followed by one vertical mixed Discover More gr
 
   assert.match(app, /className=\{\(tab === "home" \? "home-page-layout"/);
   assert.match(normalHome, /className="hero-card home-hero-card"/);
-  assert.match(normalHome, /className="home-scroll-feed"/);
-  assert.match(normalHome, /<h2>Discover More<\/h2>/);
-  assert.match(normalHome, /homeBrowseItems\.slice\(0, homeFeedCount\)/);
+  assert.match(normalHome, /homeEditorialShelves\.filter/);
+  assert.match(normalHome, /Continue watching/);
+  assert.match(app, /className="cinema-shelf"/);
+  assert.match(app, /title: "Trending now"/);
+  assert.doesNotMatch(normalHome, /home-scroll-feed|catalog-grid/);
   assert.doesNotMatch(normalHome, /HomeMixedShelf|MixedSeriesShelf|<SeriesShelf|<MovieShelf|home-genre-row|home-discovery|home-hero-peeks/);
   assert.match(kidsHome, /<CartoonSpotlight/);
   assert.match(kidsHome, /className="home-scroll-feed cartoons-home-feed"/);
@@ -190,7 +193,8 @@ test("Situla Home renders a Hero followed by one vertical mixed Discover More gr
   assert.match(kidsHome, /cartoonFeedItems\.slice\(0, homeFeedCount\)/);
   assert.doesNotMatch(kidsHome, /<CartoonShelf|media-row/);
   assert.match(css, /--accent:\s*#00f5a0/);
-  assert.match(css, /#e50914/);
+  assert.match(cinemaCss, /--situla-v2-accent:\s*#00f5a0/);
+  assert.match(cinemaCss, /scroll-snap-type:\s*x proximity/);
   assert.doesNotMatch(css, /#55b8ff|#69c7ff|#2388ee/);
   assert.doesNotMatch(css, /\.home-hero-atmosphere/);
   assert.doesNotMatch(css, /filter:blur\(46px\) saturate\(1\.45\)/);
@@ -276,7 +280,7 @@ test("mobile navigation is attached to the viewport and catalog grids are compac
   assert.match(css, /transform:none !important/);
   assert.match(css, /\.catalog-grid \{[\s\S]*?repeat\(3,minmax\(0,1fr\)\)/);
   assert.match(css, /@media \(min-width:600px\) and \(max-width:1100px\)[\s\S]*?repeat\(4,minmax\(0,1fr\)\)/);
-  assert.equal((app.match(/className="catalog-grid"/g) || []).length, 6);
+  assert.equal((app.match(/className="catalog-grid"/g) || []).length, 5);
 });
 
 test("React UI stack uses Headless UI and local shadcn primitives without importing Svelte Bits UI", async () => {
@@ -378,7 +382,7 @@ test("Watch pages delegate episode selection to the embedded iframe player", asy
   assert.ok(playerUrls.includes('url.searchParams.set("nextEpisodeButton", "true")'));
 });
 
-test("Home contains no horizontal shelves: Normal and Kids modes each use one vertical feed", async () => {
+test("Normal Home uses horizontal shelves while Kids mode keeps its dedicated feed", async () => {
   const app = await read("../app/components/situla-app.jsx");
   const cartoons = await read("../app/components/cartoons-catalog.jsx");
   const normalStart = app.indexOf('className="home-mode-panel"');
@@ -388,9 +392,9 @@ test("Home contains no horizontal shelves: Normal and Kids modes each use one ve
   const kidsEnd = cartoons.indexOf('return (\n    <section className="pb-8 cartoons-listing-catalog"', kidsStart);
   const kidsHome = cartoons.slice(kidsStart, kidsEnd);
 
-  assert.doesNotMatch(normalHome, /title="Continue watching"|title="Recently opened"/);
-  assert.match(normalHome, /<h2>Discover More<\/h2>/);
-  assert.match(normalHome, /homeBrowseItems\.slice\(0, homeFeedCount\)/);
+  assert.match(normalHome, /title="Continue watching"/);
+  assert.match(normalHome, /homeEditorialShelves\.filter/);
+  assert.doesNotMatch(normalHome, /home-scroll-feed|homeBrowseItems\.slice/);
   assert.doesNotMatch(normalHome, /title="Popular series"|title="Audience favourites"|homeCategoryShelves\.map/);
   assert.match(kidsHome, /<h2>Discover More<\/h2>/);
   assert.match(kidsHome, /cartoonFeedItems\.slice\(0, homeFeedCount\)/);
@@ -426,11 +430,11 @@ test("home movie, TV, anime and hero clicks provide item-level loading feedback"
   assert.match(css, /\.media-loading-overlay/);
 });
 
-test("desktop homepage hero stays compact in the cinematic red palette", async () => {
-  const css = await read("../app/globals.css");
-  assert.match(css, /@media \(min-width:1101px\)[\s\S]*?\.home-page-layout \.hero-card[\s\S]*?min-height:clamp\(340px,43vh,460px\)/);
-  assert.match(css, /--accent:\s*#00f5a0/);
-  assert.match(css, /#e50914/);
+test("homepage hero uses full-bleed emerald styling across screen sizes", async () => {
+  const css = await read("../app/situla-cinema.css");
+  assert.match(css, /\.home-hero-card\s*\{[\s\S]*?min-height:\s*clamp\(450px, 70vh, 780px\)/);
+  assert.match(css, /--situla-v2-accent:\s*#00f5a0/);
+  assert.match(css, /@media \(max-width: 767px\)[\s\S]*?\.home-hero-card/);
 });
 
 
