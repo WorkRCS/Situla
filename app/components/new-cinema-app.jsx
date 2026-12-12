@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Bookmark,
@@ -71,7 +70,7 @@ function getSavedKey(item, kind) {
   return kind + ":" + String(id || "");
 }
 
-function Shelf({ title, eyebrow, items, kind, onOpen, saved, onToggleSaved }) {
+function Shelf({ title, eyebrow, items, kind, onOpen, saved, onToggleSaved, variant = "poster" }) {
   const trackRef = useRef(null);
   const scroll = useCallback((direction) => {
     const track = trackRef.current;
@@ -82,7 +81,7 @@ function Shelf({ title, eyebrow, items, kind, onOpen, saved, onToggleSaved }) {
   if (!items.length) return null;
 
   return (
-    <section className="new-shelf" aria-label={title}>
+    <section className={"new-shelf new-shelf-" + variant} aria-label={title}>
       <header className="new-shelf-heading">
         <div>
           {eyebrow && <span>{eyebrow}</span>}
@@ -100,7 +99,8 @@ function Shelf({ title, eyebrow, items, kind, onOpen, saved, onToggleSaved }) {
           const poster = mediaPoster(item);
           const route = mediaRoute(item, itemKind);
           return (
-            <article className="new-media-card" key={key + ":" + index}>
+            <article className={"new-media-card" + (variant === "ranked" ? " is-ranked" : "")} key={key + ":" + index}>
+              {variant === "ranked" && <span className="new-media-rank" aria-hidden="true">{index + 1}</span>}
               {route ? (
                 <Link className="new-media-open" href={route} onClick={() => onOpen?.(item, itemKind)}>
                   <span className="new-media-art">
@@ -147,8 +147,17 @@ function loadSaved() {
   }
 }
 
+function loadHistory() {
+  if (typeof window === "undefined") return [];
+  try {
+    const value = JSON.parse(localStorage.getItem("situla:watch-history:v1") || "[]");
+    return Array.isArray(value) ? value : [];
+  } catch {
+    return [];
+  }
+}
+
 export default function NewCinemaApp({ view = "home", initialQuery = "" }) {
-  const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [movies, setMovies] = useState([]);
@@ -160,6 +169,7 @@ export default function NewCinemaApp({ view = "home", initialQuery = "" }) {
   const [searchItems, setSearchItems] = useState([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [savedItems, setSavedItems] = useState(() => loadSaved());
+  const [historyItems, setHistoryItems] = useState(() => loadHistory());
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -244,7 +254,7 @@ export default function NewCinemaApp({ view = "home", initialQuery = "" }) {
   useEffect(() => {
     function onKeyDown(event) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventEvent?.();
+        event.preventDefault();
         setSearchOpen(true);
       }
       if (event.key === "Escape") {
@@ -275,6 +285,10 @@ export default function NewCinemaApp({ view = "home", initialQuery = "" }) {
   const activeAnimeList = view === "saved"
     ? anime.filter((item) => saved.has(getSavedKey(item, "anime")))
     : view === "anime" ? anime : [];
+  const continueItems = useMemo(() => historyItems.slice(0, 10).map((item) => {
+    const kind = item.mediaType === "tv" ? "tv" : item.mediaType === "anime" ? "anime" : "movie";
+    return { ...item, _kind: kind };
+  }), [historyItems]);
   const savedMixed = savedItems.filter((item) => {
     if (view === "saved") return true;
     return false;
@@ -327,7 +341,7 @@ export default function NewCinemaApp({ view = "home", initialQuery = "" }) {
             <div className="new-search-results" aria-live="polite">
               {searchLoading ? <div className="new-search-state">Searching…</div> : searchItems.length ? (
                 searchItems.map((item, index) => {
-                  const kind = item.mediaType || item.imdbId ? "movie" : item.tmdbId ? "tv" : "anime";
+                  const kind = item.mediaType === "tv" || item.tmdbId ? "tv" : item.mediaType === "anime" || item.malId ? "anime" : "movie";
                   const route = mediaRoute(item, kind);
                   return route ? (
                     <Link key={kind + ":" + index} href={route} onClick={() => setSearchOpen(false)}>
@@ -375,10 +389,10 @@ export default function NewCinemaApp({ view = "home", initialQuery = "" }) {
 
           <div className="new-content">
             {error && <div className="new-error" role="status">{error}</div>}
-            {savedItems.length > 0 && (
-              <Shelf title="Continue watching" eyebrow="YOUR HISTORY" items={savedItems.slice(0, 8)} kind="movie" saved={saved} onToggleSaved={toggleSaved} />
+            {continueItems.length > 0 && (
+              <Shelf title="Continue watching" eyebrow="YOUR HISTORY" items={continueItems} kind="movie" saved={saved} onToggleSaved={toggleSaved} variant="continue" />
             )}
-            <Shelf title="Trending now" eyebrow="POPULAR THIS WEEK" items={mixed.slice(0, 12)} kind="movie" saved={saved} onToggleSaved={toggleSaved} />
+            <Shelf title="Trending now" eyebrow="POPULAR THIS WEEK" items={mixed.slice(0, 12)} kind="movie" saved={saved} onToggleSaved={toggleSaved} variant="ranked" />
             <Shelf title="New releases" eyebrow="FRESHLY ADDED" items={[...movies, ...tv, ...anime].slice(0, 12)} kind="movie" saved={saved} onToggleSaved={toggleSaved} />
             <Shelf title="TV shows" eyebrow="SERIES TO BINGE" items={tv.slice(0, 12)} kind="tv" saved={saved} onToggleSaved={toggleSaved} />
             <Shelf title="Anime" eyebrow="NEW WORLDS" items={anime.slice(0, 12)} kind="anime" saved={saved} onToggleSaved={toggleSaved} />

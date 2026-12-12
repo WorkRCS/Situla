@@ -21,7 +21,7 @@
   position: fixed;
   z-index: 100;
   inset: 0 0 auto;
-  height: 72px;
+  height: 64px;
   border-bottom: 1px solid rgba(255, 255, 255, .08);
   background: rgba(11, 15, 23, .76);
   -webkit-backdrop-filter: blur(24px) saturate(160%);
@@ -176,8 +176,8 @@
   position: relative;
   isolation: isolate;
   width: 100%;
-  height: min(78vh, 760px);
-  min-height: 520px;
+  height: clamp(460px, 58vh, 680px);
+  min-height: 460px;
   overflow: hidden;
   background: #111622;
 }
@@ -398,6 +398,61 @@
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
+}
+
+.new-shelf-ranked .new-shelf-track {
+  grid-auto-columns: clamp(170px, 15vw, 220px);
+  gap: 26px;
+}
+
+.new-shelf-ranked .new-media-card {
+  overflow: visible;
+  padding: 7px 7px 7px 40px;
+}
+
+.new-shelf-ranked .new-media-card.is-ranked {
+  border-color: rgba(255, 255, 255, .08);
+}
+
+.new-shelf-ranked .new-media-rank {
+  position: absolute;
+  z-index: 0;
+  left: -18px;
+  bottom: 12px;
+  color: rgba(0, 210, 255, .82);
+  font-size: clamp(54px, 6vw, 88px);
+  font-weight: 950;
+  line-height: .8;
+  letter-spacing: -.11em;
+  text-shadow: 0 10px 26px rgba(0, 210, 255, .12);
+  pointer-events: none;
+  -webkit-text-stroke: 1px rgba(0, 210, 255, .5);
+}
+
+.new-shelf-ranked .new-media-card {
+  background: linear-gradient(155deg, rgba(22, 28, 42, .72), rgba(17, 22, 34, .46));
+}
+
+.new-shelf-ranked .new-media-open {
+  position: relative;
+  z-index: 1;
+}
+
+.new-shelf-ranked .new-media-save {
+  z-index: 4;
+}
+
+.new-shelf-continue .new-shelf-track {
+  grid-auto-columns: clamp(220px, 23vw, 310px);
+  gap: 14px;
+}
+
+.new-shelf-continue .new-media-card {
+  padding: 7px;
+}
+
+.new-shelf-continue .new-media-art {
+  aspect-ratio: 16 / 9;
 }
 
 .new-shelf-track::-webkit-scrollbar {
@@ -786,7 +841,7 @@
   }
 
   .new-hero {
-    height: 62vh;
+    height: 58vh;
     min-height: 470px;
   }
 
@@ -891,6 +946,24 @@
     grid-auto-columns: 142px;
     margin-inline: -12px;
     padding-inline: 12px;
+  }
+
+  .new-shelf-ranked .new-shelf-track {
+    grid-auto-columns: 172px;
+    gap: 20px;
+  }
+
+  .new-shelf-ranked .new-media-card {
+    padding-left: 32px;
+  }
+
+  .new-shelf-ranked .new-media-rank {
+    left: -10px;
+    font-size: 54px;
+  }
+
+  .new-shelf-continue .new-shelf-track {
+    grid-auto-columns: 230px;
   }
 
   .new-catalog-page {
