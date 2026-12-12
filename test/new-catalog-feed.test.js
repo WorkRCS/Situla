@@ -1,0 +1,112 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  fetchNewCatalogBatch,
+  getNewCatalogSources,
+  readNewCatalogItems
+} from "../src/new-catalog-feed.js";
+
+test("the home feed requests a balanced 16-title page across five catalogues", () => {
+  const sources = getNewCatalogSources("home", false, 1);
+  assert.equal(sources.length, 5);
+  assert.equal(sources.reduce((sum, item) => sum + item.limit, 0), 16);
+  assert.deepEqual(sources.map((item) => item.kind), ["movie", "tv", "anime", "cartoon_movie", "cartoon_tv"]);
+});
+
+test("Kids Mode limits every feed to approved cartoon catalogues", () => {
+  const sources = getNewCatalogSources("home", true, 2);
+  assert.deepEqual(sources.map((item) => item.kind), ["cartoon_movie", "cartoon_tv"]);
+  assert.ok(sources.every((item) => item.path.includes("page=2")));
+});
+
+test("single-category pages request a complete four-by-four batch", () => {
+  for (const view of ["movies", "tv", "anime"]) {
+    const [catalogSource] = getNewCatalogSources(view, false, 1);
+    assert.equal(catalogSource.limit, 16);
+  }
+});
+
+test("the first homepage batch contains sixteen titles when all sources respond", async () => {
+  const batch = await fetchNewCatalogBatch({
+    view: "home",
+    kidsMode: false,
+    page: 1,
+    fetchImpl: async (path) => {
+      const requestUrl = new URL(path, "http://localhost");
+      const limit = Number(requestUrl.searchParams.get("limit"));
+      return new Response(JSON.stringify({
+        items: Array.from({ length: limit }, (_, index) => ({ title: index })),
+        pagination: { page: 1, totalPages: 1 }
+      }));
+    }
+  });
+  assert.equal(batch.items.length, 16);
+  assert.equal(batch.failedSources, 0);
+  assert.equal(batch.hasMore, false);
+});
+
+test("catalogue response parsing accepts the existing and enveloped API shapes", () => {
+  const items = [{ title: "Test" }];
+  assert.equal(readNewCatalogItems({ items }), items);
+  assert.equal(readNewCatalogItems({ success: true, data: items }), items);
+  assert.equal(readNewCatalogItems({ success: true, data: { items } }), items);
+  assert.equal(readNewCatalogItems({ data: {} }), null);
+});
+
+test("one unavailable category does not hide successful catalogue results", async () => {
+  const batch = await fetchNewCatalogBatch({
+    view: "home",
+    kidsMode: false,
+    page: 1,
+    fetchImpl: async (path) => {
+      if (path.startsWith("/api/anime")) {
+        return new Response(JSON.stringify({ error: "Anime is temporarily unavailable." }), { status: 503 });
+      }
+      const requestUrl = new URL(path, "http://localhost");
+      const kind = requestUrl.pathname.split("/")[2];
+      const limit = Number(requestUrl.searchParams.get("limit"));
+      return new Response(JSON.stringify({
+        items: Array.from({ length: limit }, (_, index) => ({
+          imdbId: "tt12345" + String(67 + index),
+          tmdbId: 123 + index,
+          malId: 123 + index,
+          title: kind + index
+        })),
+        pagination: { page: 1, totalPages: 2 }
+      }));
+    }
+  });
+  assert.equal(batch.items.length, 12);
+  assert.equal(batch.failedSources, 1);
+  assert.equal(batch.hasMore, true);
+  assert.ok(batch.errors[0].includes("Anime is temporarily unavailable."));
+});
+
+test("the feed reports Kids Mode access boundaries so the UI can safely use cartoons", async () => {
+  const batch = await fetchNewCatalogBatch({
+    view: "movies",
+    kidsMode: false,
+    page: 1,
+    fetchImpl: async () => new Response(JSON.stringify({
+      code: "KIDS_MODE_ACTIVE",
+      error: "Kids Mode is active."
+    }), { status: 403 })
+  });
+  assert.equal(batch.blockedByKidsMode, true);
+  assert.equal(batch.items.length, 0);
+});
+
+test("a browser verification redirect is surfaced instead of parsed as an empty catalogue", async () => {
+  const batch = await fetchNewCatalogBatch({
+    view: "movies",
+    kidsMode: false,
+    page: 1,
+    fetchImpl: async () => ({
+      url: "https://situla.example/browser-check?next=%2Fapi%2Fmovies",
+      ok: true,
+      json: async () => { throw new Error("HTML is not JSON"); }
+    })
+  });
+  assert.equal(batch.blockedByBrowser, true);
+  assert.match(batch.errors[0], /Browser verification is required/);
+});

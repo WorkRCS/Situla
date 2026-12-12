@@ -1,0 +1,108 @@
+function source(kind, path, limit, page) {
+  const query = new URLSearchParams({ page: String(page), limit: String(limit) });
+  if (kind.startsWith("cartoon_")) query.set("sort", "popular");
+  return { kind, path: path + "?" + query.toString(), limit };
+}
+
+function cartoonSources(page, movieLimit = 8, seriesLimit = 8) {
+  return [
+    source("cartoon_movie", "/api/cartoons/movies", movieLimit, page),
+    source("cartoon_tv", "/api/cartoons/series", seriesLimit, page)
+  ];
+}
+
+export function getNewCatalogSources(view, kidsMode, page) {
+  if (view === "cartoons" || kidsMode) {
+    if (view === "movies") return [source("cartoon_movie", "/api/cartoons/movies", 16, page)];
+    if (view === "tv") return [source("cartoon_tv", "/api/cartoons/series", 16, page)];
+    if (view === "anime") return cartoonSources(page);
+    return cartoonSources(page);
+  }
+  if (view === "movies") return [source("movie", "/api/movies", 16, page)];
+  if (view === "tv") return [source("tv", "/api/tv", 16, page)];
+  if (view === "anime") return [source("anime", "/api/anime", 16, page)];
+  if (view === "home") {
+    return [
+      source("movie", "/api/movies", 4, page),
+      source("tv", "/api/tv", 4, page),
+      source("anime", "/api/anime", 4, page),
+      ...cartoonSources(page, 2, 2)
+    ];
+  }
+  return [];
+}
+
+export function readNewCatalogItems(payload) {
+  if (Array.isArray(payload?.items)) return payload.items;
+  if (Array.isArray(payload?.data)) return payload.data;
+  if (Array.isArray(payload?.data?.items)) return payload.data.items;
+  return null;
+}
+
+export async function fetchNewCatalogBatch({ view, kidsMode, page, signal, fetchImpl = fetch }) {
+  const sources = getNewCatalogSources(view, kidsMode, page);
+  const responses = await Promise.all(sources.map(async (catalogSource) => {
+    try {
+      const response = await fetchImpl(catalogSource.path, {
+        cache: "no-store",
+        credentials: "same-origin",
+        signal
+      });
+      if (response.url?.includes("/browser-check")) {
+        return {
+          source: catalogSource,
+          items: [],
+          hasMore: false,
+          blockedByKidsMode: false,
+          blockedByBrowser: true,
+          error: "Browser verification is required to load this catalogue."
+        };
+      }
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) {
+        return {
+          source: catalogSource,
+          items: [],
+          hasMore: false,
+          blockedByKidsMode: payload?.code === "KIDS_MODE_ACTIVE",
+          blockedByBrowser: false,
+          error: catalogSource.kind + ": " + (payload?.error || "Request failed (" + response.status + ").")
+        };
+      }
+      const items = readNewCatalogItems(payload);
+      if (!items) throw new Error("The catalogue returned an invalid response.");
+      const pagination = payload?.pagination || payload?.data?.pagination;
+      const totalPages = Number(pagination?.totalPages);
+      const hasMore = Number.isFinite(totalPages)
+        ? page < totalPages
+        : items.length >= catalogSource.limit;
+      return {
+        source: catalogSource,
+        items: items.map((item) => ({ ...item, _kind: catalogSource.kind })),
+        hasMore,
+        blockedByKidsMode: false,
+        blockedByBrowser: false,
+        error: ""
+      };
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      return {
+        source: catalogSource,
+        items: [],
+        hasMore: false,
+        blockedByKidsMode: false,
+        blockedByBrowser: false,
+        error: catalogSource.kind + ": " + (error?.message || "Could not load this catalogue.")
+      };
+    }
+  }));
+  return {
+    items: responses.flatMap((result) => result.items),
+    hasMore: responses.some((result) => result.hasMore),
+    errors: responses.filter((result) => result.error).map((result) => result.error),
+    blockedByKidsMode: responses.some((result) => result.blockedByKidsMode),
+    blockedByBrowser: responses.some((result) => result.blockedByBrowser),
+    failedSources: responses.filter((result) => result.error).length,
+    sourceCount: sources.length
+  };
+}

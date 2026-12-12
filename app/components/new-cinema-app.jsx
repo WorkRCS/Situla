@@ -11,6 +11,7 @@ import {
   Film,
   Home,
   Info,
+  LoaderCircle,
   LogIn,
   LogOut,
   LockKeyhole,
@@ -20,17 +21,20 @@ import {
   Search,
   Settings,
   Sparkles,
+  RefreshCw,
   Tv,
   UserRound,
   X
 } from "lucide-react";
 import { optimizeTmdbImageUrl } from "../../src/media-image";
+import { fetchNewCatalogBatch } from "../../src/new-catalog-feed.js";
 
 const NAV_ITEMS = [
   { id: "home", label: "Home", icon: Home, href: "/new" },
   { id: "movies", label: "Movies", icon: Film, href: "/new/movies" },
   { id: "tv", label: "TV Shows", icon: Tv, href: "/new/tv" },
   { id: "anime", label: "Anime", icon: Sparkles, href: "/new/anime" },
+  { id: "cartoons", label: "Cartoons", icon: Film, href: "/new/cartoons" },
   { id: "saved", label: "My List", icon: Bookmark, href: "/new/saved" }
 ];
 
@@ -120,6 +124,19 @@ function getSavedKey(item, kind) {
   return kind + ":" + String(id || "");
 }
 
+function mergeCatalogItems(current, incoming) {
+  const seen = new Set(current.map((item) => getSavedKey(item, item._kind || item.mediaType || "movie")));
+  const next = current.slice();
+  incoming.forEach((item) => {
+    const key = getSavedKey(item, item._kind || item.mediaType || "movie");
+    if (!seen.has(key)) {
+      seen.add(key);
+      next.push(item);
+    }
+  });
+  return next;
+}
+
 function imageCandidates(item) {
   return [
     item.posterUrl,
@@ -169,12 +186,12 @@ function Shelf({ title, eyebrow, items, kind, onOpen, saved, onToggleSaved, vari
           {eyebrow && <span>{eyebrow}</span>}
           <h2>{title}</h2>
         </div>
-        <div className="new-shelf-arrows">
+        {variant !== "grid" && <div className="new-shelf-arrows">
           <button type="button" onClick={() => scroll(-1)} aria-label={"Scroll " + title + " left"}><ChevronLeft size={18} /></button>
           <button type="button" onClick={() => scroll(1)} aria-label={"Scroll " + title + " right"}><ChevronRight size={18} /></button>
-        </div>
+        </div>}
       </header>
-      <div className="new-shelf-track" ref={trackRef}>
+      <div className={variant === "grid" ? "new-catalog-grid" : "new-shelf-track"} ref={trackRef}>
         {items.map((item, index) => {
           const itemKind = item._kind || item.mediaType || kind;
           const key = getSavedKey(item, itemKind);
@@ -215,6 +232,20 @@ function Shelf({ title, eyebrow, items, kind, onOpen, saved, onToggleSaved, vari
   );
 }
 
+function CatalogSkeletonGrid() {
+  return <div className="new-catalog-grid" aria-hidden="true">{Array.from({ length: 16 }, (_, index) => <div className="new-card-skeleton" key={index} />)}</div>;
+}
+
+function CatalogNotice({ message, onRetry }) {
+  if (!message) return null;
+  return (
+    <div className="new-error new-catalog-notice" role="status">
+      <span>{message}</span>
+      <button type="button" onClick={onRetry}><RefreshCw size={15} />Retry</button>
+    </div>
+  );
+}
+
 function loadSaved() {
   if (typeof window === "undefined") return [];
   try {
@@ -235,6 +266,11 @@ function loadHistory() {
   }
 }
 
+function navigateToBrowserVerification() {
+  const next = window.location.pathname + window.location.search;
+  window.location.assign("/browser-check?next=" + encodeURIComponent(next));
+}
+
 export default function NewCinemaApp({ view = "home", initialQuery = "", children }) {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
@@ -242,6 +278,12 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
   const [movies, setMovies] = useState([]);
   const [tv, setTv] = useState([]);
   const [anime, setAnime] = useState([]);
+  const [cartoons, setCartoons] = useState([]);
+  const [catalogFeed, setCatalogFeed] = useState([]);
+  const [nextCatalogPage, setNextCatalogPage] = useState(2);
+  const [catalogHasMore, setCatalogHasMore] = useState(false);
+  const [catalogLoadingMore, setCatalogLoadingMore] = useState(false);
+  const [catalogRetry, setCatalogRetry] = useState(0);
   const [heroIndex, setHeroIndex] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState(initialQuery);
@@ -250,9 +292,14 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
   const [savedItems, setSavedItems] = useState(() => loadSaved());
   const [historyItems, setHistoryItems] = useState(() => loadHistory());
   const [menuOpen, setMenuOpen] = useState(false);
+  const feedSentinelRef = useRef(null);
+  const loadingMoreRef = useRef(false);
+  const catalogControllerRef = useRef(null);
   const [kidsMode, setKidsMode] = useState(false);
   const [kidsModeReady, setKidsModeReady] = useState(false);
   const [kidsModeBusy, setKidsModeBusy] = useState(false);
+  const [kidsModeError, setKidsModeError] = useState("");
+  const [kidsModeRetry, setKidsModeRetry] = useState(0);
   const [accountUser, setAccountUser] = useState(null);
   const [accountReady, setAccountReady] = useState(false);
   const [loginEmail, setLoginEmail] = useState("");
@@ -263,20 +310,40 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
 
   useEffect(() => {
     let active = true;
+    let timedOut = false;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 8000);
     async function loadKidsMode() {
       try {
-        const response = await fetch("/api/kids-mode", { cache: "no-store", credentials: "same-origin" });
+        const response = await fetch("/api/kids-mode", { cache: "no-store", credentials: "same-origin", signal: controller.signal });
         const payload = await response.json().catch(() => ({}));
-        if (active && response.ok && typeof payload.enabled === "boolean") {
+        if (!response.ok || typeof payload.enabled !== "boolean") {
+          if (active) setKidsModeError(payload.error || "Kids Mode access could not be verified.");
+          return;
+        }
+        if (active) {
           setKidsMode(payload.enabled);
+          setKidsModeError("");
+        }
+      } catch (requestError) {
+        if (active && (!controller.signal.aborted || timedOut)) {
+          setKidsModeError(timedOut ? "Kids Mode access check timed out." : requestError.message || "Kids Mode access could not be verified.");
         }
       } finally {
+        window.clearTimeout(timeout);
         if (active) setKidsModeReady(true);
       }
     }
     loadKidsMode();
-    return () => { active = false; };
-  }, []);
+    return () => {
+      active = false;
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [kidsModeRetry]);
 
   useEffect(() => {
     let active = true;
@@ -308,6 +375,7 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
     const nextMode = !kidsMode;
     setKidsMode(nextMode);
     setKidsModeBusy(true);
+    setKidsModeError("");
     try {
       const response = await fetch("/api/kids-mode", {
         method: "POST",
@@ -317,13 +385,23 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
       });
       const payload = await response.json().catch(() => ({}));
       if (response.ok && typeof payload.enabled === "boolean") setKidsMode(payload.enabled);
-      else setKidsMode(!nextMode);
-    } catch {
+      else {
+        setKidsMode(!nextMode);
+        setKidsModeError(payload.error || "Kids Mode could not be updated.");
+      }
+    } catch (requestError) {
       setKidsMode(!nextMode);
+      setKidsModeError(requestError.message || "Kids Mode could not be updated.");
     } finally {
       setKidsModeBusy(false);
     }
   }, [kidsMode, kidsModeReady, kidsModeBusy]);
+
+  const retryCatalogues = useCallback(() => {
+    setKidsModeReady(false);
+    setKidsModeRetry((retry) => retry + 1);
+    setCatalogRetry((retry) => retry + 1);
+  }, []);
 
   useEffect(() => {
     try { localStorage.setItem("situla:saved:v1", JSON.stringify(savedItems)); } catch {}
@@ -359,53 +437,123 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
   }, []);
 
   useEffect(() => {
-    if (!["home", "movies", "tv", "anime"].includes(view)) {
+    if (!["home", "movies", "tv", "anime", "cartoons"].includes(view)) {
       setLoading(false);
       return undefined;
     }
+    if (!kidsModeReady) return undefined;
     const controller = new AbortController();
     async function load() {
+      let waitingForKidsMode = false;
       setLoading(true);
       setError("");
       setMovies([]);
       setTv([]);
       setAnime([]);
+      setCartoons([]);
+      setCatalogFeed([]);
+      setCatalogHasMore(false);
+      setNextCatalogPage(2);
+      loadingMoreRef.current = false;
+      setCatalogLoadingMore(false);
       try {
-        const requests = kidsMode
-          ? [
-              fetch("/api/cartoons/movies?page=1&limit=24&sort=popular", { cache: "no-store", signal: controller.signal }),
-              fetch("/api/cartoons/series?page=1&limit=24&sort=popular", { cache: "no-store", signal: controller.signal })
-            ]
-          : [
-              fetch("/api/movies?page=1&limit=24&random=true", { cache: "no-store", signal: controller.signal }),
-              fetch("/api/tv?page=1&limit=18&random=true", { cache: "no-store", signal: controller.signal }),
-              fetch("/api/anime?page=1&limit=18&random=true", { cache: "no-store", signal: controller.signal })
-            ];
-        const responses = await Promise.allSettled(requests);
-        let failed = 0;
-        await Promise.all(responses.map(async (response, index) => {
-          if (response.status !== "fulfilled" || !response.value.ok) { failed += 1; return; }
-          const payload = await response.value.json().catch(() => ({}));
-          const items = Array.isArray(payload.items) ? payload.items : [];
-          if (kidsMode) {
-            if (index === 0) setMovies(items.map((item) => ({ ...item, _kind: "cartoon_movie" })));
-            if (index === 1) setTv(items.map((item) => ({ ...item, _kind: "cartoon_tv" })));
-          } else {
-            if (index === 0) setMovies(items.map((item) => ({ ...item, _kind: "movie" })));
-            if (index === 1) setTv(items.map((item) => ({ ...item, _kind: "tv" })));
-            if (index === 2) setAnime(items.map((item) => ({ ...item, _kind: "anime" })));
-          }
-        }));
-        if (failed === requests.length) setError("The catalogue is temporarily unavailable.");
-      } catch (loadError) {
-        if (!controller.signal.aborted) setError("The catalogue is temporarily unavailable.");
+        const batch = await fetchNewCatalogBatch({ view, kidsMode, page: 1, signal: controller.signal });
+        if (controller.signal.aborted) return;
+        if (batch.blockedByBrowser) {
+          navigateToBrowserVerification();
+          return;
+        }
+        if (batch.blockedByKidsMode && !kidsMode) {
+          waitingForKidsMode = true;
+          setKidsMode(true);
+          return;
+        }
+        setCatalogFeed(batch.items);
+        setMovies(batch.items.filter((item) => ["movie", "cartoon_movie"].includes(item._kind)));
+        setTv(batch.items.filter((item) => ["tv", "cartoon_tv"].includes(item._kind)));
+        setAnime(batch.items.filter((item) => item._kind === "anime"));
+        setCartoons(batch.items.filter((item) => item._kind.startsWith("cartoon_")));
+        setCatalogHasMore(batch.hasMore);
+        if (batch.errors.length) {
+          setError(batch.items.length
+            ? "Some titles could not be loaded. " + batch.errors.join(" · ")
+            : "The catalogue is temporarily unavailable. " + batch.errors.join(" · "));
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setCatalogHasMore(false);
+          setError("The catalogue could not be reached. Check your connection and try again.");
+        }
       } finally {
-        if (!controller.signal.aborted) setLoading(false);
+        if (!controller.signal.aborted && !waitingForKidsMode) setLoading(false);
       }
     }
     load();
-    return () => controller.abort();
-  }, [kidsMode, kidsModeReady, view]);
+    return () => {
+      controller.abort();
+      catalogControllerRef.current?.abort();
+      loadingMoreRef.current = false;
+    };
+  }, [catalogRetry, kidsMode, kidsModeReady, view]);
+
+  const loadMoreCatalog = useCallback(async () => {
+    if (!catalogHasMore || loading || !kidsModeReady || loadingMoreRef.current) return;
+    const controller = new AbortController();
+    catalogControllerRef.current = controller;
+    loadingMoreRef.current = true;
+    setCatalogLoadingMore(true);
+    setError("");
+    try {
+      const batch = await fetchNewCatalogBatch({
+        view,
+        kidsMode,
+        page: nextCatalogPage,
+        signal: controller.signal
+      });
+      if (controller.signal.aborted) return;
+      if (batch.blockedByBrowser) {
+        navigateToBrowserVerification();
+        return;
+      }
+      if (batch.blockedByKidsMode && !kidsMode) {
+        setKidsMode(true);
+        return;
+      }
+      setCatalogFeed((current) => mergeCatalogItems(current, batch.items));
+      setMovies((current) => mergeCatalogItems(current, batch.items.filter((item) => ["movie", "cartoon_movie"].includes(item._kind))));
+      setTv((current) => mergeCatalogItems(current, batch.items.filter((item) => ["tv", "cartoon_tv"].includes(item._kind))));
+      setAnime((current) => mergeCatalogItems(current, batch.items.filter((item) => item._kind === "anime")));
+      setCartoons((current) => mergeCatalogItems(current, batch.items.filter((item) => item._kind.startsWith("cartoon_"))));
+      setNextCatalogPage((page) => page + 1);
+      setCatalogHasMore(batch.hasMore);
+      if (batch.errors.length) {
+        setError(batch.items.length
+          ? "Some titles could not be loaded. " + batch.errors.join(" · ")
+          : "More titles could not be loaded. " + batch.errors.join(" · "));
+      }
+    } catch {
+      if (!controller.signal.aborted) {
+        setCatalogHasMore(false);
+        setError("More titles could not be loaded. Check your connection and try again.");
+      }
+    } finally {
+      if (!controller.signal.aborted) {
+        loadingMoreRef.current = false;
+        setCatalogLoadingMore(false);
+      }
+    }
+  }, [catalogHasMore, kidsMode, kidsModeReady, loading, nextCatalogPage, view]);
+
+  useEffect(() => {
+    if (!catalogHasMore || loading || !["home", "movies", "tv", "anime", "cartoons"].includes(view)) return undefined;
+    const sentinel = feedSentinelRef.current;
+    if (!sentinel || typeof IntersectionObserver === "undefined") return undefined;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) void loadMoreCatalog();
+    }, { rootMargin: "640px 0px" });
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [catalogHasMore, catalogLoadingMore, loadMoreCatalog, loading, view]);
 
   useEffect(() => {
     if (!searchOpen || !search.trim()) {
@@ -451,24 +599,26 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
   }, []);
 
   const mixed = useMemo(() => {
-    const items = [...movies.slice(0, 8), ...tv.slice(0, 6), ...anime.slice(0, 6)];
+    const items = mergeCatalogItems([], [...movies.slice(0, 8), ...tv.slice(0, 6), ...anime.slice(0, 6), ...cartoons.slice(0, 8)]);
     return items.sort((a, b) => (Number(b.popularity || b.rank || 0) - Number(a.popularity || a.rank || 0)));
-  }, [movies, tv, anime]);
+  }, [movies, tv, anime, cartoons]);
 
   const heroes = useMemo(() => mixed.slice(0, 8), [mixed]);
   const hero = heroes[heroIndex % Math.max(1, heroes.length)];
   const heroKind = hero?._kind || "movie";
   const heroRoute = hero ? mediaRoute(hero, heroKind) : null;
 
-  const activeMovieList = view === "saved"
-    ? savedItems.filter((item) => ["movie", "cartoon_movie"].includes(item.mediaType || item._kind))
-    : view === "movies" ? movies : [];
-  const activeTvList = view === "saved"
-    ? savedItems.filter((item) => ["tv", "cartoon_tv"].includes(item.mediaType || item._kind))
-    : view === "tv" ? tv : [];
-  const activeAnimeList = view === "saved"
-    ? savedItems.filter((item) => (item.mediaType || item._kind) === "anime")
-    : view === "anime" ? anime : [];
+  const catalogPageItems = view === "saved"
+    ? savedItems.map((item) => ({ ...item, _kind: item._kind || item.mediaType || "movie" }))
+    : view === "movies"
+      ? catalogFeed.filter((item) => ["movie", "cartoon_movie"].includes(item._kind))
+      : view === "tv"
+        ? catalogFeed.filter((item) => ["tv", "cartoon_tv"].includes(item._kind))
+        : view === "anime"
+          ? catalogFeed.filter((item) => item._kind === "anime" || (kidsMode && item._kind.startsWith("cartoon_")))
+          : view === "cartoons"
+            ? catalogFeed.filter((item) => item._kind.startsWith("cartoon_"))
+            : catalogFeed;
   const continueItems = useMemo(() => historyItems.slice(0, 10).map((item) => {
     const mediaType = String(item.mediaType || "").toLowerCase();
     const kind = mediaType === "cartoon_tv"
@@ -482,9 +632,10 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
             : "movie";
     return { ...item, _kind: kind };
   }), [historyItems]);
-  const savedMixed = savedItems;
-
-  const pageTitle = view === "movies" ? "Movies" : view === "tv" ? "TV Shows" : view === "anime" ? "Anime" : view === "saved" ? "My List" : view === "search" ? "Search" : "Discover";
+  const pageTitle = kidsMode && view !== "saved"
+    ? "Kids & Family"
+    : view === "movies" ? "Movies" : view === "tv" ? "TV Shows" : view === "anime" ? "Anime" : view === "cartoons" ? "Cartoons" : view === "saved" ? "My List" : view === "search" ? "Search" : "Discover";
+  const catalogueNotice = [kidsModeError, error].filter(Boolean).join(" · ");
 
   async function submitLogin(event) {
     event.preventDefault();
@@ -633,7 +784,7 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
                 <div className="new-hero-meta">{mediaMeta(hero, heroKind).slice(0, 5).map((meta) => <span key={meta}>{meta}</span>)}</div>
                 <p>{hero.overview || hero.synopsis || "Discover a world of stories, hand-picked for your next watch."}</p>
                 <div className="new-hero-actions">
-                      {hero ? <Link className="new-primary-action" href={playerRoute(hero, heroKind) || heroRoute}><Play size={18} fill="currentColor" />Play</Link> : <button className="new-primary-action" type="button"><Play size={18} fill="currentColor" />Play</button>}
+                  <Link className="new-primary-action" href={playerRoute(hero, heroKind) || heroRoute || "/new"}><Play size={18} fill="currentColor" />Play</Link>
                   {heroRoute && <Link className="new-secondary-action" href={heroRoute}><Info size={18} />More Info</Link>}
                 </div>
               </div>
@@ -644,21 +795,45 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
                 </>
               )}
             </section>
-          ) : (
+          ) : loading ? (
             <section className="new-hero new-hero-loading" aria-label="Loading featured title">
               <div className="new-hero-copy"><span className="new-skeleton-line short" /><span className="new-skeleton-title" /><span className="new-skeleton-line" /></div>
+            </section>
+          ) : (
+            <section className="new-hero new-hero-empty" aria-label="Discover Situla">
+              <div className="new-hero-copy">
+                <span className="new-hero-eyebrow"><i /> YOUR NEXT STORY STARTS HERE</span>
+                <h1>Find your next favorite.</h1>
+                <p>{catalogueNotice ? "We couldn't reach every catalogue just now. Retry below or explore titles that are available." : "Browse movies, TV, anime and family-approved cartoons in one place."}</p>
+                <div className="new-hero-actions">
+                  <Link className="new-primary-action" href="/new/movies"><Film size={18} />Explore movies</Link>
+                  <Link className="new-secondary-action" href="/new/cartoons"><Sparkles size={18} />Cartoons</Link>
+                </div>
+              </div>
             </section>
           )}
 
           <div className="new-content">
-            {error && <div className="new-error" role="status">{error}</div>}
+            <CatalogNotice message={catalogueNotice} onRetry={retryCatalogues} />
             {continueItems.length > 0 && (
               <Shelf title="Continue watching" eyebrow="YOUR HISTORY" items={continueItems} kind="movie" saved={saved} onToggleSaved={toggleSaved} variant="continue" />
             )}
-            <Shelf title="Trending now" eyebrow="POPULAR THIS WEEK" items={mixed.slice(0, 12)} kind="movie" saved={saved} onToggleSaved={toggleSaved} variant="ranked" />
-            <Shelf title="New releases" eyebrow="FRESHLY ADDED" items={[...movies, ...tv, ...anime].slice(0, 12)} kind="movie" saved={saved} onToggleSaved={toggleSaved} />
-            <Shelf title="TV shows" eyebrow="SERIES TO BINGE" items={tv.slice(0, 12)} kind="tv" saved={saved} onToggleSaved={toggleSaved} />
-            <Shelf title="Anime" eyebrow="NEW WORLDS" items={anime.slice(0, 12)} kind="anime" saved={saved} onToggleSaved={toggleSaved} />
+            {loading ? <CatalogSkeletonGrid /> : catalogFeed.length ? (
+              <Shelf
+                title={kidsMode ? "Family picks" : "Discover all"}
+                eyebrow={kidsMode ? "APPROVED FOR KIDS" : "MOVIES · SERIES · ANIME · CARTOONS"}
+                items={catalogFeed}
+                kind="movie"
+                saved={saved}
+                onToggleSaved={toggleSaved}
+                variant="grid"
+              />
+            ) : !error ? (
+              <div className="new-empty"><Film size={30} /><h2>No titles available yet</h2><p>There are no titles to show in this catalogue right now.</p></div>
+            ) : null}
+            <div className="new-feed-footer" ref={feedSentinelRef}>
+              {catalogLoadingMore ? <span><LoaderCircle size={18} />Loading more titles…</span> : catalogHasMore ? <button type="button" onClick={loadMoreCatalog}>Load more</button> : catalogFeed.length > 0 && <span>You're all caught up.</span>}
+            </div>
           </div>
         </>
       )}
@@ -750,17 +925,25 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
             <span>{view === "saved" ? "PERSONAL COLLECTION" : "EXPLORE SITULA"}</span>
             <h1>{pageTitle}</h1>
           </header>
-          {loading ? (
-            <div className="new-catalog-grid">{Array.from({ length: 12 }).map((_, index) => <div className="new-card-skeleton" key={index} />)}</div>
-          ) : (
-            <>
-              {view === "saved" && !savedMixed.length && (
-                <div className="new-empty"><Bookmark size={30} /><h2>Your list is empty</h2><p>Save titles from anywhere in Situla to find them here.</p><Link href="/new" className="new-primary-action">Explore</Link></div>
-              )}
-              {(view === "movies" || view === "saved") && activeMovieList.length > 0 && <Shelf title="Movies" items={activeMovieList} kind="movie" saved={saved} onToggleSaved={toggleSaved} />}
-              {(view === "tv" || view === "saved") && activeTvList.length > 0 && <Shelf title="TV Shows" items={activeTvList} kind="tv" saved={saved} onToggleSaved={toggleSaved} />}
-              {(view === "anime" || view === "saved") && activeAnimeList.length > 0 && <Shelf title="Anime" items={activeAnimeList} kind="anime" saved={saved} onToggleSaved={toggleSaved} />}
-            </>
+          {view !== "saved" && <CatalogNotice message={catalogueNotice} onRetry={retryCatalogues} />}
+          {loading ? <CatalogSkeletonGrid /> : catalogPageItems.length > 0 ? (
+            <Shelf
+              title={view === "saved" ? "Your saved titles" : pageTitle}
+              items={catalogPageItems}
+              kind="movie"
+              saved={saved}
+              onToggleSaved={toggleSaved}
+              variant="grid"
+            />
+          ) : view === "saved" ? (
+            <div className="new-empty"><Bookmark size={30} /><h2>Your list is empty</h2><p>Save titles from anywhere in Situla to find them here.</p><Link href="/new" className="new-primary-action">Explore</Link></div>
+          ) : !error ? (
+            <div className="new-empty"><Film size={30} /><h2>No titles found</h2><p>Try another catalogue or come back later.</p><Link href="/new" className="new-primary-action">Explore</Link></div>
+          ) : null}
+          {view !== "saved" && (
+            <div className="new-feed-footer" ref={feedSentinelRef}>
+              {catalogLoadingMore ? <span><LoaderCircle size={18} />Loading more titles…</span> : catalogHasMore ? <button type="button" onClick={loadMoreCatalog}>Load more</button> : catalogPageItems.length > 0 && <span>You're all caught up.</span>}
+            </div>
           )}
         </div>
       )}
