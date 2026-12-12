@@ -473,7 +473,7 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
         setTv(batch.items.filter((item) => ["tv", "cartoon_tv"].includes(item._kind)));
         setAnime(batch.items.filter((item) => item._kind === "anime"));
         setCartoons(batch.items.filter((item) => item._kind.startsWith("cartoon_")));
-        setCatalogHasMore(batch.hasMore);
+        setCatalogHasMore(batch.hasMore || batch.errors.length > 0);
         if (batch.errors.length) {
           setError(batch.items.length
             ? "Some titles could not be loaded. " + batch.errors.join(" · ")
@@ -497,12 +497,11 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
   }, [catalogRetry, kidsMode, kidsModeReady, view]);
 
   const loadMoreCatalog = useCallback(async () => {
-    if (!catalogHasMore || loading || !kidsModeReady || loadingMoreRef.current) return;
+    if (!catalogHasMore || error || loading || !kidsModeReady || loadingMoreRef.current) return;
     const controller = new AbortController();
     catalogControllerRef.current = controller;
     loadingMoreRef.current = true;
     setCatalogLoadingMore(true);
-    setError("");
     try {
       const batch = await fetchNewCatalogBatch({
         view,
@@ -524,8 +523,8 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
       setTv((current) => mergeCatalogItems(current, batch.items.filter((item) => ["tv", "cartoon_tv"].includes(item._kind))));
       setAnime((current) => mergeCatalogItems(current, batch.items.filter((item) => item._kind === "anime")));
       setCartoons((current) => mergeCatalogItems(current, batch.items.filter((item) => item._kind.startsWith("cartoon_"))));
-      setNextCatalogPage((page) => page + 1);
-      setCatalogHasMore(batch.hasMore);
+      if (!batch.errors.length) setNextCatalogPage((page) => page + 1);
+      setCatalogHasMore(batch.hasMore || batch.errors.length > 0);
       if (batch.errors.length) {
         setError(batch.items.length
           ? "Some titles could not be loaded. " + batch.errors.join(" · ")
@@ -542,10 +541,10 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
         setCatalogLoadingMore(false);
       }
     }
-  }, [catalogHasMore, kidsMode, kidsModeReady, loading, nextCatalogPage, view]);
+  }, [catalogHasMore, error, kidsMode, kidsModeReady, loading, nextCatalogPage, view]);
 
   useEffect(() => {
-    if (!catalogHasMore || loading || !["home", "movies", "tv", "anime", "cartoons"].includes(view)) return undefined;
+    if (!catalogHasMore || error || loading || !["home", "movies", "tv", "anime", "cartoons"].includes(view)) return undefined;
     const sentinel = feedSentinelRef.current;
     if (!sentinel || typeof IntersectionObserver === "undefined") return undefined;
     const observer = new IntersectionObserver((entries) => {
@@ -553,7 +552,7 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
     }, { rootMargin: "640px 0px" });
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [catalogHasMore, catalogLoadingMore, loadMoreCatalog, loading, view]);
+  }, [catalogHasMore, catalogLoadingMore, error, loadMoreCatalog, loading, view]);
 
   useEffect(() => {
     if (!searchOpen || !search.trim()) {
@@ -832,7 +831,7 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
               <div className="new-empty"><Film size={30} /><h2>No titles available yet</h2><p>There are no titles to show in this catalogue right now.</p></div>
             ) : null}
             <div className="new-feed-footer" ref={feedSentinelRef}>
-              {catalogLoadingMore ? <span><LoaderCircle size={18} />Loading more titles…</span> : catalogHasMore ? <button type="button" onClick={loadMoreCatalog}>Load more</button> : catalogFeed.length > 0 && <span>You're all caught up.</span>}
+              {catalogLoadingMore ? <span><LoaderCircle size={18} />Loading more titles…</span> : error ? <button type="button" onClick={retryCatalogues}><RefreshCw size={15} />Retry titles</button> : catalogHasMore ? <button type="button" onClick={loadMoreCatalog}>Load more</button> : catalogFeed.length > 0 && <span>You're all caught up.</span>}
             </div>
           </div>
         </>
@@ -942,7 +941,7 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
           ) : null}
           {view !== "saved" && (
             <div className="new-feed-footer" ref={feedSentinelRef}>
-              {catalogLoadingMore ? <span><LoaderCircle size={18} />Loading more titles…</span> : catalogHasMore ? <button type="button" onClick={loadMoreCatalog}>Load more</button> : catalogPageItems.length > 0 && <span>You're all caught up.</span>}
+              {catalogLoadingMore ? <span><LoaderCircle size={18} />Loading more titles…</span> : error ? <button type="button" onClick={retryCatalogues}><RefreshCw size={15} />Retry titles</button> : catalogHasMore ? <button type="button" onClick={loadMoreCatalog}>Load more</button> : catalogPageItems.length > 0 && <span>You're all caught up.</span>}
             </div>
           )}
         </div>
