@@ -691,7 +691,7 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
         <div className="new-header-inner">
           <Link href="/new" className="new-brand" aria-label="Situla home">
             <span className="new-brand-mark">S</span>
-            <span>SITULA</span>
+            <span className="new-brand-wordmark">SITULA</span>
           </Link>
           <nav className="new-desktop-nav" aria-label="Primary navigation">
             {NAV_ITEMS.map((item) => (

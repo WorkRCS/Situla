@@ -50,6 +50,15 @@
   text-decoration: none;
 }
 
+.new-brand-wordmark {
+  display: inline-block;
+  color: #f8fafc;
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: .14em;
+  text-shadow: 0 0 22px rgba(0, 210, 255, .16);
+}
+
 .new-brand-mark {
   display: grid;
   width: 38px;
@@ -976,11 +985,13 @@
   }
 
   .new-header-inner {
+    gap: 12px;
     padding-inline: 12px;
   }
 
-  .new-brand span:last-child {
-    display: none;
+  .new-brand-wordmark {
+    font-size: 13px;
+    letter-spacing: .1em;
   }
 
   .new-brand-mark {
@@ -1618,7 +1629,7 @@
   }
 
   .new-account-link {
-    max-width: 102px;
+    max-width: 96px;
     min-height: 40px;
     gap: 6px;
     padding-inline: 9px;
@@ -1735,5 +1746,28 @@
 
   .new-detail-loading {
     margin: 24vh 0 0;
+  }
+}
+
+@media (max-width: 360px) {
+  .new-header-inner {
+    gap: 8px;
+  }
+
+  .new-search-trigger,
+  .new-menu {
+    width: 38px;
+    min-width: 38px;
+    min-height: 38px;
+  }
+
+  .new-account-link {
+    max-width: 86px;
+    padding-inline: 7px;
+  }
+
+  .new-account-link span {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
