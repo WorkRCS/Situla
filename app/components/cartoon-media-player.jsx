@@ -46,7 +46,7 @@ async function stopSession(sessionId) {
   } catch {}
 }
 
-export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episodeNumber }) {
+export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episodeNumber, newExperience = false }) {
   const router = useRouter();
   const iframeRef = useRef(null);
   const sessionRef = useRef("");
@@ -237,7 +237,9 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
   }, [sendHeartbeat, historyKey, mediaType, tmdbId, item, isMovie, seasonNumber, episodeNumber, duration, currentTime]);
 
   const title = item?.title || "Cartoon";
-  const detailHref = isMovie ? "/cartoons/movies" : "/cartoons/tv/" + tmdbId;
+  const detailHref = newExperience
+    ? isMovie ? "/new/title/cartoon_movie/" + tmdbId : "/new/title/cartoon_tv/" + tmdbId
+    : isMovie ? "/cartoons/movies" : "/cartoons/tv/" + tmdbId;
   const episodeLabel = !isMovie && episode
     ? " · S" + seasonNumber + " E" + episodeNumber + " — " + episode.name
     : "";

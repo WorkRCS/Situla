@@ -7,7 +7,7 @@ import { attachFullscreenLandscapeLock } from "../../../src/player-fullscreen.js
 import IframeConnectionHints from "../../components/iframe-connection-hints.jsx";
 
 
-export default function PlayerExperience({ imdbId }) {
+export default function PlayerExperience({ imdbId, newExperience = false }) {
   const [movie, setMovie] = useState(null);
   const [loading, setLoading] = useState(true);
   const [catalogVerified, setCatalogVerified] = useState(false);
@@ -62,7 +62,9 @@ export default function PlayerExperience({ imdbId }) {
 
   useEffect(() => {
     // Keep the browser address canonical: IMDb route only, no legacy provider query.
-    const canonicalPath = "/watch/" + encodeURIComponent(imdbId);
+    const canonicalPath = newExperience
+      ? "/new/player/movie/" + encodeURIComponent(imdbId)
+      : "/watch/" + encodeURIComponent(imdbId);
     if (window.location.pathname + window.location.search !== canonicalPath) {
       window.history.replaceState(window.history.state, "", canonicalPath);
     }
@@ -281,10 +283,10 @@ export default function PlayerExperience({ imdbId }) {
       <header className="watch-topbar">
         <button type="button" onClick={() => {
           if (window.history.length > 1) router.back();
-          else router.replace("/");
+          else router.replace(newExperience ? "/new" : "/");
         }} className="watch-control" aria-label="Back to Situla"><i className="bi bi-arrow-left" aria-hidden="true" /></button>
         <div className="watch-title">
-          <p className="text-[9px] font-extrabold tracking-[.2em] text-[#ff525b]">SITULA PLAYER · IMDb</p>
+          <p className="text-[9px] font-extrabold tracking-[.2em] text-[#00f5a0]">SITULA PLAYER · IMDb</p>
           <h1 className="truncate text-sm font-bold">{movie?.title || (loading ? "Loading movie…" : "Now Playing")}</h1>
         </div>
         <button

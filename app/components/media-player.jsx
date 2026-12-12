@@ -7,7 +7,7 @@ import { normalizeTvPlayerRoute, tvSeriesPlaybackUrl, animeSeriesPlaybackUrl, no
 import { attachFullscreenLandscapeLock } from "../../src/player-fullscreen.js";
 import IframeConnectionHints from "./iframe-connection-hints.jsx";
 
-export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode, audio }) {
+export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode, audio, newExperience = false }) {
   const router = useRouter();
   const tvRoute = kind === "tv" ? normalizeTvPlayerRoute(tmdbId, season, episode) : null;
   const animeRoute = kind === "anime" ? normalizeAnimePlayerRoute(malId, episode, audio) : null;
@@ -321,14 +321,14 @@ export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode
       return;
     }
     if (kind === "tv" && tvRoute) {
-      router.replace("/tv/" + encodeURIComponent(tvRoute.tmdbId));
+      router.replace((newExperience ? "/new/title/tv/" : "/tv/") + encodeURIComponent(tvRoute.tmdbId));
       return;
     }
     if (kind === "anime" && animeRoute) {
-      router.replace("/anime/" + encodeURIComponent(animeRoute.malId));
+      router.replace((newExperience ? "/new/title/anime/" : "/anime/") + encodeURIComponent(animeRoute.malId));
       return;
     }
-    router.replace("/");
+    router.replace(newExperience ? "/new" : "/");
   }
 
   return (

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Bookmark,
@@ -10,6 +11,10 @@ import {
   Film,
   Home,
   Info,
+  LogIn,
+  LogOut,
+  LockKeyhole,
+  Mail,
   Menu,
   Play,
   Search,
@@ -50,25 +55,62 @@ function mediaMeta(item, kind) {
 }
 
 function mediaRoute(item, kind) {
+  const titlePath = (type, id) => "/new/title/" + type + "/" + encodeURIComponent(String(id));
   if (kind === "movie") {
     const id = String(item.imdbId || "").trim();
-    return /^tt\d{5,12}$/.test(id) ? "/watch/" + encodeURIComponent(id) : null;
+    return /^tt\d{5,12}$/.test(id) ? titlePath("movie", id) : null;
   }
   if (kind === "tv") {
     const id = Number(item.tmdbId);
-    return Number.isSafeInteger(id) && id > 0 ? "/tv/" + encodeURIComponent(String(id)) : null;
+    return Number.isSafeInteger(id) && id > 0 ? titlePath("tv", id) : null;
   }
   if (kind === "anime") {
     const id = Number(item.malId);
-    return Number.isSafeInteger(id) && id > 0 ? "/anime/" + encodeURIComponent(String(id)) : null;
+    return Number.isSafeInteger(id) && id > 0 ? titlePath("anime", id) : null;
   }
   if (kind === "cartoon_movie") {
     const id = Number(item.tmdbId);
-    return Number.isSafeInteger(id) && id > 0 ? "/cartoons/watch/movie/" + encodeURIComponent(String(id)) : null;
+    return Number.isSafeInteger(id) && id > 0 ? titlePath("cartoon_movie", id) : null;
   }
   if (kind === "cartoon_tv") {
     const id = Number(item.tmdbId);
-    return Number.isSafeInteger(id) && id > 0 ? "/cartoons/tv/" + encodeURIComponent(String(id)) : null;
+    return Number.isSafeInteger(id) && id > 0 ? titlePath("cartoon_tv", id) : null;
+  }
+  return null;
+}
+
+function playerRoute(item, kind) {
+  if (kind === "movie") {
+    const id = String(item.imdbId || item.mediaId || "").trim();
+    return /^tt\d{5,12}$/.test(id) ? "/new/player/movie/" + encodeURIComponent(id) : mediaRoute(item, kind);
+  }
+  if (kind === "tv") {
+    const id = Number(item.tmdbId || item.mediaId);
+    const season = Math.max(0, Number(item.season) || 0);
+    const episode = Math.max(1, Number(item.episode) || 1);
+    return Number.isSafeInteger(id) && id > 0
+      ? "/new/player/tv/" + id + "/" + season + "/" + episode
+      : mediaRoute(item, kind);
+  }
+  if (kind === "anime") {
+    const id = Number(item.malId || item.mediaId);
+    const episode = Math.max(1, Number(item.episode) || 1);
+    const audio = item.audio === "dub" ? "dub" : "sub";
+    return Number.isSafeInteger(id) && id > 0
+      ? "/new/player/anime/" + id + "/" + episode + "/" + audio
+      : mediaRoute(item, kind);
+  }
+  if (kind === "cartoon_movie") {
+    const id = Number(item.tmdbId || item.mediaId);
+    return Number.isSafeInteger(id) && id > 0 ? "/new/player/cartoon_movie/" + id : mediaRoute(item, kind);
+  }
+  if (kind === "cartoon_tv") {
+    const id = Number(item.tmdbId || item.mediaId);
+    const season = Math.max(0, Number(item.season) || 1);
+    const episode = Math.max(1, Number(item.episode) || 1);
+    return Number.isSafeInteger(id) && id > 0
+      ? "/new/player/cartoon_tv/" + id + "/" + season + "/" + episode
+      : mediaRoute(item, kind);
   }
   return null;
 }
@@ -134,10 +176,10 @@ function Shelf({ title, eyebrow, items, kind, onOpen, saved, onToggleSaved, vari
       </header>
       <div className="new-shelf-track" ref={trackRef}>
         {items.map((item, index) => {
-          const itemKind = item._kind || kind;
+          const itemKind = item._kind || item.mediaType || kind;
           const key = getSavedKey(item, itemKind);
           const poster = mediaPoster(item);
-          const route = mediaRoute(item, itemKind);
+          const route = variant === "continue" ? playerRoute(item, itemKind) : mediaRoute(item, itemKind);
           return (
             <article className={"new-media-card" + (variant === "ranked" ? " is-ranked" : "")} key={key + ":" + index}>
               {variant === "ranked" && <span className="new-media-rank" aria-hidden="true">{index + 1}</span>}
@@ -193,7 +235,8 @@ function loadHistory() {
   }
 }
 
-export default function NewCinemaApp({ view = "home", initialQuery = "" }) {
+export default function NewCinemaApp({ view = "home", initialQuery = "", children }) {
+  const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [movies, setMovies] = useState([]);
@@ -210,6 +253,13 @@ export default function NewCinemaApp({ view = "home", initialQuery = "" }) {
   const [kidsMode, setKidsMode] = useState(false);
   const [kidsModeReady, setKidsModeReady] = useState(false);
   const [kidsModeBusy, setKidsModeBusy] = useState(false);
+  const [accountUser, setAccountUser] = useState(null);
+  const [accountReady, setAccountReady] = useState(false);
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
+  const [loginBusy, setLoginBusy] = useState(false);
+  const [accountError, setAccountError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -226,6 +276,31 @@ export default function NewCinemaApp({ view = "home", initialQuery = "" }) {
     }
     loadKidsMode();
     return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+    async function loadAccount() {
+      try {
+        const response = await fetch("/api/auth/me", { credentials: "same-origin", cache: "no-store", signal: controller.signal });
+        const payload = await response.json().catch(() => ({}));
+        if (active && response.ok && payload.user) setAccountUser(payload.user);
+        else if (active && response.status === 401) setAccountUser(null);
+      } catch {
+        if (active && !controller.signal.aborted) setAccountError("Account status is unavailable.");
+      } finally {
+        if (active) setAccountReady(true);
+      }
+    }
+    loadAccount();
+    const refresh = () => loadAccount();
+    window.addEventListener("situla:auth-change", refresh);
+    return () => {
+      active = false;
+      controller.abort();
+      window.removeEventListener("situla:auth-change", refresh);
+    };
   }, []);
 
   const toggleKidsMode = useCallback(async () => {
@@ -254,6 +329,17 @@ export default function NewCinemaApp({ view = "home", initialQuery = "" }) {
     try { localStorage.setItem("situla:saved:v1", JSON.stringify(savedItems)); } catch {}
   }, [savedItems]);
 
+  useEffect(() => {
+    const syncSaved = () => setSavedItems(loadSaved());
+    const syncHistory = () => setHistoryItems(loadHistory());
+    window.addEventListener("situla:saved-change", syncSaved);
+    window.addEventListener("situla:history-change", syncHistory);
+    return () => {
+      window.removeEventListener("situla:saved-change", syncSaved);
+      window.removeEventListener("situla:history-change", syncHistory);
+    };
+  }, []);
+
   const saved = useMemo(() => {
     const set = new Set();
     savedItems.forEach((item) => {
@@ -273,6 +359,10 @@ export default function NewCinemaApp({ view = "home", initialQuery = "" }) {
   }, []);
 
   useEffect(() => {
+    if (!["home", "movies", "tv", "anime"].includes(view)) {
+      setLoading(false);
+      return undefined;
+    }
     const controller = new AbortController();
     async function load() {
       setLoading(true);
@@ -315,7 +405,7 @@ export default function NewCinemaApp({ view = "home", initialQuery = "" }) {
     }
     load();
     return () => controller.abort();
-  }, [kidsMode, kidsModeReady]);
+  }, [kidsMode, kidsModeReady, view]);
 
   useEffect(() => {
     if (!searchOpen || !search.trim()) {
@@ -371,13 +461,13 @@ export default function NewCinemaApp({ view = "home", initialQuery = "" }) {
   const heroRoute = hero ? mediaRoute(hero, heroKind) : null;
 
   const activeMovieList = view === "saved"
-    ? movies.filter((item) => saved.has(getSavedKey(item, item._kind || "movie")))
+    ? savedItems.filter((item) => ["movie", "cartoon_movie"].includes(item.mediaType || item._kind))
     : view === "movies" ? movies : [];
   const activeTvList = view === "saved"
-    ? tv.filter((item) => saved.has(getSavedKey(item, item._kind || "tv")))
+    ? savedItems.filter((item) => ["tv", "cartoon_tv"].includes(item.mediaType || item._kind))
     : view === "tv" ? tv : [];
   const activeAnimeList = view === "saved"
-    ? anime.filter((item) => saved.has(getSavedKey(item, "anime")))
+    ? savedItems.filter((item) => (item.mediaType || item._kind) === "anime")
     : view === "anime" ? anime : [];
   const continueItems = useMemo(() => historyItems.slice(0, 10).map((item) => {
     const mediaType = String(item.mediaType || "").toLowerCase();
@@ -392,12 +482,58 @@ export default function NewCinemaApp({ view = "home", initialQuery = "" }) {
             : "movie";
     return { ...item, _kind: kind };
   }), [historyItems]);
-  const savedMixed = savedItems.filter((item) => {
-    if (view === "saved") return true;
-    return false;
-  });
+  const savedMixed = savedItems;
 
   const pageTitle = view === "movies" ? "Movies" : view === "tv" ? "TV Shows" : view === "anime" ? "Anime" : view === "saved" ? "My List" : view === "search" ? "Search" : "Discover";
+
+  async function submitLogin(event) {
+    event.preventDefault();
+    if (loginBusy) return;
+    const email = loginEmail.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setLoginError("Enter a valid email address.");
+      return;
+    }
+    if (new TextEncoder().encode(loginPassword).length < 10) {
+      setLoginError("Use a password with at least 10 characters.");
+      return;
+    }
+    setLoginBusy(true);
+    setLoginError("");
+    try {
+      const response = await fetch("/api/auth/email", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password: loginPassword })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || "Sign-in failed. Try again.");
+      window.dispatchEvent(new Event("situla:auth-change"));
+      router.replace("/new/profile");
+    } catch (error) {
+      setLoginError(error.message || "Sign-in is temporarily unavailable.");
+    } finally {
+      setLoginBusy(false);
+    }
+  }
+
+  async function logout() {
+    try {
+      const response = await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: "{}"
+      });
+      if (!response.ok) throw new Error("Could not sign out. Please try again.");
+      setAccountUser(null);
+      window.dispatchEvent(new Event("situla:auth-change"));
+      router.replace("/new");
+    } catch (error) {
+      setAccountError(error.message || "Could not sign out.");
+    }
+  }
 
   return (
     <main className="new-app-shell">
@@ -428,7 +564,9 @@ export default function NewCinemaApp({ view = "home", initialQuery = "" }) {
             >
               Kids
             </button>
-            <Link href="/profile" className="new-profile" aria-label="Open profile"><UserRound size={18} /></Link>
+            <Link href={accountUser ? "/new/profile" : "/new/login"} className="new-account-link" aria-label={accountUser ? "Open your account" : "Sign in"}>
+              {accountUser ? <><UserRound size={17} /><span>{accountUser.name || accountUser.displayName || accountUser.email || "Account"}</span></> : <><LogIn size={17} /><span>{accountReady ? "Sign in" : "Account"}</span></>}
+            </Link>
             <button type="button" className="new-menu" onClick={() => setMenuOpen((open) => !open)} aria-label="Open menu"><Menu size={20} /></button>
           </div>
         </div>
@@ -442,7 +580,8 @@ export default function NewCinemaApp({ view = "home", initialQuery = "" }) {
           <button type="button" className={"new-mobile-kids" + (kidsMode ? " is-active" : "")} onClick={toggleKidsMode} disabled={!kidsModeReady || kidsModeBusy} aria-pressed={kidsMode} aria-busy={kidsModeBusy}>
             <Sparkles size={17} />Kids Mode
           </button>
-          <Link href="/settings" onClick={() => setMenuOpen(false)}><Settings size={17} />Settings</Link>
+          <Link href="/new/profile" onClick={() => setMenuOpen(false)}><UserRound size={17} />Account</Link>
+          <Link href="/new/settings" onClick={() => setMenuOpen(false)}><Settings size={17} />Settings</Link>
         </nav>
       )}
 
@@ -494,7 +633,7 @@ export default function NewCinemaApp({ view = "home", initialQuery = "" }) {
                 <div className="new-hero-meta">{mediaMeta(hero, heroKind).slice(0, 5).map((meta) => <span key={meta}>{meta}</span>)}</div>
                 <p>{hero.overview || hero.synopsis || "Discover a world of stories, hand-picked for your next watch."}</p>
                 <div className="new-hero-actions">
-                  {heroRoute ? <Link className="new-primary-action" href={heroRoute}><Play size={18} fill="currentColor" />Play</Link> : <button className="new-primary-action" type="button"><Play size={18} fill="currentColor" />Play</button>}
+                      {hero ? <Link className="new-primary-action" href={playerRoute(hero, heroKind) || heroRoute}><Play size={18} fill="currentColor" />Play</Link> : <button className="new-primary-action" type="button"><Play size={18} fill="currentColor" />Play</button>}
                   {heroRoute && <Link className="new-secondary-action" href={heroRoute}><Info size={18} />More Info</Link>}
                 </div>
               </div>
@@ -524,7 +663,88 @@ export default function NewCinemaApp({ view = "home", initialQuery = "" }) {
         </>
       )}
 
-      {view !== "home" && (
+      {view === "login" && (
+        <section className="new-account-page">
+          <div className="new-account-card">
+            <span className="new-account-kicker">WELCOME TO SITULA</span>
+            <h1>Sign in</h1>
+            <p>Continue your watch history and keep your favourites together.</p>
+            <form onSubmit={submitLogin} className="new-login-form">
+              <label>
+                <span>Email address</span>
+                <span className="new-login-input"><Mail size={17} /><input type="email" autoComplete="email" value={loginEmail} onChange={(event) => setLoginEmail(event.target.value)} placeholder="you@example.com" required /></span>
+              </label>
+              <label>
+                <span>Password</span>
+                <span className="new-login-input"><LockKeyhole size={17} /><input type="password" autoComplete="current-password" minLength={10} maxLength={128} value={loginPassword} onChange={(event) => setLoginPassword(event.target.value)} required /></span>
+              </label>
+              {loginError && <p className="new-form-error" role="alert">{loginError}</p>}
+              <button className="new-primary-action" type="submit" disabled={loginBusy}>{loginBusy ? "Signing in…" : "Continue with email"}</button>
+            </form>
+            <div className="new-account-divider">OR</div>
+            <a className="new-google-action" href="/api/auth/google">Continue with Google</a>
+            <p className="new-account-note">New to Situla? Email sign-in will create your account when needed.</p>
+          </div>
+        </section>
+      )}
+
+      {view === "profile" && (
+        <section className="new-account-page">
+          <div className="new-profile-card">
+            <span className="new-account-kicker">YOUR SITULA ACCOUNT</span>
+            <h1>{accountUser?.name || accountUser?.displayName || (accountReady ? "Your profile" : "Loading account…")}</h1>
+            {accountUser ? (
+              <>
+                <p>{accountUser.email || "Signed in to Situla"}</p>
+                <div className="new-profile-stats">
+                  <div><small>Membership</small><strong>{accountUser.planId === "premium" ? "Premium" : "Standard"}</strong></div>
+                  <div><small>Watch history</small><strong>{historyItems.length} titles</strong></div>
+                  <div><small>My List</small><strong>{savedItems.length} titles</strong></div>
+                </div>
+                {accountError && <p className="new-form-error" role="alert">{accountError}</p>}
+                <div className="new-profile-actions">
+                  <Link href="/new/settings" className="new-secondary-action"><Settings size={17} />Settings</Link>
+                  <button type="button" className="new-secondary-action" onClick={logout}><LogOut size={17} />Sign out</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p>{accountReady ? "Sign in to sync your account and manage your membership." : "Checking your session…"}</p>
+                {accountReady && <Link href="/new/login" className="new-primary-action"><LogIn size={17} />Sign in</Link>}
+              </>
+            )}
+          </div>
+        </section>
+      )}
+
+      {view === "settings" && (
+        <section className="new-catalog-page new-settings-page">
+          <header className="new-catalog-heading"><span>YOUR SITULA EXPERIENCE</span><h1>Settings</h1></header>
+          <div className="new-settings-card">
+            <div className="new-settings-row">
+              <span><strong>Kids Mode</strong><small>Show approved cartoons and family-safe titles.</small></span>
+              <button type="button" className={"new-setting-switch" + (kidsMode ? " is-active" : "")} onClick={toggleKidsMode} disabled={!kidsModeReady || kidsModeBusy} role="switch" aria-checked={kidsMode} aria-label="Kids Mode">
+                <i />
+              </button>
+            </div>
+            <div className="new-settings-row">
+              <span><strong>Watch history</strong><small>{historyItems.length} titles saved on this device.</small></span>
+              <button type="button" className="new-settings-action" onClick={() => {
+                try { localStorage.removeItem("situla:watch-history:v1"); } catch {}
+                setHistoryItems([]);
+              }}>Clear history</button>
+            </div>
+            <div className="new-settings-row">
+              <span><strong>Account</strong><small>{accountUser?.email || "Guest session"}</small></span>
+              <Link className="new-settings-action" href={accountUser ? "/new/profile" : "/new/login"}>{accountUser ? "View account" : "Sign in"}</Link>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {view === "detail" && children}
+
+      {!["home", "login", "profile", "settings", "detail"].includes(view) && (
         <div className="new-catalog-page">
           <header className="new-catalog-heading">
             <span>{view === "saved" ? "PERSONAL COLLECTION" : "EXPLORE SITULA"}</span>
@@ -546,11 +766,14 @@ export default function NewCinemaApp({ view = "home", initialQuery = "" }) {
       )}
 
       <nav className="new-bottom-dock" aria-label="Main navigation">
-        {NAV_ITEMS.slice(0, 5).map((item) => (
+        {NAV_ITEMS.filter((item) => ["home", "movies", "tv", "saved"].includes(item.id)).map((item) => (
           <Link key={item.id} href={item.href} className={((view === "home" && item.id === "home") || view === item.id) ? "is-active" : ""}>
             <item.icon size={20} /><span>{item.label === "TV Shows" ? "TV" : item.label}</span>
           </Link>
         ))}
+        <Link href={accountUser ? "/new/profile" : "/new/login"} className={view === "profile" ? "is-active" : ""} aria-label={accountUser ? "Profile" : "Sign in"}>
+          <UserRound size={20} /><span>Profile</span>
+        </Link>
       </nav>
     </main>
   );
