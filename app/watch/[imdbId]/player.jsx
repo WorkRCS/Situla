@@ -270,7 +270,7 @@ export default function PlayerExperience({ imdbId, newExperience = false }) {
       ) : (
         <div className="player-message">
           <div className="player-message-card">
-            <div className="player-message-mark">S</div>
+            <div className="player-message-mark">SITULA</div>
             <h1>{loading ? "Preparing your movie" : playbackError ? "Playback unavailable" : catalogVerified ? "Checking watch access" : "Playback unavailable"}</h1>
             <p>{playbackError || movie?.playerError || (loading
               ? "Loading saved movie details…"

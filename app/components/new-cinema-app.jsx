@@ -8,6 +8,8 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Eye,
+  EyeOff,
   Film,
   Home,
   Info,
@@ -304,6 +306,7 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
   const [accountReady, setAccountReady] = useState(false);
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
+  const [loginPasswordVisible, setLoginPasswordVisible] = useState(false);
   const [loginError, setLoginError] = useState("");
   const [loginBusy, setLoginBusy] = useState(false);
   const [accountError, setAccountError] = useState("");
@@ -690,7 +693,6 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
       <header className="new-header">
         <div className="new-header-inner">
           <Link href="/new" className="new-brand" aria-label="Situla home">
-            <span className="new-brand-mark">S</span>
             <span className="new-brand-wordmark">SITULA</span>
           </Link>
           <nav className="new-desktop-nav" aria-label="Primary navigation">
@@ -850,13 +852,20 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
               </label>
               <label>
                 <span>Password</span>
-                <span className="new-login-input"><LockKeyhole size={17} /><input type="password" autoComplete="current-password" minLength={10} maxLength={128} value={loginPassword} onChange={(event) => setLoginPassword(event.target.value)} required /></span>
+                <span className="new-login-input">
+                  <LockKeyhole size={17} aria-hidden="true" />
+                  <input type={loginPasswordVisible ? "text" : "password"} autoComplete="current-password" minLength={10} maxLength={128} value={loginPassword} onChange={(event) => setLoginPassword(event.target.value)} required />
+                  <button type="button" className="new-password-toggle" onClick={() => setLoginPasswordVisible((visible) => !visible)} aria-label={loginPasswordVisible ? "Hide password" : "Show password"} aria-pressed={loginPasswordVisible}>
+                    {loginPasswordVisible ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </span>
               </label>
               {loginError && <p className="new-form-error" role="alert">{loginError}</p>}
               <button className="new-primary-action" type="submit" disabled={loginBusy}>{loginBusy ? "Signing in…" : "Continue with email"}</button>
             </form>
             <div className="new-account-divider">OR</div>
             <a className="new-google-action" href="/api/auth/google">Continue with Google</a>
+            <Link href="/plans" className="new-membership-link">Compare membership plans <ChevronRight size={15} aria-hidden="true" /></Link>
             <p className="new-account-note">New to Situla? Email sign-in will create your account when needed.</p>
           </div>
         </section>
@@ -878,6 +887,7 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
                 {accountError && <p className="new-form-error" role="alert">{accountError}</p>}
                 <div className="new-profile-actions">
                   <Link href="/new/settings" className="new-secondary-action"><Settings size={17} />Settings</Link>
+                  <Link href="/plans" className="new-secondary-action"><Sparkles size={17} />Plans</Link>
                   <button type="button" className="new-secondary-action" onClick={logout}><LogOut size={17} />Sign out</button>
                 </div>
               </>

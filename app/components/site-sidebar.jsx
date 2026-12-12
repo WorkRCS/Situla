@@ -159,7 +159,6 @@ export function SiteSidebar({
     <aside className={"home-sidebar site-sidebar" + (collapsed ? " is-collapsed" : "")} aria-label="Main navigation">
       <div className="site-sidebar-heading">
         <Link href="/" className="site-sidebar-brand" aria-label="Situla home">
-          <img src="/icon.svg" alt="" width="38" height="38" />
           <span><strong>SITULA</strong><small>DISCOVER · WATCH</small></span>
         </Link>
         <button

@@ -14,7 +14,7 @@ export default function TvEpisodeError({ error, reset }) {
     <main className="app-shell min-h-screen">
       <div className="mx-auto flex min-h-screen max-w-[760px] items-center px-4 py-12">
         <section className="empty-panel w-full text-center" role="alert">
-          <div className="player-message-mark mx-auto">S</div>
+          <div className="player-message-mark mx-auto">SITULA</div>
           <h1 className="mt-4 text-xl font-bold text-white">TV player needs to recover</h1>
           <p className="mt-2 text-sm leading-6 text-[#a4a9b7]">
             The episode could not be opened correctly. You can retry the player or return to Situla.

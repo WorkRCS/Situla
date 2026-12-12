@@ -310,14 +310,14 @@ test('public Movie and TV APIs validate their distinct identifier formats', asyn
 });
 
 
-test('VidLink movie URLs remain unchanged while TV URLs use VidBolt and numeric TMDB IDs', () => {
+test('VidLink movie URLs retain their route while TV URLs use VidBolt and the emerald theme', () => {
   const movieUrl = new URL(moviePlaybackUrl('tt0848228'));
   assert.equal(movieUrl.origin + movieUrl.pathname, 'https://vidlink.pro/movie/tt0848228');
-  assert.equal(movieUrl.searchParams.get('primaryColor'), 'e8b65b');
+  assert.equal(movieUrl.searchParams.get('primaryColor'), '00f5a0');
   assert.equal(movieUrl.searchParams.get('secondaryColor'), '171a23');
   const tvUrl = new URL(tvSeriesPlaybackUrl(1399, 1, 1));
   assert.equal(tvUrl.origin + tvUrl.pathname, 'https://vidbolt.pro/tv/1399/1/1');
-  assert.equal(tvUrl.searchParams.get('theme'), 'e8b65b');
+  assert.equal(tvUrl.searchParams.get('theme'), '00f5a0');
   const tvSpecialUrl = new URL(tvSeriesPlaybackUrl('1399', 0, 1));
   assert.equal(tvSpecialUrl.pathname, '/tv/1399/0/1');
   assert.equal(moviePlaybackUrl('24428'), null);
@@ -328,11 +328,11 @@ test('VidLink movie URLs remain unchanged while TV URLs use VidBolt and numeric 
   assert.equal(normalizeTvPlayerRoute('tt0944947', '1', '1'), null);
 });
 
-test('Hindi movie player URL receives the same validated IMDb ID and gold theme', () => {
+test('Hindi movie player URL receives the same validated IMDb ID and emerald theme', () => {
   const hindiUrl = new URL(hindiMoviePlaybackUrl('tt4154796'));
   assert.equal(hindiUrl.origin + hindiUrl.pathname, 'https://slast430did.com/play/tt4154796');
   assert.equal(hindiUrl.searchParams.get('id'), null);
-  assert.equal(hindiUrl.searchParams.get('primaryColor'), 'e8b65b');
+  assert.equal(hindiUrl.searchParams.get('primaryColor'), '00f5a0');
   assert.equal(hindiUrl.searchParams.get('secondaryColor'), '171a23');
   assert.equal(hindiMoviePlaybackUrl('24428'), null);
   assert.equal(hindiMoviePlaybackUrl('javascript:alert(1)'), null);

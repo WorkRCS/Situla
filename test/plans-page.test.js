@@ -113,8 +113,10 @@ test("Plans is standalone, keeps only its back link and owns the footer in the s
   assert.doesNotMatch(layout, /SiteFooter/);
   assert.doesNotMatch(route, /SiteWorkspace|SiteSidebar|bottom-nav/);
   assert.ok(page.includes("<SiteFooter />"));
+  assert.ok(page.includes('className="plans-brand"'));
+  assert.ok(page.includes("<strong>SITULA</strong>"));
   assert.ok(page.includes('className="plans-back-link"'));
-  assert.doesNotMatch(page, /className="plans-brand"/);
+  assert.doesNotMatch(page, /<img[^>]+icon\.svg/);
   assert.ok(css.includes("min-height:100dvh;"));
   assert.ok(css.includes(".plans-page > .site-footer"));
   assert.ok(css.includes("margin:clamp(32px,4vw,52px) auto 0;"));

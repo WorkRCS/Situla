@@ -3,7 +3,7 @@ export { normalizeAnimePlayerRoute };
 
 export const MOVIE_PLAYBACK_ORIGIN = "https://vidlink.pro";
 export const SERIES_PLAYBACK_ORIGIN = "https://vidbolt.pro";
-const SERIES_THEME_COLOR = "e8b65b";
+const SERIES_THEME_COLOR = "00f5a0";
 const IMDB_TITLE_ID = /^tt\d{5,12}$/i;
 const TMDB_TV_ID = /^[0-9]{1,12}$/;
 export const HINDI_PLAYBACK_ORIGIN = "https://slast430did.com";
@@ -96,7 +96,7 @@ export function normalizeSeriesPlaybackEvent(payload) {
 }
 
 const MOVIE_PLAYER_THEME = Object.freeze({
-  primaryColor: "e8b65b",
+  primaryColor: "00f5a0",
   secondaryColor: "171a23",
   iconColor: "ffffff",
   icons: "default",

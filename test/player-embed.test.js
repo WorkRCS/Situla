@@ -14,7 +14,7 @@ test("Anime routes keep MAL ID and episode routing while series playback receive
   const sub = new URL(animeSeriesPlaybackUrl("40748", "1", "sub"));
   assert.equal(sub.origin + sub.pathname, "https://vidbolt.pro/anime/mal/40748/1");
   assert.equal(sub.searchParams.get("audio"), "Japanese");
-  assert.equal(sub.searchParams.get("theme"), "e8b65b");
+  assert.equal(sub.searchParams.get("theme"), "00f5a0");
   assert.equal(sub.searchParams.get("episodesButton"), "true");
   assert.equal(sub.searchParams.get("nextEpisodeButton"), "true");
   const resumedSub = new URL(animeSeriesPlaybackUrl("40748", "1", "sub", 95));
@@ -22,7 +22,7 @@ test("Anime routes keep MAL ID and episode routing while series playback receive
   const dub = new URL(animeSeriesPlaybackUrl("5114", "64", "dub"));
   assert.equal(dub.origin + dub.pathname, "https://vidbolt.pro/anime/mal/5114/64");
   assert.equal(dub.searchParams.get("audio"), "en");
-  assert.equal(dub.searchParams.get("theme"), "e8b65b");
+  assert.equal(dub.searchParams.get("theme"), "00f5a0");
   assert.equal(dub.searchParams.get("nextEpisodeButton"), "true");
   assert.equal(animeSeriesPlaybackUrl(5, 0, "sub"), null);
   assert.equal(animeSeriesPlaybackUrl(5, 1, "unknown"), null);
@@ -55,7 +55,7 @@ test("TV episode routes normalize numeric TMDB IDs and reject unsafe season or e
   assert.equal(normalizeTvPlayerRoute("999999999999999999", "2", "2"), null);
   const tv = new URL(tvSeriesPlaybackUrl("1399", "2", "8"));
   assert.equal(tv.origin + tv.pathname, "https://vidbolt.pro/tv/1399/2/8");
-  assert.equal(tv.searchParams.get("theme"), "e8b65b");
+  assert.equal(tv.searchParams.get("theme"), "00f5a0");
   assert.equal(tv.searchParams.get("title"), "false");
   assert.equal(tv.searchParams.get("nextEpisodeButton"), "true");
   assert.equal(tv.searchParams.get("episodesButton"), "true");
@@ -101,12 +101,12 @@ test("Hindi/English player switch is restricted to the Movie watch page", async 
   assert.doesNotMatch(seriesPlayer, /slast430did|hindiMoviePlaybackUrl/);
 });
 
-test("both Movie providers use Situla gold controls without a mute override", () => {
+test("both Movie providers use Situla emerald controls without a mute override", () => {
   const english = new URL(moviePlaybackUrl("tt0133093"));
   const hindi = new URL(hindiMoviePlaybackUrl("tt0133093"));
 
   for (const url of [english, hindi]) {
-    assert.equal(url.searchParams.get("primaryColor"), "e8b65b");
+    assert.equal(url.searchParams.get("primaryColor"), "00f5a0");
     assert.equal(url.searchParams.get("secondaryColor"), "171a23");
     assert.equal(url.searchParams.get("iconColor"), "ffffff");
     assert.equal(url.searchParams.get("autoplay"), "false");
@@ -520,7 +520,7 @@ test("Cartoon Movie and TV embeds use the configured VidBolt TMDB routes", async
   const movie = new URL(cartoonMoviePlaybackUrl("12345"));
   const episode = new URL(cartoonTvPlaybackUrl("23456", 2, 7));
   assert.equal(movie.origin + movie.pathname, "https://vidbolt.pro/movie/12345");
-  assert.equal(movie.searchParams.get("theme"), "e8b65b");
+  assert.equal(movie.searchParams.get("theme"), "00f5a0");
   assert.equal(episode.origin + episode.pathname, "https://vidbolt.pro/tv/23456/2/7");
   assert.equal(episode.searchParams.get("nextEpisodeButton"), "true");
 });

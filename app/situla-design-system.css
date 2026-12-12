@@ -1134,3 +1134,160 @@ button { -webkit-tap-highlight-color:transparent; }
     transition-duration:.01ms !important;
   }
 }
+
+/* Keep player chrome, account pages and membership UI on the route-loader palette. */
+.watch-control {
+  width:44px;
+  height:44px;
+  min-width:44px;
+  min-height:44px;
+  border:1px solid rgba(0,245,160,.24);
+  border-radius:14px;
+  color:#f8fafc;
+  background:rgba(11,15,23,.82);
+  transition:transform .18s var(--situla-v2-ease);
+}
+.watch-control > .bi { font-size:17px; }
+.watch-control:hover {
+  transform:translateY(-1px);
+  border-color:rgba(0,210,255,.55);
+  color:#00f5a0;
+  background:rgba(17,22,34,.96);
+}
+.watch-control:active { transform:scale(.96); }
+.series-watch-context .watch-control {
+  width:44px;
+  height:44px;
+  min-width:44px;
+  min-height:44px;
+}
+.watch-language-switch {
+  min-height:42px;
+  border:1px solid rgba(0,210,255,.24);
+  border-radius:13px;
+  color:#e7edf5;
+  background:rgba(11,15,23,.84);
+  transition:transform .18s var(--situla-v2-ease);
+}
+.watch-language-switch:not(:disabled):hover {
+  border-color:rgba(0,245,160,.46);
+  background:rgba(17,22,34,.96);
+}
+.watch-title p { color:#00f5a0 !important; }
+.player-message {
+  background:
+    radial-gradient(ellipse at 50% 35%,rgba(0,210,255,.08),transparent 58%),
+    radial-gradient(ellipse at 50% 42%,#111622 0%,#07090e 70%);
+}
+.player-message-card {
+  border-color:rgba(0,210,255,.16);
+  border-radius:22px;
+  background:rgba(17,22,34,.9);
+  box-shadow:0 24px 80px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.035);
+  -webkit-backdrop-filter:blur(20px) saturate(150%);
+  backdrop-filter:blur(20px) saturate(150%);
+}
+.player-message-mark {
+  color:#00f5a0;
+  text-shadow:0 0 22px rgba(0,245,160,.2);
+}
+
+.plans-page {
+  color:var(--situla-v2-text);
+  background:
+    radial-gradient(ellipse 58% 28% at 10% 0%,rgba(0,245,160,.09),transparent 76%),
+    radial-gradient(ellipse 48% 24% at 96% 14%,rgba(0,210,255,.055),transparent 78%),
+    var(--situla-v2-bg);
+}
+.plans-topbar { justify-content:space-between; }
+.plans-brand {
+  display:inline-flex;
+  min-width:0;
+  align-items:center;
+  color:#f8fafc;
+  text-decoration:none;
+}
+.plans-brand > span { display:grid; gap:4px; }
+.plans-brand strong {
+  color:#f8fafc;
+  font-size:14px;
+  font-weight:900;
+  letter-spacing:.14em;
+}
+.plans-brand small {
+  color:#94a3b8;
+  font-size:8px;
+  font-weight:750;
+  letter-spacing:.15em;
+}
+.plans-back-link { color:#c8d4e2; }
+.plans-eyebrow,.plans-effective-rate { color:#00d2ff; }
+.plans-card-premium {
+  border-color:rgba(0,245,160,.32);
+  background:linear-gradient(150deg,rgba(17,35,34,.96),rgba(15,22,31,.99) 74%);
+}
+.plans-metric strong,.plans-premium-price strong { color:#f8fafc; }
+.plans-premium-price strong { text-shadow:0 0 24px rgba(0,245,160,.12); }
+.plans-plan-icon.premium {
+  border-color:rgba(0,245,160,.28);
+  color:#00f5a0;
+  background:rgba(0,245,160,.08);
+}
+.plans-billing-options button.active {
+  border-color:rgba(0,245,160,.46);
+  color:#00f5a0;
+  background:rgba(0,245,160,.1);
+}
+.plans-card-action {
+  color:#00f5a0;
+  transition:transform .18s var(--situla-v2-ease);
+}
+.plans-card-action:not(:disabled):hover {
+  transform:translateY(-1px);
+  border-color:rgba(0,210,255,.46);
+  color:#f8fafc;
+  background:rgba(0,210,255,.1);
+}
+.plans-card-action-secondary { color:#e2e8f0; }
+.plans-card-action-secondary:hover { color:#00f5a0; }
+.plans-premium-note svg,.plans-access-notes > div > svg { color:#00d2ff; }
+.plans-access-notes > div {
+  border-color:rgba(255,255,255,.08);
+  background:rgba(17,22,34,.7);
+}
+.plans-page a:focus-visible,.plans-page button:focus-visible {
+  outline-color:#00d2ff;
+}
+
+.account-brand {
+  display:inline-flex;
+  align-items:center;
+  color:#f8fafc;
+  text-decoration:none;
+}
+.account-brand strong { color:#f8fafc; letter-spacing:.14em; }
+.account-brand small { color:#94a3b8; }
+.account-page-topbar { background:rgba(11,15,23,.76); }
+.account-top-link:hover,.plans-back-link:hover {
+  border-color:rgba(0,210,255,.34);
+  color:#00f5a0;
+  background:rgba(0,245,160,.06);
+}
+.login-page input { background:#0b0f17; }
+.login-page input:focus {
+  border-color:rgba(0,210,255,.5);
+  box-shadow:0 0 0 3px rgba(0,245,160,.075);
+}
+
+@media (max-width:680px) {
+  .plans-topbar { gap:10px; }
+  .plans-brand strong { font-size:12px; }
+  .plans-brand small { font-size:7px; }
+  .plans-back-link { min-height:40px; padding-inline:9px; font-size:10px; }
+}
+@media (max-width:520px) {
+  .series-watch-context .watch-control {
+    width:44px;
+    height:44px;
+  }
+}

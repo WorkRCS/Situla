@@ -38,8 +38,11 @@ export default function PlansPage() {
     <main className="plans-page">
       <div className="plans-shell">
         <header className="plans-topbar">
-          <Link href="/" className="plans-back-link">
-            <ArrowLeft size={15} strokeWidth={2.2} aria-hidden="true" />
+          <Link href="/new" className="plans-brand" aria-label="Situla home">
+            <span><strong>SITULA</strong><small>DISCOVER · WATCH · BELONG</small></span>
+          </Link>
+          <Link href="/new" className="plans-back-link">
+            <ArrowLeft size={16} strokeWidth={2.2} aria-hidden="true" />
             Back to Situla
           </Link>
         </header>
@@ -67,7 +70,7 @@ export default function PlansPage() {
               <PlanFeature>Movies, TV and Anime catalog access</PlanFeature>
               <PlanFeature>Catalog browsing remains available during cooldown</PlanFeature>
             </ul>
-            <Link href="/" className="plans-card-action plans-card-action-secondary">
+            <Link href="/new" className="plans-card-action plans-card-action-secondary">
               Continue as Guest <ArrowRight size={15} aria-hidden="true" />
             </Link>
           </article>
@@ -86,7 +89,7 @@ export default function PlansPage() {
               <PlanFeature>Account sign-in and watch tracking</PlanFeature>
               <PlanFeature>Full catalog browsing during cooldown</PlanFeature>
             </ul>
-            <Link href="/login" className="plans-card-action plans-card-action-secondary">
+            <Link href="/new/login" className="plans-card-action plans-card-action-secondary">
               Sign in or create account <ArrowRight size={15} aria-hidden="true" />
             </Link>
           </article>

@@ -351,7 +351,7 @@ export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode
       ) : (
         <div className="player-message">
           <div className="player-message-card">
-            <div className="player-message-mark">S</div>
+            <div className="player-message-mark">SITULA</div>
             <h1>{loading ? "Preparing playback" : metadataError ? "Playback unavailable" : verifiedMediaKey === mediaKey ? "Checking watch access" : "Playback unavailable"}</h1>
             <p>{metadataError || (loading
               ? "Loading saved media details…"
@@ -384,7 +384,7 @@ export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode
       <div className="series-watch-context" role="group" aria-label="Series player information">
         <button type="button" onClick={goBackFromPlayer} className="watch-control" aria-label="Back to series"><i className="bi bi-arrow-left" aria-hidden="true" /></button>
         <div className="watch-title">
-          <p className="text-[9px] font-extrabold tracking-[.2em] text-[#ff525b]">SITULA · {kind === "tv" ? "TV PLAYER" : "ANIME PLAYER"}</p>
+          <p className="text-[9px] font-extrabold tracking-[.2em] text-[#00f5a0]">SITULA · {kind === "tv" ? "TV PLAYER" : "ANIME PLAYER"}</p>
           <h1 className="truncate text-sm font-bold">{title}{kind === "tv" ? " · S" + season + " E" + episode : " · EP " + episode + " · " + (audio || "sub").toUpperCase()}</h1>
         </div>
       </div>

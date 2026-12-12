@@ -278,7 +278,7 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
       ) : (
         <div className="player-message">
           <div className="player-message-card">
-            <div className="player-message-mark">S</div>
+            <div className="player-message-mark">SITULA</div>
             <h1>{loading ? "Preparing playback" : error ? "Playback unavailable" : "Checking watch access"}</h1>
             <p>{error || (loading
               ? "Loading approved cartoon details…"
@@ -312,7 +312,7 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
             <i className="bi bi-arrow-left" aria-hidden="true" />
           </button>
           <div className="watch-title">
-            <p className="text-[9px] font-extrabold tracking-[.2em] text-[#ff525b]">SITULA PLAYER · CARTOON MOVIE</p>
+            <p className="text-[9px] font-extrabold tracking-[.2em] text-[#00f5a0]">SITULA PLAYER · CARTOON MOVIE</p>
             <h1 className="truncate text-sm font-bold">{title}</h1>
           </div>
         </header>
@@ -322,7 +322,7 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
             <i className="bi bi-arrow-left" aria-hidden="true" />
           </button>
           <div className="watch-title">
-            <p className="text-[9px] font-extrabold tracking-[.2em] text-[#ff525b]">SITULA · CARTOON TV PLAYER</p>
+            <p className="text-[9px] font-extrabold tracking-[.2em] text-[#00f5a0]">SITULA · CARTOON TV PLAYER</p>
             <h1 className="truncate text-sm font-bold">{title}{episodeLabel}</h1>
           </div>
         </div>

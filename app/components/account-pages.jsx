@@ -15,8 +15,7 @@ import { AccountProfileSkeleton } from "./page-skeletons.jsx";
 
 function AccountBrand() {
   return (
-    <Link href="/" className="account-brand" aria-label="Situla home">
-      <img src="/icon.svg" alt="" width="40" height="40" />
+    <Link href="/new" className="account-brand" aria-label="Situla home">
       <span><strong>SITULA</strong><small>DISCOVER · WATCH · BELONG</small></span>
     </Link>
   );
@@ -28,7 +27,7 @@ function AccountPageTopbar({ profile = false }) {
       <AccountBrand />
       <nav aria-label="Account navigation">
         <Link href="/plans" className="account-top-link">{profile ? <Crown size={15} /> : <Sparkles size={15} />}{profile ? "Plans & pricing" : "Explore plans"}</Link>
-        <Link href="/" className="account-top-link account-top-home"><ArrowLeft size={15} /> Back to Situla</Link>
+        <Link href="/new" className="account-top-link account-top-home"><ArrowLeft size={15} /> Back to Situla</Link>
       </nav>
     </header>
   );

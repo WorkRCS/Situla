@@ -152,7 +152,7 @@ export default function AnimeSeriesExperience({ malId }) {
               <div className="series-detail-hero-overlay absolute inset-0 bg-gradient-to-r from-[#08090d] via-[#08090de8] to-[#08090d70]" />
               <div className="series-detail-hero-content relative z-10 flex min-h-[230px] items-end p-5 md:min-h-[320px] md:p-8">
                 <div className="max-w-3xl">
-                  <p className="series-detail-eyebrow text-[10px] font-black tracking-[.2em] text-[#ff525b]">SITULA ANIME · MAL {anime.malId}</p>
+                  <p className="series-detail-eyebrow text-[10px] font-black tracking-[.2em] text-[#00f5a0]">SITULA ANIME · MAL {anime.malId}</p>
                   <h1 className="series-detail-title mt-2 text-3xl font-black text-white md:text-5xl">{anime.titleEnglish || anime.title}</h1>
                   {anime.titleJapanese && <p className="mt-2 text-sm text-[#d0d3dc]">{anime.titleJapanese}</p>}
                   <div className="series-detail-meta mt-4 flex flex-wrap gap-2 text-xs text-[#c0c4ce]">
@@ -191,8 +191,8 @@ export default function AnimeSeriesExperience({ malId }) {
                 </div>
 
                 {anime.nextAiringEpisode?.episode && (
-                  <div className="rounded-2xl border border-[#e50914]/30 bg-[#171a23] p-4">
-                    <p className="text-[10px] font-black tracking-[.16em] text-[#e50914]">UPCOMING EPISODE</p>
+                  <div className="rounded-2xl border border-[#00f5a0]/24 bg-[#111622] p-4">
+                    <p className="text-[10px] font-black tracking-[.16em] text-[#00d2ff]">UPCOMING EPISODE</p>
                     <p className="mt-2 font-bold text-white">Episode {anime.nextAiringEpisode.episode}</p>
                     {anime.nextAiringEpisode.airDate && <p className="mt-1 text-xs text-[#a4a9b7]">{anime.nextAiringEpisode.airDate}</p>}
                   </div>
@@ -201,7 +201,7 @@ export default function AnimeSeriesExperience({ malId }) {
                   href={anime.malUrl || ("https://myanimelist.net/anime/" + anime.malId)}
                   target="_blank"
                   rel="noreferrer"
-                  className="block text-xs text-[#e50914] underline underline-offset-4"
+                  className="block text-xs text-[#00d2ff] underline underline-offset-4"
                 >
                   Open this exact title on MyAnimeList ↗
                 </a>
@@ -224,7 +224,7 @@ export default function AnimeSeriesExperience({ malId }) {
                 <div className="series-detail-panel mt-8 rounded-2xl border border-white/10 bg-[#11131b] p-5">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <p className="text-[9px] font-black tracking-[.18em] text-[#e50914]">WATCH AN EPISODE</p>
+                      <p className="text-[9px] font-black tracking-[.18em] text-[#00f5a0]">WATCH AN EPISODE</p>
                       <h2 className="mt-1 text-lg font-black text-white">Choose season, episode and audio</h2>
                     </div>
                     <span className="text-xs text-[#9297a7]">{episodeGuide.length ? episodeGuide.length + " guide entries" : "Manual episode selection"}</span>
@@ -292,7 +292,7 @@ export default function AnimeSeriesExperience({ malId }) {
                   <div className="mt-8">
                     <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
                       <div>
-                        <p className="text-[9px] font-black tracking-[.18em] text-[#e50914]">EPISODE BY EPISODE</p>
+                        <p className="text-[9px] font-black tracking-[.18em] text-[#00f5a0]">EPISODE BY EPISODE</p>
                         <h2 className="mt-1 text-xl font-black text-white">Season {seasonNumber} episode guide</h2>
                       </div>
                       <span className="text-xs text-[#9297a7]">{seasonEpisodes.length} episodes</span>
@@ -302,7 +302,7 @@ export default function AnimeSeriesExperience({ malId }) {
                         <article
                           key={item.seasonNumber + "-" + item.episodeNumber}
                           className={"overflow-hidden rounded-2xl border bg-[#11131b] transition " + (
-                            Number(episodeNumber) === Number(item.episodeNumber) ? "border-[#e50914]/70" : "border-white/10"
+                            Number(episodeNumber) === Number(item.episodeNumber) ? "border-[#00f5a0]/70" : "border-white/10"
                           )}
                         >
                           {item.imageUrl ? (
@@ -311,7 +311,7 @@ export default function AnimeSeriesExperience({ malId }) {
                             <div className="flex aspect-video items-center justify-center bg-[#1a1d27] text-3xl text-[#626a7b]"><i className="bi bi-play-circle" aria-hidden="true" /></div>
                           )}
                           <div className="p-3">
-                            <p className="text-[9px] font-black tracking-[.15em] text-[#e50914]">S{item.seasonNumber} · E{item.episodeNumber}</p>
+                            <p className="text-[9px] font-black tracking-[.15em] text-[#00f5a0]">S{item.seasonNumber} · E{item.episodeNumber}</p>
                             <h3 className="mt-1 line-clamp-2 text-sm font-bold text-white">{item.title}</h3>
                             {item.titleJapanese && <p className="mt-1 text-[10px] text-[#9297a7]">{item.titleJapanese}</p>}
                             <p className="mt-2 text-[10px] text-[#9297a7]">{formatEpisodeMeta(item) || "Episode details verified by source"}</p>
@@ -332,18 +332,18 @@ export default function AnimeSeriesExperience({ malId }) {
 
                 {relatedAnime.length > 0 && (
                   <div className="mt-9">
-                    <p className="text-[9px] font-black tracking-[.18em] text-[#e50914]">FRANCHISE / SEASON ORDER</p>
+                    <p className="text-[9px] font-black tracking-[.18em] text-[#00f5a0]">FRANCHISE / SEASON ORDER</p>
                     <h2 className="mt-1 text-xl font-black text-white">Related seasons and entries</h2>
                     <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
                       {relatedAnime.map((item) => (
-                        <a key={item.malId} href={"/anime/" + item.malId} className="overflow-hidden rounded-2xl border border-white/10 bg-[#11131b] transition hover:border-[#e50914]/60">
+                        <a key={item.malId} href={"/anime/" + item.malId} className="overflow-hidden rounded-2xl border border-white/10 bg-[#111622] transition hover:border-[#00d2ff]/60">
                           {item.posterUrl ? (
                             <img src={item.posterUrl} alt={item.title} loading="lazy" className="aspect-[2/3] w-full object-cover" onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} />
                           ) : (
                             <div className="flex aspect-[2/3] items-center justify-center bg-[#1a1d27] text-3xl text-[#626a7b]"><i className="bi bi-film" aria-hidden="true" /></div>
                           )}
                           <div className="p-3">
-                            <p className="text-[9px] font-black tracking-[.12em] text-[#e50914]">{String(item.relationType || "RELATED").replaceAll("_", " ")}</p>
+                            <p className="text-[9px] font-black tracking-[.12em] text-[#00d2ff]">{String(item.relationType || "RELATED").replaceAll("_", " ")}</p>
                             <h3 className="mt-1 line-clamp-2 text-xs font-bold text-white">{item.title}</h3>
                             {item.seasonYear && <p className="mt-1 text-[10px] text-[#9297a7]">{item.seasonYear}</p>}
                           </div>
@@ -355,7 +355,7 @@ export default function AnimeSeriesExperience({ malId }) {
 
                 {anime.sourceUrl && (
                   <p className="mt-6 text-[10px] text-[#727989]">
-                    Metadata source: <a href={anime.sourceUrl} target="_blank" rel="noreferrer" className="text-[#e50914] underline underline-offset-4">Open verified MAL-matched record ↗</a>
+                    Metadata source: <a href={anime.sourceUrl} target="_blank" rel="noreferrer" className="text-[#00d2ff] underline underline-offset-4">Open verified MAL-matched record ↗</a>
                   </p>
                 )}
               </section>
