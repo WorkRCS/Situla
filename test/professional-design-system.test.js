@@ -105,6 +105,31 @@ test("responsive visual refinements do not introduce alternate grid column count
   assert.match(design, /prefers-reduced-motion:reduce/);
 });
 
+test("page text and form fields remain selectable while touch controls respond directly", async () => {
+  const globals = await read("../app/globals.css");
+  assert.doesNotMatch(globals, /\*,\s*\*::before,\s*\*::after\s*\{[^}]*user-select:\s*none\s*!important/s);
+  assert.match(globals, /body\s*\{[^}]*user-select:\s*text/s);
+  assert.match(globals, /button\s*\{[^}]*user-select:\s*none/s);
+  assert.match(globals, /:where\(button,\s*a,\s*\[role="button"\],\s*input,\s*select,\s*textarea\)\s*\{[^}]*touch-action:\s*manipulation/s);
+});
+
+test("mobile search respects device safe areas and touch controls meet minimum tap size", async () => {
+  const design = await read("../app/situla-design-system.css");
+  assert.match(design, /@media \(max-width:767px\)[\s\S]*?env\(safe-area-inset-top\)[\s\S]*?env\(safe-area-inset-bottom\)/);
+  assert.match(design, /\.search-dialog-input input \{ font-size:16px; \}/);
+  assert.match(design, /\.account-input-wrap input \{ font-size:16px; \}/);
+  assert.match(design, /@media \(hover:none\), \(pointer:coarse\)[\s\S]*?\.ui-button-icon-size \{ width:44px; height:44px; min-height:44px; \}/);
+  assert.match(design, /\.search-dialog-close \{ width:44px; height:44px; \}/);
+  assert.match(design, /\.search-dialog-input button \{ width:44px; height:44px; min-height:44px; \}/);
+  assert.match(design, /\.search-dialog-footer \.search-load-more \{ min-height:44px; \}/);
+  assert.match(design, /\.account-password-toggle,[\s\S]*?\.watch-control \{ width:44px; height:44px; min-height:44px; \}/);
+  assert.match(design, /\.search-dialog-input input,\s*\.account-input-wrap input \{ font-size:16px; \}/);
+  assert.match(design, /\.history-remove,[\s\S]*?\.admin-inner-tabs button \{ min-height:44px; \}/);
+  assert.match(design, /\.site-app-header \.header-avatar-trigger,[\s\S]*?flex-basis:44px;/);
+  assert.match(design, /\.search-overlay,\s*\.ui-card \{ -webkit-backdrop-filter:none; backdrop-filter:none; \}/);
+  assert.match(design, /@media \(prefers-reduced-motion:reduce\)[\s\S]*?animation-duration:\.01ms !important;[\s\S]*?transition-duration:\.01ms !important;/);
+});
+
 
 test("the canonical layout contract loads after both legacy and visual stylesheets", async () => {
   const [layout, contract] = await Promise.all([

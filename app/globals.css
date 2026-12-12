@@ -17,11 +17,6 @@
 }
 
 * { box-sizing: border-box; }
-*, *::before, *::after {
-  -webkit-user-select:none !important;
-  user-select:none !important;
-}
-button { -webkit-user-select: none; user-select: none; }
 html, body { min-height: 100%; background: var(--background); }
 html { scroll-behavior: auto; }
 body {
@@ -30,9 +25,18 @@ body {
   font-family: Arial, Helvetica, sans-serif;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: contain;
+  -webkit-user-select: text;
+  user-select: text;
 }
 button, input { font: inherit; }
-button { cursor: pointer; }
+button {
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+}
+:where(button, a, [role="button"], input, select, textarea) {
+  touch-action: manipulation;
+}
 svg.lucide { display: inline-block; flex: none; vertical-align: middle; }
 img { display: block; }
 ::selection { background: rgba(232,182,91,.34); color: #fff; }

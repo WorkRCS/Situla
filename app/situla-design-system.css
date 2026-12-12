@@ -850,3 +850,54 @@ button { -webkit-tap-highlight-color:transparent; }
     animation-iteration-count:1 !important;
   }
 }
+
+@media (max-width:767px) {
+  .search-overlay {
+    padding: max(10px, env(safe-area-inset-top)) 8px max(12px, env(safe-area-inset-bottom));
+  }
+  .search-dialog {
+    max-height: min(88dvh, calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 20px));
+    margin-top: 0;
+  }
+  .search-dialog-input input { font-size:16px; }
+  .account-input-wrap input { font-size:16px; }
+}
+
+@media (hover:none), (pointer:coarse) {
+  .search-overlay,
+  .ui-card { -webkit-backdrop-filter:none; backdrop-filter:none; }
+  .ui-button-sm { min-height:44px; }
+  .ui-button-icon-size { width:44px; height:44px; min-height:44px; }
+  .site-app-header .header-avatar-trigger,
+  .site-app-header .header-notification-trigger { width:44px; min-width:44px; height:44px; min-height:44px; flex-basis:44px; }
+  .search-dialog-close { width:44px; height:44px; }
+  .search-dialog-input button { width:44px; height:44px; min-height:44px; }
+  .search-dialog-footer .search-load-more { min-height:44px; }
+  .search-dialog-input input,
+  .account-input-wrap input { font-size:16px; }
+  .account-password-toggle,
+  .profile-upgrade-close,
+  .watch-control { width:44px; height:44px; min-height:44px; }
+  .history-remove,
+  .upcoming-tab,
+  .upcoming-mine-toggle,
+  .plans-billing-options button,
+  .admin-icon-button,
+  .admin-refresh,
+  .admin-secondary-button,
+  .admin-main-tabs button,
+  .admin-inner-tabs button { min-height:44px; }
+  .admin-icon-button { width:44px; }
+  .history-row { grid-template-columns:40px minmax(0,1fr) 44px; }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration:.01ms !important;
+    animation-iteration-count:1 !important;
+    scroll-behavior:auto !important;
+    transition-duration:.01ms !important;
+  }
+}
