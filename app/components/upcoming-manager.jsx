@@ -55,12 +55,14 @@ export default function UpcomingManager() {
   const [posterFile, setPosterFile] = useState(null);
   const [showEditor, setShowEditor] = useState(false);
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
   const [notice, setNotice] = useState("");
 
   const loadItems = useCallback(async (silent = false) => {
     if (!silent) {
       setLoading(true);
       setError("");
+      setLoadError("");
     }
     try {
       const response = await fetch("/api/admin/upcoming?type=" + activeType, {
@@ -69,8 +71,9 @@ export default function UpcomingManager() {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || "Upcoming items could not be loaded.");
       setItems(Array.isArray(payload.items) ? payload.items : []);
+      setLoadError("");
     } catch (loadError) {
-      if (!silent) setError(loadError.message || "Upcoming items could not be loaded.");
+      if (!silent) setLoadError(loadError.message || "Upcoming items could not be loaded.");
     } finally {
       if (!silent) setLoading(false);
     }
@@ -205,6 +208,7 @@ export default function UpcomingManager() {
 
       {notice && <div className="admin-toast admin-toast-success"><Check size={15} /> {notice}</div>}
       {error && <div className="admin-toast admin-toast-error">{error}<button type="button" onClick={() => setError("")}><X size={14} /></button></div>}
+      {loadError && <div className="admin-toast admin-toast-error" role="alert">{loadError}<button type="button" className="catalog-retry-link" onClick={() => loadItems()}>Try again</button></div>}
 
       {showEditor && (
         <form className="upcoming-editor" onSubmit={saveItem}>

@@ -23,9 +23,12 @@ export default function AnimeSeriesExperience({ malId }) {
   const [audio, setAudio] = useState("sub");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [retryVersion, setRetryVersion] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
+    setLoading(true);
+    setError("");
     fetch("/api/anime/" + encodeURIComponent(malId), { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         const payload = await response.json().catch(() => ({}));
@@ -75,7 +78,7 @@ export default function AnimeSeriesExperience({ malId }) {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [malId]);
+  }, [malId, retryVersion]);
 
   const episodeGuide = useMemo(() => (
     Array.isArray(anime?.episodeGuide)
@@ -123,9 +126,12 @@ export default function AnimeSeriesExperience({ malId }) {
         {loading ? (
           <SeriesDetailSkeleton kind="anime" showBack={false} />
         ) : error ? (
-          <div className="empty-panel">
+          <div className="empty-panel" role="alert">
             <h1 className="font-bold text-white">Anime unavailable</h1>
             <p className="mt-2 text-sm">{error}</p>
+            <button type="button" className="catalog-retry-link" onClick={() => setRetryVersion((version) => version + 1)}>
+              Try again
+            </button>
           </div>
         ) : anime ? (
           <>

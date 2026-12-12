@@ -16,6 +16,8 @@ export default function CartoonSeriesDetail({ tmdbId }) {
   const [loading, setLoading] = useState(true);
   const [seasonLoading, setSeasonLoading] = useState(false);
   const [error, setError] = useState("");
+  const [retryVersion, setRetryVersion] = useState(0);
+  const [seasonRetryVersion, setSeasonRetryVersion] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -80,7 +82,7 @@ export default function CartoonSeriesDetail({ tmdbId }) {
     }
     loadSeries();
     return () => controller.abort();
-  }, [tmdbId]);
+  }, [tmdbId, retryVersion]);
 
   useEffect(() => {
     if (!series || !hasEpisodeGuide || !seasonNumber) {
@@ -116,7 +118,7 @@ export default function CartoonSeriesDetail({ tmdbId }) {
     }
     loadEpisodes();
     return () => controller.abort();
-  }, [tmdbId, seasonNumber, series, hasEpisodeGuide]);
+  }, [tmdbId, seasonNumber, series, hasEpisodeGuide, seasonRetryVersion]);
 
   function playEpisode() {
     const season = Number(seasonNumber);
@@ -143,7 +145,7 @@ export default function CartoonSeriesDetail({ tmdbId }) {
           <button className="watch-control mb-5" onClick={() => router.push("/cartoons/tv")} aria-label="Back to Cartoon TV Series">
             <i className="bi bi-arrow-left" aria-hidden="true" />
           </button>
-          <div className="empty-panel" role="alert"><h1 className="font-bold text-white">Cartoon series unavailable</h1><p className="mt-2 text-sm">{error}</p></div>
+          <div className="empty-panel" role="alert"><h1 className="font-bold text-white">Cartoon series unavailable</h1><p className="mt-2 text-sm">{error}</p><button type="button" className="catalog-retry-link" onClick={() => setRetryVersion((version) => version + 1)}>Try again</button></div>
         </div>
       </main>
     );
@@ -243,7 +245,7 @@ export default function CartoonSeriesDetail({ tmdbId }) {
                   <p>This series has no approved episode records in the database yet. Episode playback will be enabled when verified season and episode data is available.</p>
                 </div>
               )}
-              {error && <p className="mt-3 text-xs text-rose-300" role="alert">{error}</p>}
+              {error && <p className="mt-3 text-xs text-rose-300" role="alert">{error} <button type="button" className="catalog-retry-link" onClick={() => setSeasonRetryVersion((version) => version + 1)}>Try again</button></p>}
               <button
                 className="gold-button mt-5"
                 disabled={!hasEpisodeGuide || !selectedEpisode || !seasonNumber || !episodeNumber || seasonLoading ||

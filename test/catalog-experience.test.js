@@ -10,6 +10,49 @@ test("opening the search modal closes the account menu without calling an undecl
   assert.doesNotMatch(app, /setNotificationsOpen/);
 });
 
+test("initial catalog, detail, search, upcoming, and playback failures can retry their loaders", async () => {
+  const [app, cartoons, upcoming, tv, anime, cartoonSeries, seriesPlayer, cartoonPlayer] = await Promise.all([
+    read("../app/components/situla-app.jsx"),
+    read("../app/components/cartoons-catalog.jsx"),
+    read("../app/components/upcoming-section.jsx"),
+    read("../app/tv/[tmdbId]/detail.jsx"),
+    read("../app/anime/[malId]/detail.jsx"),
+    read("../app/components/cartoon-series-detail.jsx"),
+    read("../app/components/media-player.jsx"),
+    read("../app/components/cartoon-media-player.jsx")
+  ]);
+  assert.match(app, /catalogRetryVersion, setCatalogRetryVersion/);
+  assert.match(app, /searchRetryVersion, setSearchRetryVersion/);
+  assert.match(app, /setSearchRetryVersion\(\(version\) => version \+ 1\)[\s\S]*?Try again/);
+  assert.match(app, /catalogRetryVersion\]\)/);
+  assert.match(cartoons, /retryVersion\]\)/);
+  assert.match(cartoons, /setRetryVersion\(\(version\) => version \+ 1\)/);
+  assert.match(upcoming, /loadItems\(controller\.signal\);\s*return \(\) => controller\.abort\(\);\s*\}, \[loadItems, retryVersion\]\)/);
+  assert.match(upcoming, /setRetryVersion\(\(version\) => version \+ 1\)/);
+  assert.match(upcoming, /document\.addEventListener\("visibilitychange", refreshWhenVisible\)/);
+  assert.match(upcoming, /window\.addEventListener\("online", refreshWhenVisible\)/);
+  assert.match(tv, /\[tmdbId, retryVersion\]/);
+  assert.match(tv, /seasonRetryVersion\]\)/);
+  assert.match(anime, /\[malId, retryVersion\]/);
+  assert.match(cartoonSeries, /\[tmdbId, retryVersion\]/);
+  assert.match(cartoonSeries, /seasonRetryVersion\]\)/);
+  assert.match(seriesPlayer, /playbackRetryVersion\]\)/);
+  assert.match(cartoonPlayer, /playbackRetryVersion\]\)/);
+  assert.match(seriesPlayer, /Try again/);
+  assert.match(cartoonPlayer, /Try again/);
+});
+
+test("admin catalog managers separate loading errors from mutation errors and can retry", async () => {
+  const [announcements, upcomingManager] = await Promise.all([
+    read("../app/components/announcement-manager.jsx"),
+    read("../app/components/upcoming-manager.jsx")
+  ]);
+  assert.match(announcements, /setLoadError\(loadError\.message/);
+  assert.match(announcements, /loadError &&[\s\S]*?onClick=\{\(\) => load\(true\)\}/);
+  assert.match(upcomingManager, /setLoadError\(loadError\.message/);
+  assert.match(upcomingManager, /loadError &&[\s\S]*?onClick=\{\(\) => loadItems\(\)\}/);
+});
+
 test("Movie discovery falls back when recent exclusions exhaust the catalog and avoids an empty load-more state", async () => {
   const api = await read("../src/app.js");
   const app = await read("../app/components/situla-app.jsx");

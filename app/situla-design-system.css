@@ -866,6 +866,7 @@ button { -webkit-tap-highlight-color:transparent; }
 @media (hover:none), (pointer:coarse) {
   .search-overlay,
   .ui-card { -webkit-backdrop-filter:none; backdrop-filter:none; }
+  .catalog-retry-link { min-height:44px; padding-inline:8px; }
   .ui-button-sm { min-height:44px; }
   .ui-button-icon-size { width:44px; height:44px; min-height:44px; }
   .site-app-header .header-avatar-trigger,

@@ -254,6 +254,7 @@ export default function CartoonsCatalog({ view = "cartoons", kidsMode = true, is
   const [shuffleSeed, setShuffleSeed] = useState("");
   const [loadMoreError, setLoadMoreError] = useState("");
   const [error, setError] = useState("");
+  const [retryVersion, setRetryVersion] = useState(0);
   const [heroIndex, setHeroIndex] = useState(0);
   const [heroPaletteColors, setHeroPaletteColors] = useState([]);
   const [homeFeedCount, setHomeFeedCount] = useState(5);
@@ -317,7 +318,7 @@ export default function CartoonsCatalog({ view = "cartoons", kidsMode = true, is
     }
     void load();
     return () => controller.abort();
-  }, [homeView, endpoint, sort, selectedGenre, pageTitle]);
+  }, [homeView, endpoint, sort, selectedGenre, pageTitle, retryVersion]);
 
   useEffect(() => {
     setSort("random");
@@ -463,7 +464,16 @@ export default function CartoonsCatalog({ view = "cartoons", kidsMode = true, is
     return <section className="catalog-page-state page-catalog-skeleton" aria-label="Loading approved cartoons" aria-busy="true"><CatalogGridSkeleton count={5} /></section>;
   }
   if (error && !home && !items.length) {
-    return <section className="catalog-page-state"><Baby size={30} /><h1>Cartoons are unavailable</h1><p>{error}</p></section>;
+    return (
+      <section className="catalog-page-state" role="alert">
+        <Baby size={30} />
+        <h1>Cartoons are unavailable</h1>
+        <p>{error}</p>
+        <button type="button" className="catalog-retry-link" onClick={() => setRetryVersion((version) => version + 1)}>
+          Try again
+        </button>
+      </section>
+    );
   }
 
   if (homeView) {

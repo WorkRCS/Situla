@@ -742,6 +742,14 @@ function CatalogPageHeading({ eyebrow, title, description, count, icon = "film" 
   );
 }
 
+function CatalogRetryButton({ onRetry }) {
+  return (
+    <button type="button" className="catalog-retry-link" onClick={onRetry}>
+      Try again
+    </button>
+  );
+}
+
 function HomeMixedShelf({ items, activeHeroId = "", onMovieOpen, onSeriesOpen, onSave, savedIds, pendingNavigation = "", onMoviePreload, onSeriesPreload }) {
   const shelfDrag = useMediaRowPointerDrag();
   const trendingItems = items.filter((item) => item.heroId !== activeHeroId);
@@ -830,6 +838,7 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
   const [searchGenres, setSearchGenres] = useState([]);
   const [searchDateRange, setSearchDateRange] = useState(null);
   const [searchError, setSearchError] = useState("");
+  const [searchRetryVersion, setSearchRetryVersion] = useState(0);
   const [searchHasMore, setSearchHasMore] = useState(false);
   const [searchPage, setSearchPage] = useState(1);
   const [searchLoadingMore, setSearchLoadingMore] = useState(false);
@@ -984,6 +993,7 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
   const [progressMovies, setProgressMovies] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [catalogRetryVersion, setCatalogRetryVersion] = useState(0);
   const [storageReady, setStorageReady] = useState(false);
   const [watchHistory, setWatchHistory] = useState([]);
   const [moviesPage, setMoviesPage] = useState(1);
@@ -996,6 +1006,11 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
   const [loadMoreError, setLoadMoreError] = useState("");
   const loadMoreLock = useRef(false);
   const isScrollingRef = useRef(false);
+  const retryCatalog = useCallback(() => {
+    setError("");
+    setLoadMoreError("");
+    setCatalogRetryVersion((version) => version + 1);
+  }, []);
 
   useEffect(() => {
     let stopTimer = 0;
@@ -1287,7 +1302,7 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
       controller.abort();
       if (isCurrentRequest()) searchRequestVersion.current += 1;
     };
-  }, [searchInput, searchOpen, searchType, searchYear, searchSort, searchGenre, kidsModeReady, kidsMode]);
+  }, [searchInput, searchOpen, searchType, searchYear, searchSort, searchGenre, kidsModeReady, kidsMode, searchRetryVersion]);
   useEffect(() => {
     if (!kidsModeReady || kidsMode) { setLoading(false); return undefined; }
     if (tab !== "home" && tab !== "movies" && tab !== "search") return;
@@ -1373,7 +1388,7 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [query, tab, genre, kidsModeReady, kidsMode]);
+  }, [query, tab, genre, kidsModeReady, kidsMode, catalogRetryVersion]);
 
   useEffect(() => {
     if (!kidsModeReady || kidsMode || tab !== "home") return undefined;
@@ -1412,7 +1427,7 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
     });
 
     return () => controller.abort();
-  }, [tab, kidsModeReady, kidsMode]);
+  }, [tab, kidsModeReady, kidsMode, catalogRetryVersion]);
 
   const homeBrowseItems = useMemo(
     () => mixHomeSpotlight({
@@ -1520,7 +1535,7 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
     }
     loadSeries();
     return () => controller.abort();
-  }, [tab]);
+  }, [tab, catalogRetryVersion]);
 
   const allGenres = useMemo(() => ["All", ...homeCategoryShelves.map((item) => item.name)], [homeCategoryShelves]);
 
@@ -2257,7 +2272,14 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
                       );
                     })}
                   </div>
-                  {searchError && <div className="search-inline-error" role="status">{searchError}</div>}
+                  {searchError && (
+                    <div className="search-inline-error" role="alert">
+                      {searchError}
+                      <button type="button" className="catalog-retry-link" onClick={() => setSearchRetryVersion((version) => version + 1)}>
+                        Try again
+                      </button>
+                    </div>
+                  )}
                   {searchInput.trim() && searchHasMore && (
                     <div className="search-dialog-footer">
                       <button type="button" className="search-load-more" onClick={loadMoreSearch} disabled={searchLoadingMore}>
@@ -2399,7 +2421,7 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
                 <HomeHeroSkeleton />
               </>
             ) : (
-              <div className="empty-panel"><Icon name="film" size={32} /><p className="mt-3 font-bold text-white">Your catalog is getting ready</p><p className="mt-2 text-xs">{error || "Approved titles from the Situla API will appear here."}</p></div>
+              <div className="empty-panel"><Icon name="film" size={32} /><p className="mt-3 font-bold text-white">Your catalog is getting ready</p><p className="mt-2 text-xs">{error || "Approved titles from the Situla API will appear here."}</p>{error && <CatalogRetryButton onRetry={retryCatalog} />}</div>
             )}
 
 
@@ -2432,8 +2454,7 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
             )}
 
             {loading && movies.length > 0 && <p className="mt-5 text-center text-xs text-[#858b9b]">Refreshing catalog…</p>}
-            {error && movies.length === 0 && <p className="mt-4 text-center text-xs text-rose-300">{error}</p>}
-            {error && movies.length > 0 && <p className="mt-4 text-center text-xs text-rose-300">{error}</p>}
+            {error && <p className="mt-4 text-center text-xs text-rose-300" role="status">{error} <CatalogRetryButton onRetry={retryCatalog} /></p>}
             {hasMoreMovies && !loading && (
               <div ref={catalogLoadSentinelRef} className="catalog-infinite-sentinel" aria-live="polite">
                 {loadingMore ? "Loading 5 more movies…" : loadMoreError ? <p className="catalog-load-more-error" role="alert">{loadMoreError} <button type="button" className="catalog-retry-link" onClick={() => { setLoadMoreError(""); void loadMore(); }}>Retry</button></p> : <span className="catalog-infinite-hint">Scroll to load 5 more movies</span>}
@@ -2469,7 +2490,7 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
                 {error && <p className="mt-4 text-center text-xs text-rose-300">{error}</p>}
               </>
             ) : error ? (
-              <div className="empty-panel"><p className="font-bold text-white">Movie catalog unavailable</p><p className="mt-2 text-xs">{error}</p></div>
+              <div className="empty-panel" role="alert"><p className="font-bold text-white">Movie catalog unavailable</p><p className="mt-2 text-xs">{error}</p><CatalogRetryButton onRetry={retryCatalog} /></div>
             ) : (
               <div className="empty-panel"><Icon name="film" size={30} /><p className="mt-3 font-bold text-white">No movies published yet</p><p className="mt-2 text-xs">Movies in the Situla catalog will appear here.</p></div>
             )}
@@ -2491,7 +2512,7 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
                 {error && <p className="mt-4 text-center text-xs text-rose-300">{error}</p>}
               </>
             ) : error ? (
-              <div className="empty-panel"><p className="font-bold text-white">TV catalog unavailable</p><p className="mt-2 text-xs">{error}</p></div>
+              <div className="empty-panel" role="alert"><p className="font-bold text-white">TV catalog unavailable</p><p className="mt-2 text-xs">{error}</p><CatalogRetryButton onRetry={retryCatalog} /></div>
             ) : (
               <div className="empty-panel"><Icon name="film" size={30} /><p className="mt-3 font-bold text-white">No TV series published yet</p><p className="mt-2 text-xs">Add curated TV series with TMDB IDs to the database.</p></div>
             )}
@@ -2513,7 +2534,7 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
                 {error && <p className="mt-4 text-center text-xs text-rose-300">{error}</p>}
               </>
             ) : error ? (
-              <div className="empty-panel"><p className="font-bold text-white">Anime catalog unavailable</p><p className="mt-2 text-xs">{error}</p></div>
+              <div className="empty-panel" role="alert"><p className="font-bold text-white">Anime catalog unavailable</p><p className="mt-2 text-xs">{error}</p><CatalogRetryButton onRetry={retryCatalog} /></div>
             ) : (
               <div className="empty-panel"><Icon name="film" size={30} /><p className="mt-3 font-bold text-white">No anime published yet</p><p className="mt-2 text-xs">Add curated anime records to the database.</p></div>
             )}
@@ -2529,7 +2550,7 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
             {loading ? (
               <SkeletonGrid count={12} />
             ) : error ? (
-              <div className="empty-panel"><p className="font-bold text-white">Search unavailable</p><p className="mt-2 text-xs">{error}</p></div>
+              <div className="empty-panel" role="alert"><p className="font-bold text-white">Search unavailable</p><p className="mt-2 text-xs">{error}</p><CatalogRetryButton onRetry={retryCatalog} /></div>
             ) : searchResults.length ? (
               <div className="catalog-grid">
                 {searchResults.map((item) => item.mediaType === "movie"

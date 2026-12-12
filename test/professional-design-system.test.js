@@ -127,6 +127,7 @@ test("mobile search respects device safe areas and touch controls meet minimum t
   assert.match(design, /\.history-remove,[\s\S]*?\.admin-inner-tabs button \{ min-height:44px; \}/);
   assert.match(design, /\.site-app-header \.header-avatar-trigger,[\s\S]*?flex-basis:44px;/);
   assert.match(design, /\.search-overlay,\s*\.ui-card \{ -webkit-backdrop-filter:none; backdrop-filter:none; \}/);
+  assert.match(design, /\.catalog-retry-link \{ min-height:44px; padding-inline:8px; \}/);
   assert.match(design, /@media \(prefers-reduced-motion:reduce\)[\s\S]*?animation-duration:\.01ms !important;[\s\S]*?transition-duration:\.01ms !important;/);
 });
 

@@ -19,6 +19,8 @@ export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode
   const [startAt, setStartAt] = useState(0);
   const [playbackSessionId, setPlaybackSessionId] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [retryVersion, setRetryVersion] = useState(0);
+  const [playbackRetryVersion, setPlaybackRetryVersion] = useState(0);
   const iframeRef = useRef(null);
   const lastWrite = useRef(0);
   const lastPlayerDuration = useRef(0);
@@ -70,6 +72,8 @@ export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode
 
   useEffect(() => {
     const controller = new AbortController();
+    setLoading(true);
+    setMetadataError("");
     setVerifiedMediaKey("");
     if ((kind === "tv" && !tvRoute) || (kind === "anime" && !animeRoute)) {
       setMetadataError("This episode link is invalid. Return to the series and choose an episode.");
@@ -127,7 +131,7 @@ export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode
       });
 
     return () => controller.abort();
-  }, [kind, tmdbId, malId, season, episode, tvRoute?.tmdbId, animeRoute?.malId, animeRoute?.episode, animeRoute?.audio, mediaKey]);
+  }, [kind, tmdbId, malId, season, episode, tvRoute?.tmdbId, animeRoute?.malId, animeRoute?.episode, animeRoute?.audio, mediaKey, retryVersion]);
 
   useEffect(() => {
     try {
@@ -178,7 +182,7 @@ export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode
         sendPlaybackHeartbeat(false, true);
       }
     };
-  }, [mediaKey, verifiedMediaKey, kind, tvRoute?.tmdbId, tvRoute?.season, tvRoute?.episode, animeRoute?.malId, animeRoute?.episode, animeRoute?.audio]);
+  }, [mediaKey, verifiedMediaKey, kind, tvRoute?.tmdbId, tvRoute?.season, tvRoute?.episode, animeRoute?.malId, animeRoute?.episode, animeRoute?.audio, playbackRetryVersion]);
 
   useEffect(() => {
     if (!playbackSessionId) return undefined;
@@ -354,7 +358,26 @@ export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode
               : verifiedMediaKey === mediaKey
                 ? "Verifying your watch allowance before loading the player…"
                 : kind === "tv" ? "This episode is not available in the Situla catalog yet." : "This episode could not be loaded.")}</p>
-            <button type="button" className="gold-button" onClick={() => router.back()}>Back to Situla</button>
+            <div className="player-message-actions">
+              <button type="button" className="gold-button" onClick={() => router.back()}>Back to Situla</button>
+              {metadataError && mediaKey && !loading && (
+                <button
+                  type="button"
+                  className="ghost-button"
+                  onClick={() => {
+                    setMetadataError("");
+                    if (verifiedMediaKey === mediaKey) {
+                      setPlaybackRetryVersion((version) => version + 1);
+                    } else {
+                      setLoading(true);
+                      setRetryVersion((version) => version + 1);
+                    }
+                  }}
+                >
+                  Try again
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}

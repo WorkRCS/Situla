@@ -74,6 +74,18 @@ test("Login and profile routes provide the requested demo account experience", a
   assert.ok(membership.includes('status: "active"'));
 });
 
+test("Profile distinguishes an unauthenticated session from a failed request and offers recovery", async () => {
+  const pages = await read("../app/components/account-pages.jsx");
+  const profile = pages.slice(pages.indexOf("export function ProfilePage"));
+
+  assert.match(profile, /response\.status !== 401/);
+  assert.match(profile, /Profile details are temporarily unavailable/);
+  assert.match(profile, /accountRetryVersion\]\)/);
+  assert.match(profile, /PROFILE UNAVAILABLE/);
+  assert.match(profile, /setAccountRetryVersion\(\(version\) => version \+ 1\)/);
+  assert.match(profile, /role=\{accountLoadError \? "alert" : undefined\}/);
+});
+
 test("Main app header places search before avatar and notifications", async () => {
   const app = await read("../app/components/situla-app.jsx");
   const css = await read("../app/globals.css");

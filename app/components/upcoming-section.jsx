@@ -76,6 +76,8 @@ export default function UpcomingSection() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [retryVersion, setRetryVersion] = useState(0);
   const [now, setNow] = useState(Date.now());
   const [pendingId, setPendingId] = useState("");
 
@@ -83,6 +85,7 @@ export default function UpcomingSection() {
     if (!silent) {
       setLoading(true);
       setError("");
+      setLoadError("");
     }
     const params = new URLSearchParams({ type: activeType });
     if (showMine) params.set("mine", "1");
@@ -96,8 +99,9 @@ export default function UpcomingSection() {
         throw new Error(payload.error || "Upcoming titles could not be loaded.");
       }
       setItems(Array.isArray(payload.items) ? payload.items : []);
+      setLoadError("");
     } catch (loadError) {
-      if (!silent && loadError?.name !== "AbortError") setError(loadError.message || "Upcoming titles could not be loaded.");
+      if (!silent && loadError?.name !== "AbortError") setLoadError(loadError.message || "Upcoming titles could not be loaded.");
     } finally {
       if (!signal?.aborted && !silent) setLoading(false);
     }
@@ -112,7 +116,7 @@ export default function UpcomingSection() {
     const controller = new AbortController();
     loadItems(controller.signal);
     return () => controller.abort();
-  }, [loadItems]);
+  }, [loadItems, retryVersion]);
 
   useEffect(() => {
     if (loading || !window.location.hash.startsWith("#upcoming-")) return;
@@ -124,8 +128,32 @@ export default function UpcomingSection() {
   }, [loading, items]);
 
   useEffect(() => {
-    const interval = window.setInterval(() => loadItems(undefined, true), 30_000);
-    return () => window.clearInterval(interval);
+    let interval = 0;
+    const stopPolling = () => {
+      if (interval) window.clearInterval(interval);
+      interval = 0;
+    };
+    const startPolling = () => {
+      if (document.visibilityState === "visible" && !interval) {
+        interval = window.setInterval(() => loadItems(undefined, true), 30_000);
+      }
+    };
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") {
+        loadItems(undefined, true);
+        startPolling();
+      } else {
+        stopPolling();
+      }
+    };
+    startPolling();
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    window.addEventListener("online", refreshWhenVisible);
+    return () => {
+      stopPolling();
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+      window.removeEventListener("online", refreshWhenVisible);
+    };
   }, [loadItems]);
 
   useEffect(() => {
@@ -266,7 +294,15 @@ export default function UpcomingSection() {
         <small>Sorted by release date · Your local time</small>
       </div>
 
-      {error && <p className="upcoming-inline-message" role="status">{error}</p>}
+      {loadError && (
+        <p className="upcoming-inline-message" role="alert">
+          {loadError}
+          <button type="button" className="catalog-retry-link" onClick={() => setRetryVersion((version) => version + 1)}>
+            Try again
+          </button>
+        </p>
+      )}
+      {error && <p className="upcoming-inline-message" role="alert">{error}</p>}
 
       {loading ? (
         <UpcomingGridSkeleton count={8} />

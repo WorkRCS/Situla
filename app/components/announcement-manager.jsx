@@ -21,6 +21,7 @@ export default function AnnouncementManager() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
   const [notice, setNotice] = useState("");
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -37,6 +38,7 @@ export default function AnnouncementManager() {
   async function load(reset = true) {
     if (reset) setLoading(true);
     setError("");
+    setLoadError("");
     try {
       const nextPage = reset ? 1 : page + 1;
       const response = await fetch(endpoint + "?page=" + nextPage + "&limit=" + PAGE_SIZE, {
@@ -49,7 +51,7 @@ export default function AnnouncementManager() {
       setTotal(Number(payload.total) || 0);
       setHasMore(Boolean(payload.hasMore));
     } catch (loadError) {
-      setError(loadError.message || "Announcements could not be loaded.");
+      setLoadError(loadError.message || "Announcements could not be loaded.");
     } finally {
       setLoading(false);
     }
@@ -150,7 +152,13 @@ export default function AnnouncementManager() {
       </div>
 
       {notice && <div className="announcement-admin-notice"><Check size={16} /> {notice}<button type="button" onClick={() => setNotice("")}><X size={14} /></button></div>}
-      {error && <p className="admin-inline-error">{error}</p>}
+      {error && <p className="admin-inline-error" role="alert">{error}</p>}
+      {loadError && (
+        <p className="admin-inline-error" role="alert">
+          {loadError}
+          <button type="button" className="catalog-retry-link" onClick={() => load(true)}>Try again</button>
+        </p>
+      )}
 
       {loading ? (
         <div className="admin-list-loading"><LoaderCircle className="admin-spin" size={18} /> Loading announcements…</div>

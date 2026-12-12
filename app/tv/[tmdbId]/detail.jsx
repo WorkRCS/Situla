@@ -15,10 +15,14 @@ export default function TvSeriesExperience({ tmdbId }) {
   const [loading, setLoading] = useState(true);
   const [seasonLoading, setSeasonLoading] = useState(false);
   const [error, setError] = useState("");
+  const [retryVersion, setRetryVersion] = useState(0);
+  const [seasonRetryVersion, setSeasonRetryVersion] = useState(0);
   const hasEpisodeGuide = Array.isArray(series?.seasons) && series.seasons.some((item) => Number(item?.episodeCount) > 0);
 
   useEffect(() => {
     const controller = new AbortController();
+    setLoading(true);
+    setError("");
     fetch("/api/tv/" + encodeURIComponent(tmdbId), { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         const payload = await response.json().catch(() => ({}));
@@ -56,7 +60,7 @@ export default function TvSeriesExperience({ tmdbId }) {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [tmdbId]);
+  }, [tmdbId, retryVersion]);
 
   useEffect(() => {
     if (!series || !hasEpisodeGuide) {
@@ -67,6 +71,7 @@ export default function TvSeriesExperience({ tmdbId }) {
     if (!seasonNumber) return;
     const controller = new AbortController();
     setSeasonLoading(true);
+    setError("");
     fetch("/api/tv/" + encodeURIComponent(tmdbId) + "/seasons/" + encodeURIComponent(seasonNumber), {
       cache: "no-store",
       signal: controller.signal
@@ -86,7 +91,7 @@ export default function TvSeriesExperience({ tmdbId }) {
       if (!controller.signal.aborted) setSeasonLoading(false);
     });
     return () => controller.abort();
-  }, [tmdbId, seasonNumber, series, hasEpisodeGuide]);
+  }, [tmdbId, seasonNumber, series, hasEpisodeGuide, seasonRetryVersion]);
 
   const episodes = Array.isArray(season?.episodes) ? season.episodes : [];
   const selectedEpisode = episodes.find((item) => item.episodeNumber === Number(episodeNumber));
@@ -105,7 +110,7 @@ export default function TvSeriesExperience({ tmdbId }) {
         {loading ? (
           <SeriesDetailSkeleton kind="tv" showBack={false} />
         ) : error && !series ? (
-          <div className="empty-panel"><h1 className="font-bold text-white">TV series unavailable</h1><p className="mt-2 text-sm">{error}</p></div>
+          <div className="empty-panel" role="alert"><h1 className="font-bold text-white">TV series unavailable</h1><p className="mt-2 text-sm">{error}</p><button type="button" className="catalog-retry-link" onClick={() => setRetryVersion((version) => version + 1)}>Try again</button></div>
         ) : series ? (
           <>
           <section className="series-detail-hero">
@@ -194,7 +199,7 @@ export default function TvSeriesExperience({ tmdbId }) {
                     <p className="mt-3 text-xs leading-5 text-[#858b9b]">This static catalogue entry has season and episode totals, but no preloaded episode-by-episode guide. Enter the season and episode number to open the episode in Situla.</p>
                   </>
                 )}
-                {error && <p className="mt-3 text-xs text-rose-300">{error}</p>}
+                {error && <p className="mt-3 text-xs text-rose-300" role="alert">{error} <button type="button" className="catalog-retry-link" onClick={() => setSeasonRetryVersion((version) => version + 1)}>Try again</button></p>}
                 <button className="gold-button mt-5" disabled={!seasonNumber || !episodeNumber || seasonLoading || !Number.isSafeInteger(Number(seasonNumber)) || Number(seasonNumber) < 0 || !Number.isSafeInteger(Number(episodeNumber)) || Number(episodeNumber) < 1} onClick={playEpisode}><i className="bi bi-play-fill" aria-hidden="true" /> {resumeEpisode ? "Resume episode" : "Play episode"}</button>
               </div>
 

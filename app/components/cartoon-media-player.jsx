@@ -61,6 +61,8 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
   const [playbackReady, setPlaybackReady] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState("");
+  const [retryVersion, setRetryVersion] = useState(0);
+  const [playbackRetryVersion, setPlaybackRetryVersion] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
 
@@ -118,7 +120,7 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
     }
     loadMetadata();
     return () => controller.abort();
-  }, [isMovie, tmdbId, seasonNumber, episodeNumber, historyKey]);
+  }, [isMovie, tmdbId, seasonNumber, episodeNumber, historyKey, retryVersion]);
 
   useEffect(() => {
     if (!playbackReady || !iframeUrl) return undefined;
@@ -156,7 +158,7 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
         if (sessionRef.current === createdSession) sessionRef.current = "";
       }
     };
-  }, [playbackReady, iframeUrl, mediaType, isMovie, tmdbId, seasonNumber, episodeNumber]);
+  }, [playbackReady, iframeUrl, mediaType, isMovie, tmdbId, seasonNumber, episodeNumber, playbackRetryVersion]);
 
   const sendHeartbeat = useCallback(async (isPlaying) => {
     const activeSession = sessionRef.current;
@@ -279,7 +281,26 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
             <p>{error || (loading
               ? "Loading approved cartoon details…"
               : "Verifying your watch allowance before opening the player…")}</p>
-            <button type="button" className="gold-button" onClick={backToDetail}>Back to Situla</button>
+            <div className="player-message-actions">
+              <button type="button" className="gold-button" onClick={backToDetail}>Back to Situla</button>
+              {error && !loading && (
+                <button
+                  type="button"
+                  className="ghost-button"
+                  onClick={() => {
+                    setError("");
+                    if (playbackReady) {
+                      setPlaybackRetryVersion((version) => version + 1);
+                    } else {
+                      setLoading(true);
+                      setRetryVersion((version) => version + 1);
+                    }
+                  }}
+                >
+                  Try again
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}

@@ -421,6 +421,8 @@ function PremiumUpgradeModal({ onClose }) {
 export function ProfilePage() {
   const [account, setAccount] = useState(null);
   const [accountLoading, setAccountLoading] = useState(true);
+  const [accountLoadError, setAccountLoadError] = useState("");
+  const [accountRetryVersion, setAccountRetryVersion] = useState(0);
   const [access, setAccess] = useState(null);
   const [renewalNotice, setRenewalNotice] = useState("");
   const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
@@ -435,12 +437,21 @@ export function ProfilePage() {
         if (!active) return;
         if (!response.ok || !payload.user) {
           setAccount(null);
+          if (response.status !== 401) {
+            setAccountLoadError(payload.error || "Profile details could not be loaded.");
+          } else {
+            setAccountLoadError("");
+          }
           return;
         }
         setAccount(payload.user);
         setAccess(payload.access || null);
+        setAccountLoadError("");
       } catch {
-        if (active) setAccount(null);
+        if (active) {
+          setAccount(null);
+          setAccountLoadError("Profile details are temporarily unavailable. Check your connection and try again.");
+        }
       } finally {
         if (active) {
           setClock(new Date());
@@ -455,7 +466,7 @@ export function ProfilePage() {
       active = false;
       window.removeEventListener("focus", onFocus);
     };
-  }, []);
+  }, [accountRetryVersion]);
 
   const now = clock || new Date();
   const today = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
@@ -490,12 +501,28 @@ export function ProfilePage() {
     return (
       <main className="account-page profile-page">
         <AccountPageTopbar profile />
-        <section className="profile-signed-out">
+        <section className="profile-signed-out" role={accountLoadError ? "alert" : undefined}>
           <span className="profile-empty-icon"><LockKeyhole size={25} /></span>
-          <span className="account-eyebrow">MEMBER ACCESS REQUIRED</span>
-          <h1>Your profile is waiting.</h1>
-          <p>Sign in to view your account and membership details.</p>
-          <Link href="/login" className="account-primary-button"><LogIn size={17} /> Go to login <ArrowRight size={16} /></Link>
+          {accountLoadError ? (
+            <>
+              <span className="account-eyebrow">PROFILE UNAVAILABLE</span>
+              <h1>Your profile could not load.</h1>
+              <p>{accountLoadError}</p>
+              <button type="button" className="account-primary-button" onClick={() => {
+                setAccountLoading(true);
+                setAccountRetryVersion((version) => version + 1);
+              }}>
+                Try again <ArrowRight size={16} />
+              </button>
+            </>
+          ) : (
+            <>
+              <span className="account-eyebrow">MEMBER ACCESS REQUIRED</span>
+              <h1>Your profile is waiting.</h1>
+              <p>Sign in to view your account and membership details.</p>
+              <Link href="/login" className="account-primary-button"><LogIn size={17} /> Go to login <ArrowRight size={16} /></Link>
+            </>
+          )}
         </section>
       </main>
     );
