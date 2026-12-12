@@ -112,6 +112,37 @@
   background: rgba(17, 22, 34, .72);
 }
 
+.new-kids-toggle,
+.new-mobile-kids {
+  min-height: 42px;
+  border: 1px solid rgba(255, 255, 255, .09);
+  border-radius: 10px;
+  color: #94a3b8;
+  background: rgba(17, 22, 34, .72);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.new-kids-toggle {
+  padding-inline: 12px;
+}
+
+.new-kids-toggle.is-active,
+.new-mobile-kids.is-active {
+  color: #07090e;
+  border-color: rgba(0, 245, 160, .5);
+  background: #00f5a0;
+  box-shadow: 0 0 18px rgba(0, 245, 160, .18);
+}
+
+.new-mobile-kids {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 10px;
+  padding-inline: 12px;
+}
+
 .new-search-trigger {
   display: flex;
   min-width: 220px;

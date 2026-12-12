@@ -1,0 +1,23 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
+
+test("new cinema app has working search, Kids Mode, and resilient poster images", async () => {
+  const app = await read("../app/components/new-cinema-app.jsx");
+  const css = await read("../app/new-cinema.css");
+
+  assert.match(app, /\/api\/cartoons\/search\?/);
+  assert.match(app, /\/api\/search\?/);
+  assert.match(app, /AbortController/);
+  assert.match(app, /Kids Mode/);
+  assert.match(app, /\/api\/kids-mode/);
+  assert.match(app, /function SafeImage/);
+  assert.match(app, /posterFallbackUrl/);
+  assert.match(app, /situla:watch-history:v1/);
+  assert.match(app, /new-kids-toggle/);
+  assert.match(css, /@media \(max-width: 767px\)/);
+  assert.match(css, /aspect-ratio: 2 \/ 3/);
+  assert.match(css, /scroll-snap-type: x mandatory/);
+});

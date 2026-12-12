@@ -62,12 +62,52 @@ function mediaRoute(item, kind) {
     const id = Number(item.malId);
     return Number.isSafeInteger(id) && id > 0 ? "/anime/" + encodeURIComponent(String(id)) : null;
   }
+  if (kind === "cartoon_movie") {
+    const id = Number(item.tmdbId);
+    return Number.isSafeInteger(id) && id > 0 ? "/cartoons/watch/movie/" + encodeURIComponent(String(id)) : null;
+  }
+  if (kind === "cartoon_tv") {
+    const id = Number(item.tmdbId);
+    return Number.isSafeInteger(id) && id > 0 ? "/cartoons/tv/" + encodeURIComponent(String(id)) : null;
+  }
   return null;
 }
 
 function getSavedKey(item, kind) {
-  const id = kind === "movie" ? item.imdbId : kind === "tv" ? item.tmdbId : item.malId;
+  const id = kind === "movie" ? item.imdbId : kind === "tv" || kind === "cartoon_tv" || kind === "cartoon_movie" ? item.tmdbId : item.malId;
   return kind + ":" + String(id || "");
+}
+
+function imageCandidates(item) {
+  return [
+    item.posterUrl,
+    item.posterFallbackUrl,
+    item.backdropUrl,
+    item.bannerUrl
+  ].filter((value, index, values) => typeof value === "string" && value.trim() && values.indexOf(value) === index);
+}
+
+function SafeImage({ item, size = "w342", className = "", alt = "", eager = false, preferred = "poster" }) {
+  const candidates = preferred === "backdrop"
+    ? [item.backdropUrl, item.bannerUrl, item.posterUrl, item.posterFallbackUrl].filter((value, index, values) =>
+        typeof value === "string" && value.trim() && values.indexOf(value) === index)
+    : imageCandidates(item);
+  const [candidateIndex, setCandidateIndex] = useState(0);
+  const src = candidates[candidateIndex] ? optimizeTmdbImageUrl(candidates[candidateIndex], size) : "";
+
+  useEffect(() => setCandidateIndex(0), [candidates.join("|")]);
+  if (!src) return <span className="new-media-fallback"><Film size={22} /></span>;
+  return (
+    <img
+      className={className}
+      src={src}
+      alt={alt}
+      loading={eager ? "eager" : "lazy"}
+      fetchPriority={eager ? "high" : "auto"}
+      decoding="async"
+      onError={() => setCandidateIndex((index) => index >= 0 && index + 1 < candidates.length ? index + 1 : -1)}
+    />
+  );
 }
 
 function Shelf({ title, eyebrow, items, kind, onOpen, saved, onToggleSaved, variant = "poster" }) {
@@ -104,11 +144,7 @@ function Shelf({ title, eyebrow, items, kind, onOpen, saved, onToggleSaved, vari
               {route ? (
                 <Link className="new-media-open" href={route} onClick={() => onOpen?.(item, itemKind)}>
                   <span className="new-media-art">
-                    {poster ? (
-                      <img src={optimizeTmdbImageUrl(poster, "w342")} alt="" loading="lazy" decoding="async" />
-                    ) : (
-                      <span className="new-media-fallback"><Film size={22} /></span>
-                    )}
+                    {poster ? <SafeImage item={item} size="w342" /> : <span className="new-media-fallback"><Film size={22} /></span>}
                     <span className="new-media-play"><Play size={16} fill="currentColor" /></span>
                   </span>
                   <strong>{mediaTitle(item, itemKind)}</strong>
@@ -171,6 +207,48 @@ export default function NewCinemaApp({ view = "home", initialQuery = "" }) {
   const [savedItems, setSavedItems] = useState(() => loadSaved());
   const [historyItems, setHistoryItems] = useState(() => loadHistory());
   const [menuOpen, setMenuOpen] = useState(false);
+  const [kidsMode, setKidsMode] = useState(false);
+  const [kidsModeReady, setKidsModeReady] = useState(false);
+  const [kidsModeBusy, setKidsModeBusy] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    async function loadKidsMode() {
+      try {
+        const response = await fetch("/api/kids-mode", { cache: "no-store", credentials: "same-origin" });
+        const payload = await response.json().catch(() => ({}));
+        if (active && response.ok && typeof payload.enabled === "boolean") {
+          setKidsMode(payload.enabled);
+        }
+      } finally {
+        if (active) setKidsModeReady(true);
+      }
+    }
+    loadKidsMode();
+    return () => { active = false; };
+  }, []);
+
+  const toggleKidsMode = useCallback(async () => {
+    if (!kidsModeReady || kidsModeBusy) return;
+    const nextMode = !kidsMode;
+    setKidsMode(nextMode);
+    setKidsModeBusy(true);
+    try {
+      const response = await fetch("/api/kids-mode", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: nextMode })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (response.ok && typeof payload.enabled === "boolean") setKidsMode(payload.enabled);
+      else setKidsMode(!nextMode);
+    } catch {
+      setKidsMode(!nextMode);
+    } finally {
+      setKidsModeBusy(false);
+    }
+  }, [kidsMode, kidsModeReady, kidsModeBusy]);
 
   useEffect(() => {
     try { localStorage.setItem("situla:saved:v1", JSON.stringify(savedItems)); } catch {}
@@ -199,23 +277,36 @@ export default function NewCinemaApp({ view = "home", initialQuery = "" }) {
     async function load() {
       setLoading(true);
       setError("");
+      setMovies([]);
+      setTv([]);
+      setAnime([]);
       try {
-        const requests = [
-          fetch("/api/movies?page=1&limit=24&random=true", { cache: "no-store", signal: controller.signal }),
-          fetch("/api/tv?page=1&limit=18&random=true", { cache: "no-store", signal: controller.signal }),
-          fetch("/api/anime?page=1&limit=18&random=true", { cache: "no-store", signal: controller.signal })
-        ];
+        const requests = kidsMode
+          ? [
+              fetch("/api/cartoons/movies?page=1&limit=24&sort=popular", { cache: "no-store", signal: controller.signal }),
+              fetch("/api/cartoons/series?page=1&limit=24&sort=popular", { cache: "no-store", signal: controller.signal })
+            ]
+          : [
+              fetch("/api/movies?page=1&limit=24&random=true", { cache: "no-store", signal: controller.signal }),
+              fetch("/api/tv?page=1&limit=18&random=true", { cache: "no-store", signal: controller.signal }),
+              fetch("/api/anime?page=1&limit=18&random=true", { cache: "no-store", signal: controller.signal })
+            ];
         const responses = await Promise.allSettled(requests);
         let failed = 0;
         await Promise.all(responses.map(async (response, index) => {
           if (response.status !== "fulfilled" || !response.value.ok) { failed += 1; return; }
           const payload = await response.value.json().catch(() => ({}));
           const items = Array.isArray(payload.items) ? payload.items : [];
-          if (index === 0) setMovies(items.map((item) => ({ ...item, _kind: "movie" })));
-          if (index === 1) setTv(items.map((item) => ({ ...item, _kind: "tv" })));
-          if (index === 2) setAnime(items.map((item) => ({ ...item, _kind: "anime" })));
+          if (kidsMode) {
+            if (index === 0) setMovies(items.map((item) => ({ ...item, _kind: "cartoon_movie" })));
+            if (index === 1) setTv(items.map((item) => ({ ...item, _kind: "cartoon_tv" })));
+          } else {
+            if (index === 0) setMovies(items.map((item) => ({ ...item, _kind: "movie" })));
+            if (index === 1) setTv(items.map((item) => ({ ...item, _kind: "tv" })));
+            if (index === 2) setAnime(items.map((item) => ({ ...item, _kind: "anime" })));
+          }
         }));
-        if (failed === 3) setError("The catalogue is temporarily unavailable.");
+        if (failed === requests.length) setError("The catalogue is temporarily unavailable.");
       } catch (loadError) {
         if (!controller.signal.aborted) setError("The catalogue is temporarily unavailable.");
       } finally {
@@ -224,7 +315,7 @@ export default function NewCinemaApp({ view = "home", initialQuery = "" }) {
     }
     load();
     return () => controller.abort();
-  }, []);
+  }, [kidsMode, kidsModeReady]);
 
   useEffect(() => {
     if (!searchOpen || !search.trim()) {
@@ -236,7 +327,10 @@ export default function NewCinemaApp({ view = "home", initialQuery = "" }) {
     const timer = setTimeout(async () => {
       setSearchLoading(true);
       try {
-        const response = await fetch("/api/search?q=" + encodeURIComponent(search.trim()) + "&limit=16", { signal: controller.signal, cache: "no-store" });
+        const endpoint = kidsMode
+          ? "/api/cartoons/search?q=" + encodeURIComponent(search.trim()) + "&limit=16"
+          : "/api/search?q=" + encodeURIComponent(search.trim()) + "&limit=16";
+        const response = await fetch(endpoint, { signal: controller.signal, cache: "no-store" });
         const payload = await response.json().catch(() => ({}));
         if (response.ok) setSearchItems(Array.from(payload.items || []));
       } catch {
@@ -249,7 +343,7 @@ export default function NewCinemaApp({ view = "home", initialQuery = "" }) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [search, searchOpen]);
+  }, [search, searchOpen, kidsMode]);
 
   useEffect(() => {
     function onKeyDown(event) {
@@ -277,16 +371,25 @@ export default function NewCinemaApp({ view = "home", initialQuery = "" }) {
   const heroRoute = hero ? mediaRoute(hero, heroKind) : null;
 
   const activeMovieList = view === "saved"
-    ? movies.filter((item) => saved.has(getSavedKey(item, "movie")))
+    ? movies.filter((item) => saved.has(getSavedKey(item, item._kind || "movie")))
     : view === "movies" ? movies : [];
   const activeTvList = view === "saved"
-    ? tv.filter((item) => saved.has(getSavedKey(item, "tv")))
+    ? tv.filter((item) => saved.has(getSavedKey(item, item._kind || "tv")))
     : view === "tv" ? tv : [];
   const activeAnimeList = view === "saved"
     ? anime.filter((item) => saved.has(getSavedKey(item, "anime")))
     : view === "anime" ? anime : [];
   const continueItems = useMemo(() => historyItems.slice(0, 10).map((item) => {
-    const kind = item.mediaType === "tv" ? "tv" : item.mediaType === "anime" ? "anime" : "movie";
+    const mediaType = String(item.mediaType || "").toLowerCase();
+    const kind = mediaType === "cartoon_tv"
+      ? "cartoon_tv"
+      : mediaType === "cartoon_movie"
+        ? "cartoon_movie"
+        : mediaType === "tv"
+          ? "tv"
+          : mediaType === "anime"
+            ? "anime"
+            : "movie";
     return { ...item, _kind: kind };
   }), [historyItems]);
   const savedMixed = savedItems.filter((item) => {
@@ -315,6 +418,16 @@ export default function NewCinemaApp({ view = "home", initialQuery = "" }) {
             <button type="button" className="new-search-trigger" onClick={() => setSearchOpen(true)} aria-label="Search Situla">
               <Search size={18} /><span>Search</span><kbd>⌘ K</kbd>
             </button>
+            <button
+              type="button"
+              className={"new-kids-toggle" + (kidsMode ? " is-active" : "")}
+              onClick={toggleKidsMode}
+              disabled={!kidsModeReady || kidsModeBusy}
+              aria-pressed={kidsMode}
+              aria-busy={kidsModeBusy}
+            >
+              Kids
+            </button>
             <Link href="/profile" className="new-profile" aria-label="Open profile"><UserRound size={18} /></Link>
             <button type="button" className="new-menu" onClick={() => setMenuOpen((open) => !open)} aria-label="Open menu"><Menu size={20} /></button>
           </div>
@@ -326,6 +439,9 @@ export default function NewCinemaApp({ view = "home", initialQuery = "" }) {
           {NAV_ITEMS.map((item) => (
             <Link key={item.id} href={item.href} onClick={() => setMenuOpen(false)}><item.icon size={17} />{item.label}</Link>
           ))}
+          <button type="button" className={"new-mobile-kids" + (kidsMode ? " is-active" : "")} onClick={toggleKidsMode} disabled={!kidsModeReady || kidsModeBusy} aria-pressed={kidsMode} aria-busy={kidsModeBusy}>
+            <Sparkles size={17} />Kids Mode
+          </button>
           <Link href="/settings" onClick={() => setMenuOpen(false)}><Settings size={17} />Settings</Link>
         </nav>
       )}
@@ -341,12 +457,20 @@ export default function NewCinemaApp({ view = "home", initialQuery = "" }) {
             <div className="new-search-results" aria-live="polite">
               {searchLoading ? <div className="new-search-state">Searching…</div> : searchItems.length ? (
                 searchItems.map((item, index) => {
-                  const kind = item.mediaType === "tv" || item.tmdbId ? "tv" : item.mediaType === "anime" || item.malId ? "anime" : "movie";
+                  const kind = item.mediaType === "cartoon_movie"
+                    ? "cartoon_movie"
+                    : item.mediaType === "cartoon_tv"
+                      ? "cartoon_tv"
+                      : item.mediaType === "tv" || (!item.imdbId && !item.malId && item.tmdbId)
+                        ? "tv"
+                        : item.mediaType === "anime" || item.malId
+                          ? "anime"
+                          : "movie";
                   const route = mediaRoute(item, kind);
                   return route ? (
                     <Link key={kind + ":" + index} href={route} onClick={() => setSearchOpen(false)}>
-                      {mediaPoster(item) ? <img src={optimizeTmdbImageUrl(mediaPoster(item), "w92")} alt="" /> : <span><Film size={16} /></span>}
-                      <strong>{mediaTitle(item, kind)}</strong><small>{kind === "movie" ? "Movie" : kind === "tv" ? "TV Series" : "Anime"}</small>
+                      {mediaPoster(item) ? <SafeImage item={item} size="w92" /> : <span><Film size={16} /></span>}
+                      <strong>{mediaTitle(item, kind)}</strong><small>{kind === "movie" ? "Movie" : kind === "cartoon_movie" ? "Cartoon Movie" : kind === "cartoon_tv" ? "Cartoon Series" : kind === "tv" ? "TV Series" : "Anime"}</small>
                     </Link>
                   ) : null;
                 })
@@ -361,7 +485,7 @@ export default function NewCinemaApp({ view = "home", initialQuery = "" }) {
           {hero ? (
             <section className="new-hero" aria-label={mediaTitle(hero, heroKind)}>
               {mediaBackdrop(hero) && (
-                <img className="new-hero-image" src={optimizeTmdbImageUrl(mediaBackdrop(hero), "w1280")} alt="" fetchPriority="high" decoding="async" />
+                <SafeImage item={hero} size="w1280" className="new-hero-image" eager preferred="backdrop" />
               )}
               <div className="new-hero-vignette" />
               <div className="new-hero-copy">
