@@ -231,7 +231,7 @@ export default function CartoonSeriesDetail({ tmdbId }) {
                     <div className="selected-episode-info mt-4">
                       <div className="flex items-center justify-between gap-3">
                         <h3 className="font-bold text-white">S{seasonNumber} E{selectedEpisode.episodeNumber} · {selectedEpisode.name}</h3>
-                        {selectedEpisode.runtime > 0 && <span className="text-xs text-[#e8b65b]">{formatRuntimeDuration(selectedEpisode.runtime)}</span>}
+                        {selectedEpisode.runtime > 0 && <span className="text-xs text-[#e50914]">{formatRuntimeDuration(selectedEpisode.runtime)}</span>}
                       </div>
                       {selectedEpisode.airDate && <p className="mt-1 text-[10px] text-[#9297a7]">First aired {selectedEpisode.airDate}</p>}
                       <p className="mt-2 text-xs leading-5 text-[#9297a7]">{selectedEpisode.overview || "Episode description unavailable."}</p>
@@ -260,7 +260,7 @@ export default function CartoonSeriesDetail({ tmdbId }) {
             {hasEpisodeGuide && <div className="episode-guide-section mt-7">
               <div className="mb-4 flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-[9px] font-black tracking-[.18em] text-[#e8b65b]">EPISODE BY EPISODE</p>
+                  <p className="text-[9px] font-black tracking-[.18em] text-[#e50914]">EPISODE BY EPISODE</p>
                   <h2 className="mt-1 text-xl font-black text-white">Episode guide</h2>
                 </div>
                 <span className="text-[10px] text-[#9297a7]">{episodes.length} episodes</span>
@@ -292,7 +292,7 @@ export default function CartoonSeriesDetail({ tmdbId }) {
               )}
             </div>}
 
-            <p className="mt-5 text-[10px] text-[#9297a7]">Series ID: <a href={series.tmdbUrl || ("https://www.themoviedb.org/tv/" + series.tmdbId)} target="_blank" rel="noreferrer" className="text-[#e8b65b] underline underline-offset-4">TMDB {series.tmdbId}</a>{series.sourceUrl && <> · Catalogue source: <a href={series.sourceUrl} target="_blank" rel="noreferrer" className="text-[#e8b65b] underline underline-offset-4">{series.metadataSource === "TVmaze" ? "TVmaze" : "TMDB"}</a></>}</p>
+            <p className="mt-5 text-[10px] text-[#9297a7]">Series ID: <a href={series.tmdbUrl || ("https://www.themoviedb.org/tv/" + series.tmdbId)} target="_blank" rel="noreferrer" className="text-[#e50914] underline underline-offset-4">TMDB {series.tmdbId}</a>{series.sourceUrl && <> · Catalogue source: <a href={series.sourceUrl} target="_blank" rel="noreferrer" className="text-[#e50914] underline underline-offset-4">{series.metadataSource === "TVmaze" ? "TVmaze" : "TMDB"}</a></>}</p>
           </section>
         </div>
       </div>

@@ -284,7 +284,7 @@ export default function PlayerExperience({ imdbId }) {
           else router.replace("/");
         }} className="watch-control" aria-label="Back to Situla"><i className="bi bi-arrow-left" aria-hidden="true" /></button>
         <div className="watch-title">
-          <p className="text-[9px] font-extrabold tracking-[.2em] text-[#f0c471]">SITULA PLAYER · IMDb</p>
+          <p className="text-[9px] font-extrabold tracking-[.2em] text-[#ff525b]">SITULA PLAYER · IMDb</p>
           <h1 className="truncate text-sm font-bold">{movie?.title || (loading ? "Loading movie…" : "Now Playing")}</h1>
         </div>
         <button

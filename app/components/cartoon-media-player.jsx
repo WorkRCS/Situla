@@ -310,7 +310,7 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
             <i className="bi bi-arrow-left" aria-hidden="true" />
           </button>
           <div className="watch-title">
-            <p className="text-[9px] font-extrabold tracking-[.2em] text-[#f0c471]">SITULA PLAYER · CARTOON MOVIE</p>
+            <p className="text-[9px] font-extrabold tracking-[.2em] text-[#ff525b]">SITULA PLAYER · CARTOON MOVIE</p>
             <h1 className="truncate text-sm font-bold">{title}</h1>
           </div>
         </header>
@@ -320,7 +320,7 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
             <i className="bi bi-arrow-left" aria-hidden="true" />
           </button>
           <div className="watch-title">
-            <p className="text-[9px] font-extrabold tracking-[.2em] text-[#f0c471]">SITULA · CARTOON TV PLAYER</p>
+            <p className="text-[9px] font-extrabold tracking-[.2em] text-[#ff525b]">SITULA · CARTOON TV PLAYER</p>
             <h1 className="truncate text-sm font-bold">{title}{episodeLabel}</h1>
           </div>
         </div>
