@@ -1,7 +1,7 @@
-import SitulaApp from "./components/situla-app";
+import { redirect } from "next/navigation";
 
-export const metadata = { title: "Discover" };
+export const metadata = { title: "Situla - Discover" };
 
 export default function HomePage() {
-  return <SitulaApp key="home" view="home" />;
+  redirect("/new");
 }

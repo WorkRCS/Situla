@@ -3,6 +3,7 @@ import "./globals.css";
 import "./situla-design-system.css";
 import "./situla-layout-system.css";
 import "./situla-cinema.css";
+import "./new-cinema.css";
 import PresenceTracker from "./components/presence-tracker.jsx";
 import RouteProgress from "./components/route-progress.jsx";
 import NetworkStatus from "./components/network-status.jsx";

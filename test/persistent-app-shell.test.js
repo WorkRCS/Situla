@@ -15,7 +15,7 @@ test("all catalog routes share one persistent Situla app shell", async () => {
   assert.ok(router.includes('"/": "home"'));
   assert.ok(router.includes('"/cartoons": "cartoons"'));
   const rootPage = await read("../app/page.jsx");
-  assert.match(rootPage, /view="home"/);
+  assert.match(rootPage, /redirect\("\/new"\)/);
   assert.ok(router.includes('"/movies": "movies"'));
   assert.ok(router.includes('"/tv": "tv"'));
   assert.ok(router.includes('"/anime": "anime"'));

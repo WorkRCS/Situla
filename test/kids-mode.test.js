@@ -277,12 +277,14 @@ test("Kids search is mode-isolated and rejects stale or non-Cartoon results", as
 });
 
 
-test("the root Home view switches between Normal mixed discovery and Kids mixed Cartoons", async () => {
+test("the legacy /old Home view switches between Normal mixed discovery and Kids mixed Cartoons", async () => {
   const root = await read("../app/page.jsx");
+  const oldRoute = await read("../app/old/[[...view]]/page.jsx");
   const router = await read("../app/components/persistent-situla-app.jsx");
   const app = await read("../app/components/situla-app.jsx");
 
-  assert.match(root, /view="home"/);
+  assert.match(root, /redirect\("\/new"\)/);
+  assert.match(oldRoute, /const view = OLD_VIEWS/);
   assert.ok(router.includes('"/": "home"'));
   assert.ok(app.includes('className="home-mode-panel"') && app.includes('hidden={!kidsModeReady || kidsMode}'));
   assert.ok(app.includes('<div className="kids-mode-panel" hidden={!kidsModeReady || !kidsMode}'));
