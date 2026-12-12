@@ -29,8 +29,9 @@ import {
   X
 } from "lucide-react";
 import { optimizeTmdbImageUrl } from "../../src/media-image";
-import { fetchNewCatalogBatch } from "../../src/new-catalog-feed.js";
+import { fetchNewCatalogBatch, mergeFreshCatalogItems } from "../../src/new-catalog-feed.js";
 
+const CATALOG_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 const NAV_ITEMS = [
   { id: "home", label: "Home", icon: Home, href: "/new" },
   { id: "movies", label: "Movies", icon: Film, href: "/new/movies" },
@@ -286,6 +287,7 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
   const [catalogHasMore, setCatalogHasMore] = useState(false);
   const [catalogLoadingMore, setCatalogLoadingMore] = useState(false);
   const [catalogRetry, setCatalogRetry] = useState(0);
+  const [catalogRefreshError, setCatalogRefreshError] = useState("");
   const [heroIndex, setHeroIndex] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState(initialQuery);
@@ -297,6 +299,9 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
   const feedSentinelRef = useRef(null);
   const loadingMoreRef = useRef(false);
   const catalogControllerRef = useRef(null);
+  const catalogRefreshControllerRef = useRef(null);
+  const catalogRefreshInFlightRef = useRef(false);
+  const lastCatalogRefreshAtRef = useRef(0);
   const [kidsMode, setKidsMode] = useState(false);
   const [kidsModeReady, setKidsModeReady] = useState(false);
   const [kidsModeBusy, setKidsModeBusy] = useState(false);
@@ -450,6 +455,8 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
       let waitingForKidsMode = false;
       setLoading(true);
       setError("");
+      setCatalogRefreshError("");
+      lastCatalogRefreshAtRef.current = Date.now();
       setMovies([]);
       setTv([]);
       setAnime([]);
@@ -495,9 +502,84 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
     return () => {
       controller.abort();
       catalogControllerRef.current?.abort();
+      catalogRefreshControllerRef.current?.abort();
+      catalogRefreshInFlightRef.current = false;
       loadingMoreRef.current = false;
     };
   }, [catalogRetry, kidsMode, kidsModeReady, view]);
+
+  const refreshCatalog = useCallback(async () => {
+    if (!["home", "movies", "tv", "anime", "cartoons"].includes(view) ||
+        !kidsModeReady || loading || catalogRefreshInFlightRef.current ||
+        Date.now() - lastCatalogRefreshAtRef.current < CATALOG_REFRESH_INTERVAL_MS) {
+      return;
+    }
+
+    lastCatalogRefreshAtRef.current = Date.now();
+    catalogRefreshInFlightRef.current = true;
+    const controller = new AbortController();
+    catalogRefreshControllerRef.current = controller;
+    try {
+      const batch = await fetchNewCatalogBatch({ view, kidsMode, page: 1, signal: controller.signal });
+      if (controller.signal.aborted) return;
+      if (batch.blockedByBrowser) {
+        navigateToBrowserVerification();
+        return;
+      }
+      if (batch.blockedByKidsMode && !kidsMode) {
+        setKidsMode(true);
+        return;
+      }
+
+      setCatalogFeed((current) => mergeFreshCatalogItems(current, batch.items));
+      setMovies((current) => mergeFreshCatalogItems(
+        current,
+        batch.items.filter((item) => ["movie", "cartoon_movie"].includes(item._kind))
+      ));
+      setTv((current) => mergeFreshCatalogItems(
+        current,
+        batch.items.filter((item) => ["tv", "cartoon_tv"].includes(item._kind))
+      ));
+      setAnime((current) => mergeFreshCatalogItems(
+        current,
+        batch.items.filter((item) => item._kind === "anime")
+      ));
+      setCartoons((current) => mergeFreshCatalogItems(
+        current,
+        batch.items.filter((item) => item._kind.startsWith("cartoon_"))
+      ));
+      setCatalogHasMore((current) => current || batch.hasMore || batch.errors.length > 0);
+      setCatalogRefreshError(batch.errors.length
+        ? "New titles could not be checked in every catalogue. " + batch.errors.join(" · ")
+        : "");
+    } catch (refreshError) {
+      if (!controller.signal.aborted) {
+        setCatalogRefreshError("New titles could not be checked. " +
+          (refreshError?.message || "Please check your connection and try again."));
+      }
+    } finally {
+      if (catalogRefreshControllerRef.current === controller) {
+        catalogRefreshControllerRef.current = null;
+        catalogRefreshInFlightRef.current = false;
+      }
+    }
+  }, [kidsMode, kidsModeReady, loading, view]);
+
+  useEffect(() => {
+    if (!["home", "movies", "tv", "anime", "cartoons"].includes(view)) return undefined;
+    const checkForFreshCatalog = () => {
+      if (document.visibilityState === "visible") void refreshCatalog();
+    };
+    const interval = window.setInterval(checkForFreshCatalog, 60_000);
+    window.addEventListener("focus", checkForFreshCatalog);
+    document.addEventListener("visibilitychange", checkForFreshCatalog);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", checkForFreshCatalog);
+      document.removeEventListener("visibilitychange", checkForFreshCatalog);
+      catalogRefreshControllerRef.current?.abort();
+    };
+  }, [refreshCatalog, view]);
 
   const loadMoreCatalog = useCallback(async () => {
     if (!catalogHasMore || error || loading || !kidsModeReady || loadingMoreRef.current) return;
@@ -637,7 +719,7 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
   const pageTitle = kidsMode && view !== "saved"
     ? "Kids & Family"
     : view === "movies" ? "Movies" : view === "tv" ? "TV Shows" : view === "anime" ? "Anime" : view === "cartoons" ? "Cartoons" : view === "saved" ? "My List" : view === "search" ? "Search" : "Discover";
-  const catalogueNotice = [kidsModeError, error].filter(Boolean).join(" · ");
+  const catalogueNotice = [kidsModeError, error, catalogRefreshError].filter(Boolean).join(" · ");
 
   async function submitLogin(event) {
     event.preventDefault();

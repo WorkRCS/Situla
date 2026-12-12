@@ -3,8 +3,22 @@ import assert from "node:assert/strict";
 import {
   fetchNewCatalogBatch,
   getNewCatalogSources,
+  mergeFreshCatalogItems,
   readNewCatalogItems
 } from "../src/new-catalog-feed.js";
+
+test("catalog refresh prepends unseen titles, updates known titles and preserves existing order", () => {
+  const existing = [
+    { _kind: "movie", imdbId: "tt0000001", title: "First" },
+    { _kind: "tv", tmdbId: 2, title: "Series" }
+  ];
+  const refreshed = mergeFreshCatalogItems(existing, [
+    { _kind: "movie", imdbId: "tt0000001", title: "Updated first" },
+    { _kind: "movie", imdbId: "tt0000003", title: "New title" }
+  ]);
+  assert.deepEqual(refreshed.map((item) => item.title), ["New title", "Updated first", "Series"]);
+  assert.deepEqual(refreshed.map((item) => item.imdbId || item.tmdbId), ["tt0000003", "tt0000001", 2]);
+});
 
 test("the home feed requests a balanced 16-title page across five catalogues", () => {
   const sources = getNewCatalogSources("home", false, 1);

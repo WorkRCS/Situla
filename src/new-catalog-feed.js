@@ -39,6 +39,38 @@ export function readNewCatalogItems(payload) {
   return null;
 }
 
+function catalogItemKey(item) {
+  const kind = item?._kind || item?.mediaType || "movie";
+  const id = kind === "movie"
+    ? item?.imdbId
+    : ["tv", "cartoon_movie", "cartoon_tv"].includes(kind)
+      ? item?.tmdbId
+      : item?.malId;
+  return id === undefined || id === null || id === "" ? "" : kind + ":" + String(id);
+}
+
+export function mergeFreshCatalogItems(current, incoming) {
+  const currentKeys = new Set(current.map(catalogItemKey).filter(Boolean));
+  const incomingByKey = new Map();
+  const fresh = [];
+
+  for (const item of incoming) {
+    const key = catalogItemKey(item);
+    if (!key) continue;
+    incomingByKey.set(key, item);
+    if (!currentKeys.has(key)) {
+      currentKeys.add(key);
+      fresh.push(item);
+    }
+  }
+
+  const updatedCurrent = current.map((item) => {
+    const update = incomingByKey.get(catalogItemKey(item));
+    return update ? { ...item, ...update } : item;
+  });
+  return [...fresh, ...updatedCurrent];
+}
+
 export async function fetchNewCatalogBatch({ view, kidsMode, page, signal, fetchImpl = fetch }) {
   const sources = getNewCatalogSources(view, kidsMode, page);
   const responses = await Promise.all(sources.map(async (catalogSource) => {
