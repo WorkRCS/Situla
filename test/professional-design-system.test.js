@@ -89,18 +89,18 @@ test("public catalog headings hide item counts and the old collection label", as
   assert.doesNotMatch(upcoming, /items\.length \+ " titles"/);
 });
 
-test("streaming theme uses obsidian surfaces, glass tokens, and a crisp white primary action", async () => {
+test("streaming theme uses night-friendly obsidian surfaces, emerald-cyan accents, and glass", async () => {
   const [design, globals] = await Promise.all([
     read("../app/situla-design-system.css"),
     read("../app/globals.css")
   ]);
-  assert.match(design, /--situla-v2-bg: #0b0b0f/);
-  assert.match(design, /--situla-v2-accent: #e50914/);
-  assert.match(design, /--situla-v2-glass: rgba\(22,22,27,\.68\)/);
+  assert.match(design, /--situla-v2-bg: #07090e/);
+  assert.match(design, /--situla-v2-accent: #00f5a0/);
+  assert.match(design, /--situla-v2-glass: rgba\(11,15,23,\.75\)/);
   assert.match(design, /\.gold-button,.browser-check-action[\s\S]*?background:#fff/);
   assert.match(design, /\.movie-card\[data-situla-card="true"\]:hover \.movie-poster img[\s\S]*?transform:scale3d\(1\.06,1\.06,1\)/);
-  assert.match(globals, /--background: #0b0b0f/);
-  assert.match(globals, /--accent: #e50914/);
+  assert.match(globals, /--background: #07090e/);
+  assert.match(globals, /--accent: #00f5a0/);
 });
 
 test("player, browser verification, suspended and copyright views share the presentation layer", async () => {

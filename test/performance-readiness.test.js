@@ -182,17 +182,20 @@ test("PWA metadata, offline feedback, and recovery routes are wired", async () =
   const networkStatus = await read("../app/components/network-status.jsx");
   const routeError = await read("../app/error.jsx");
   const notFound = await read("../app/not-found.jsx");
+  const pwaRegister = await read("../app/components/pwa-register.jsx");
 
   assert.match(layout, /manifest:\s*"\/manifest\.webmanifest"/);
   assert.match(layout, /<NetworkStatus\s*\/>/);
+  assert.match(layout, /<PwaRegister\s*\/>/);
   assert.equal(manifest.display, "standalone");
-  assert.equal(manifest.background_color, "#0B0B0F");
-  assert.equal(manifest.theme_color, "#141414");
+  assert.equal(manifest.background_color, "#07090E");
+  assert.equal(manifest.theme_color, "#0B0F17");
   assert.match(networkStatus, /addEventListener\("offline"/);
   assert.match(networkStatus, /addEventListener\("online"/);
   assert.match(routeError, /onClick=\{\(\) => reset\(\)\}/);
   assert.match(notFound, /href="\/search"/);
   assert.match(notFound, /href="\/"/);
+  assert.match(pwaRegister, /navigator\.serviceWorker\.register\("\/sw\.js"\)/);
 });
 
 test("progress, skeleton shimmer, and transitions stay on composited properties", async () => {
@@ -221,4 +224,15 @@ test("progress, skeleton shimmer, and transitions stay on composited properties"
     const groups = transition.replace(/cubic-bezier\([^)]*\)|steps\([^)]*\)/g, "timing").split(",");
     for (const group of groups) assert.match(group.trim(), /^(transform|opacity)(?:\s|$)/);
   }
+});
+
+test("catalog DTO enrichment preserves fields and adds cinematic metadata", async () => {
+  const api = await read("../src/app.js");
+  assert.match(api, /heroBillboardData/);
+  assert.match(api, /watchProgress/);
+  assert.match(api, /trendingScore/);
+  assert.match(api, /shimmerSkeletonState/);
+  assert.match(api, /success:\s*true/);
+  assert.match(api, /data:\s*items/);
+  assert.match(api, /pagination/);
 });

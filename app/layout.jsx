@@ -5,6 +5,7 @@ import "./situla-layout-system.css";
 import PresenceTracker from "./components/presence-tracker.jsx";
 import RouteProgress from "./components/route-progress.jsx";
 import NetworkStatus from "./components/network-status.jsx";
+import PwaRegister from "./components/pwa-register.jsx";
 import PersistentSitulaApp from "./components/persistent-situla-app.jsx";
 import { IFRAME_PLAYER_ORIGINS } from "../src/player-urls.js";
 
@@ -29,7 +30,7 @@ export const viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#141414"
+  themeColor: "#0b0f17"
 };
 
 export default function RootLayout({ children }) {
@@ -47,6 +48,7 @@ export default function RootLayout({ children }) {
         <RouteProgress />
         <PersistentSitulaApp>{children}</PersistentSitulaApp>
         <NetworkStatus />
+        <PwaRegister />
         <PresenceTracker />
       </body>
     </html>

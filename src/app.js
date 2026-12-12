@@ -469,9 +469,49 @@ function safeText(value) {
   return String(value || '').trim().slice(0, 80);
 }
 
+function enrichCinematicMediaDto(dto, media, runtimeMinutes = null) {
+  const score = Math.max(0, Math.min(100, Math.round((Number(dto.voteAverage) || 0) * 10)));
+  const popularity = Number(media?.popularity) || Number(media?.anilistPopularity) || 0;
+  const trending = Number(media?.trendScore) || Number(media?.anilistTrending) || popularity;
+  const durationMinutes = Number(runtimeMinutes) || Number(media?.runtime) || 0;
+  const totalDuration = durationMinutes > 0 ? Math.round(durationMinutes * 60) : 0;
+  const badges = [];
+  if (score >= 80) badges.push('Highly Rated');
+  if (popularity >= 7500 || trending >= 7500) badges.push('Trending');
+  if (totalDuration >= 5400) badges.push('Extended');
+
+  return {
+    ...dto,
+    heroBillboardData: {
+      backdropUrl: dto.backdropUrl || dto.posterUrl || null,
+      trailerUrl: dto.trailerUrl || '',
+      logoGraphic: null,
+      matchScore: score
+    },
+    watchProgress: {
+      playedDuration: 0,
+      totalDuration,
+      progressPercent: 0
+    },
+    badges,
+    trendingScore: Math.max(0, Math.round(trending)),
+    shimmerSkeletonState: 'poster'
+  };
+}
+
+function catalogEnvelope(items, pagination, extra = {}) {
+  return {
+    success: true,
+    data: items,
+    ...extra,
+    items,
+    pagination
+  };
+}
+
 export function movieDto(movie) {
   const imdbId = String(movie.imdbId || '').toLowerCase();
-  return {
+  const dto = {
     id: String(movie._id),
     imdbId,
     imdbUrl: IMDB_ID.test(imdbId) ? 'https://www.imdb.com/title/' + imdbId + '/' : null,
@@ -493,6 +533,7 @@ export function movieDto(movie) {
     createdAt: movie.createdAt,
     updatedAt: movie.updatedAt
   };
+  return enrichCinematicMediaDto(dto, movie, dto.runtime);
 }
 
 export function movieDetailsDto(movie) {
@@ -528,7 +569,7 @@ export function movieDetailsDto(movie) {
 
 export function tvSeriesDto(series) {
   const tmdbId = Number(series.tmdbId) || null;
-  return {
+  const dto = {
     id: String(series._id),
     tmdbId,
     tmdbUrl: tmdbId ? 'https://www.themoviedb.org/tv/' + tmdbId : null,
@@ -566,6 +607,7 @@ export function tvSeriesDto(series) {
     })),
     status: series.status || ''
   };
+  return enrichCinematicMediaDto(dto, series, dto.runtime);
 }
 
 export function tvSeasonDto(season) {
@@ -589,7 +631,7 @@ export function tvSeasonDto(season) {
 }
 
 export function animeSeriesDto(anime) {
-  return {
+  const dto = {
     id: String(anime._id),
     malId: anime.malId,
     anilistId: anime.anilistId ?? null,
@@ -656,6 +698,7 @@ export function animeSeriesDto(anime) {
     } : null,
     rating: anime.rating || ''
   };
+  return enrichCinematicMediaDto(dto, anime, Number.parseInt(String(anime.duration || '').match(/\d+/)?.[0] || '24', 10));
 }
 
 app.get('/api/health', async (c) => {
@@ -1670,6 +1713,8 @@ app.get('/api/cartoons/search', async (c) => {
     const items = combined.slice(offset, offset + limit).map(({ searchDate, ...item }) => item);
     const totalPages = Math.ceil(total / limit);
     return c.json({
+      success: true,
+      data: items,
       items,
       dateRange,
       years: dateRange.years,
@@ -2002,6 +2047,8 @@ app.get('/api/search', async (c) => {
       groups.some((group) => group.hasMoreCandidate)
     );
     return c.json({
+      success: true,
+      data: items,
       items,
       hasMore,
       page,
@@ -2075,10 +2122,12 @@ app.get('/api/movies', async (c) => {
         sort: buildNewestFirstSort('releaseDate', { popularity: -1 }),
         page, limit
       });
+      const items = feed.items.map(movieDto);
+      const pagination = { page, limit, total: feed.total, totalPages: Math.ceil(feed.total / limit) };
       return c.json({
-        items: feed.items.map(movieDto),
+        ...catalogEnvelope(items, pagination, { personalizedFeed: { plan: 'premium', sort: 'newest_first' } }),
         personalizedFeed: { plan: 'premium', sort: 'newest_first' },
-        pagination: { page, limit, total: feed.total, totalPages: Math.ceil(feed.total / limit) }
+        pagination
       });
     }
 
@@ -2088,7 +2137,9 @@ app.get('/api/movies', async (c) => {
         : Movie.find(filter).sort(sort).skip((page - 1) * limit).limit(limit).lean(),
       Movie.countDocuments(filter)
     ]);
-    return c.json({ items: items.map(movieDto), pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } });
+    const catalogItems = items.map(movieDto);
+    const pagination = { page, limit, total, totalPages: Math.ceil(total / limit) };
+    return c.json(catalogEnvelope(catalogItems, pagination));
   } catch (error) {
     console.error('Movie catalog read failed:', error.message);
     return c.json({ error: 'Movie catalog is temporarily unavailable.' }, 503);
@@ -2102,7 +2153,8 @@ app.get('/api/movies/:imdbId', async (c) => {
     await connectDatabase();
     const movie = await Movie.findOne({ imdbId }).lean();
     if (!movie) return c.json({ error: 'Movie not found.' }, 404);
-    return c.json({ item: movieDetailsDto(movie) });
+    const item = movieDetailsDto(movie);
+    return c.json({ success: true, data: item, item });
   } catch (error) {
     console.error('IMDb movie detail read failed:', error.message);
     return c.json({ error: 'Movie details are temporarily unavailable.' }, 503);
@@ -2134,10 +2186,12 @@ app.get('/api/tv', async (c) => {
         sort: buildNewestFirstSort('firstAirDate', { popularity: -1 }),
         page, limit, select: '-seasons.episodes'
       });
+      const items = feed.items.map(tvSeriesDto);
+      const pagination = { page, limit, total: feed.total, totalPages: Math.ceil(feed.total / limit) };
       return c.json({
-        items: feed.items.map(tvSeriesDto),
+        ...catalogEnvelope(items, pagination, { personalizedFeed: { plan: 'premium', sort: 'newest_first' } }),
         personalizedFeed: { plan: 'premium', sort: 'newest_first' },
-        pagination: { page, limit, total: feed.total, totalPages: Math.ceil(feed.total / limit) }
+        pagination
       });
     }
 
@@ -2147,7 +2201,9 @@ app.get('/api/tv', async (c) => {
         : TvSeries.find(filter).select('-seasons.episodes').sort(sort).skip((page - 1) * limit).limit(limit).lean(),
       TvSeries.countDocuments(filter)
     ]);
-    return c.json({ items: items.map(tvSeriesDto), pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } });
+    const catalogItems = items.map(tvSeriesDto);
+    const pagination = { page, limit, total, totalPages: Math.ceil(total / limit) };
+    return c.json(catalogEnvelope(catalogItems, pagination));
   } catch (error) {
     console.error('TV catalog read failed:', error.message);
     return c.json({ error: 'TV catalog is temporarily unavailable.' }, 503);
@@ -2217,10 +2273,12 @@ app.get('/api/anime', async (c) => {
         sort: buildNewestFirstSort('airedFrom', { score: -1, rank: 1, popularity: 1 }),
         page, limit, select: '-episodeGuide -relatedAnime'
       });
+      const items = feed.items.map(animeSeriesDto);
+      const pagination = { page, limit, total: feed.total, totalPages: Math.ceil(feed.total / limit) };
       return c.json({
-        items: feed.items.map(animeSeriesDto),
+        ...catalogEnvelope(items, pagination, { personalizedFeed: { plan: 'premium', sort: 'newest_first' } }),
         personalizedFeed: { plan: 'premium', sort: 'newest_first' },
-        pagination: { page, limit, total: feed.total, totalPages: Math.ceil(feed.total / limit) }
+        pagination
       });
     }
 
@@ -2230,7 +2288,9 @@ app.get('/api/anime', async (c) => {
         : AnimeSeries.find(filter).select('-episodeGuide -relatedAnime').sort(sort).skip((page - 1) * limit).limit(limit).lean(),
       AnimeSeries.countDocuments(filter)
     ]);
-    return c.json({ items: items.map(animeSeriesDto), pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } });
+    const catalogItems = items.map(animeSeriesDto);
+    const pagination = { page, limit, total, totalPages: Math.ceil(total / limit) };
+    return c.json(catalogEnvelope(catalogItems, pagination));
   } catch (error) {
     console.error('Anime catalog read failed:', error.message);
     return c.json({ error: 'Anime catalog is temporarily unavailable.' }, 503);

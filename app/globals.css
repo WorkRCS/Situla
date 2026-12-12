@@ -2,11 +2,14 @@
 
 :root {
   color-scheme: dark;
-  --background: #0b0b0f;
-  --surface: #141414;
-  --surface-raised: #16161b;
-  --muted: #9297a7;
-  --accent: #e50914;
+  --background: #07090e;
+  --surface: #111622;
+  --surface-raised: #161c2a;
+  --muted: #94a3b8;
+  --accent: #00f5a0;
+  --accent-cyan: #00d2ff;
+  --text-soft: #f8fafc;
+  --subtle: #64748b;
   --line: rgba(255,255,255,.09);
 }
 
@@ -24,7 +27,7 @@ body {
   color: #f7f7fa;
   font-family: "Inter", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   -webkit-tap-highlight-color: transparent;
-  overscroll-behavior-y: contain;
+  overscroll-behavior-y: none;
   -webkit-user-select: text;
   user-select: text;
 }
@@ -39,7 +42,7 @@ button {
 }
 svg.lucide { display: inline-block; flex: none; vertical-align: middle; }
 img { display: block; }
-::selection { background: rgba(229,9,20,.34); color: #fff; }
+::selection { background: rgba(0,245,160,.24); color: #fff; }
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-thumb { background: #343746; border-radius: 99px; }
 .safe-bottom { padding-bottom: max(12px, env(safe-area-inset-bottom)); }

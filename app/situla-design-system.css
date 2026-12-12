@@ -2,18 +2,18 @@
    This file owns presentation only. Responsive page frames, fixed rail geometry,
    scroll containers, header offsets and mobile dock geometry remain in globals.css. */
 :root {
-  --situla-v2-bg: #0b0b0f;
-  --situla-v2-surface: #141414;
-  --situla-v2-surface-raised: #16161b;
-  --situla-v2-glass: rgba(22,22,27,.68);
-  --situla-v2-border: rgba(255,255,255,.12);
+  --situla-v2-bg: #07090e;
+  --situla-v2-surface: #111622;
+  --situla-v2-surface-raised: #161c2a;
+  --situla-v2-glass: rgba(11,15,23,.75);
+  --situla-v2-border: rgba(255,255,255,.08);
   --situla-v2-border-strong: rgba(255,255,255,.2);
-  --situla-v2-text: #fff;
-  --situla-v2-muted: #b4b4be;
-  --situla-v2-muted-soft: #7e7e8a;
-  --situla-v2-accent: #e50914;
-  --situla-v2-accent-light: #ff525b;
-  --situla-v2-ease: cubic-bezier(.2,.72,.2,1);
+  --situla-v2-text: #f8fafc;
+  --situla-v2-muted: #94a3b8;
+  --situla-v2-muted-soft: #64748b;
+  --situla-v2-accent: #00f5a0;
+  --situla-v2-accent-light: #00d2ff;
+  --situla-v2-ease: cubic-bezier(.25,1,.5,1);
   color-scheme: dark;
 }
 html { color-scheme:dark; font-synthesis:none; -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; }
@@ -1014,6 +1014,88 @@ button { -webkit-tap-highlight-color:transparent; }
 }
 @media (max-width:767px) {
   .home-hero-deck { height:clamp(300px,55svh,520px); }
+}
+
+/* Eye-ease emerald/cyan presentation. Layout geometry remains in the canonical
+   layout stylesheet; this layer only restyles surfaces, states and typography. */
+.site-app-header,
+.bottom-nav,
+.site-workspace-mobile-nav,
+.site-sidebar.home-sidebar,
+.search-dialog,
+.admin-modal,
+.login-panel,
+.login-form-panel,
+.plans-card,
+.profile-identity-card,
+.network-status,
+.recovery-card {
+  background:var(--situla-v2-glass) !important;
+  border-color:rgba(255,255,255,.08) !important;
+  -webkit-backdrop-filter:blur(24px) saturate(160%);
+  backdrop-filter:blur(24px) saturate(160%);
+}
+.site-app-header .desktop-nav-link.active,
+.site-sidebar .home-side-link.active,
+.bottom-nav .nav-button.active,
+.site-workspace-mobile-link.active,
+.genre-chip.active {
+  color:#00f5a0 !important;
+  border-color:rgba(0,245,160,.24) !important;
+  background:rgba(0,245,160,.09) !important;
+  box-shadow:inset 0 0 18px rgba(0,245,160,.035);
+}
+.site-app-header .desktop-nav-link.active > svg,
+.site-sidebar .home-side-link.active > svg,
+.bottom-nav .nav-button.active svg,
+.site-workspace-mobile-link.active svg {
+  color:#00d2ff;
+  filter:drop-shadow(0 0 8px rgba(0,210,255,.32));
+}
+.gold-button,.browser-check-action,
+.account-primary-button {
+  border:1px solid rgba(255,255,255,.12) !important;
+  border-radius:6px !important;
+  color:#07090e !important;
+  background:#fff !important;
+  box-shadow:none !important;
+  font-weight:700;
+}
+.gold-button:hover:not(:disabled),.browser-check-action:hover,
+.account-primary-button:hover:not(:disabled) {
+  color:#07090e !important;
+  background:#f8fafc !important;
+  transform:scale(1.015);
+}
+.gold-button:active:not(:disabled),.browser-check-action:active,
+.account-primary-button:active {
+  transform:scale(.95);
+}
+.ghost-button {
+  border:1px solid rgba(0,210,255,.28) !important;
+  border-radius:6px !important;
+  color:#f8fafc !important;
+  background:rgba(255,255,255,.1) !important;
+  -webkit-backdrop-filter:blur(12px);
+  backdrop-filter:blur(12px);
+}
+.movie-card[data-situla-card="true"]:hover .movie-poster,
+.upcoming-card:hover,
+.discovery-card:hover {
+  border-color:rgba(0,210,255,.38) !important;
+  box-shadow:0 16px 36px rgba(0,0,0,.24),0 0 18px rgba(0,245,160,.055) !important;
+}
+.catalog-page-eyebrow,.upcoming-page-eyebrow,
+.section-heading > div > span,
+.recovery-eyebrow {
+  color:#00d2ff;
+}
+.rating-pill,
+.match-pill,
+.home-collection-rank {
+  color:#10b981;
+  border-color:rgba(16,185,129,.22);
+  background:rgba(16,185,129,.1);
 }
 
 @media (hover:none), (pointer:coarse) {
