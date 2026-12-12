@@ -930,12 +930,12 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
             <form onSubmit={submitLogin} className="new-login-form">
               <label>
                 <span>Email address</span>
-                <span className="new-login-input"><Mail size={17} /><input type="email" autoComplete="email" value={loginEmail} onChange={(event) => setLoginEmail(event.target.value)} placeholder="you@example.com" required /></span>
+                <span className="new-login-input"><Mail size={17} aria-hidden="true" /><input type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} value={loginEmail} onChange={(event) => setLoginEmail(event.target.value)} placeholder="you@example.com" required /></span>
               </label>
               <label>
                 <span>Password</span>
                 <span className="new-login-input">
-                  <LockKeyhole size={17} aria-hidden="true" />
+                  <LockKeyhole size={18} aria-hidden="true" />
                   <input type={loginPasswordVisible ? "text" : "password"} autoComplete="current-password" minLength={10} maxLength={128} value={loginPassword} onChange={(event) => setLoginPassword(event.target.value)} required />
                   <button type="button" className="new-password-toggle" onClick={() => setLoginPasswordVisible((visible) => !visible)} aria-label={loginPasswordVisible ? "Hide password" : "Show password"} aria-pressed={loginPasswordVisible}>
                     {loginPasswordVisible ? <EyeOff size={18} /> : <Eye size={18} />}
