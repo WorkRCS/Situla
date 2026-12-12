@@ -288,7 +288,7 @@ export default function RouteProgress() {
       aria-valuenow={visible ? progress : 0}
       aria-hidden={!visible}
     >
-      <span style={{ width: (visible ? progress : 0) + "%" }} />
+      <span style={{ transform: "scaleX(" + (visible ? progress / 100 : 0) + ")" }} />
     </div>
   );
 }

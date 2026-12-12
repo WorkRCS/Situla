@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Bell, CalendarClock, Crown, Flame, ListChecks, LoaderCircle, Share2, Sparkles, Star } from "lucide-react";
 import IframeConnectionHints from "./iframe-connection-hints.jsx";
 import { UpcomingGridSkeleton } from "./page-skeletons.jsx";
@@ -10,6 +10,52 @@ const UPCOMING_TABS = [
   { id: "tv", label: "TV Series", subtitle: "Upcoming TV Series" },
   { id: "anime", label: "Anime", subtitle: "Upcoming Anime" }
 ];
+
+let countdownNow = Date.now();
+let countdownTimer = null;
+const countdownSubscribers = new Set();
+
+function notifyCountdownSubscribers() {
+  countdownNow = Date.now();
+  countdownSubscribers.forEach((subscriber) => subscriber());
+}
+
+function pauseCountdownClock() {
+  if (countdownTimer) window.clearInterval(countdownTimer);
+  countdownTimer = null;
+}
+
+function syncCountdownClock() {
+  if (document.visibilityState === "visible") {
+    notifyCountdownSubscribers();
+    if (!countdownTimer) countdownTimer = window.setInterval(notifyCountdownSubscribers, 1000);
+  } else {
+    pauseCountdownClock();
+  }
+}
+
+function subscribeCountdownClock(subscriber) {
+  countdownSubscribers.add(subscriber);
+  if (countdownSubscribers.size === 1) {
+    document.addEventListener("visibilitychange", syncCountdownClock);
+    syncCountdownClock();
+  }
+  return () => {
+    countdownSubscribers.delete(subscriber);
+    if (!countdownSubscribers.size) {
+      pauseCountdownClock();
+      document.removeEventListener("visibilitychange", syncCountdownClock);
+    }
+  };
+}
+
+function getCountdownNow() {
+  return countdownNow;
+}
+
+function getCountdownServerSnapshot() {
+  return null;
+}
 
 function dateLabel(value) {
   if (!value) return "Release date not set";
@@ -37,6 +83,16 @@ function countdownLabel(value, now) {
 
 function UpcomingTag({ children, tone = "" }) {
   return <span className={"upcoming-tag " + tone}>{children}</span>;
+}
+
+function UpcomingCountdown({ releaseAt }) {
+  const now = useSyncExternalStore(subscribeCountdownClock, getCountdownNow, getCountdownServerSnapshot);
+  const label = now === null ? "Countdown starting" : countdownLabel(releaseAt, now);
+  return (
+    <div className="upcoming-countdown upcoming-countdown-overlay" aria-label={"Time until release: " + label}>
+      <strong>{label}</strong>
+    </div>
+  );
 }
 
 async function createPosterShareFile(item) {
@@ -78,7 +134,6 @@ export default function UpcomingSection() {
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
   const [retryVersion, setRetryVersion] = useState(0);
-  const [now, setNow] = useState(Date.now());
   const [pendingId, setPendingId] = useState("");
 
   const loadItems = useCallback(async (signal, silent = false) => {
@@ -163,18 +218,21 @@ export default function UpcomingSection() {
     };
   }, [loadItems]);
 
-  useEffect(() => {
-    if (!items.some((item) => item.countdownEnabled)) return undefined;
-    const interval = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(interval);
-  }, [items]);
-
   const activeLabel = useMemo(() => UPCOMING_TABS.find((item) => item.id === activeType)?.subtitle || "Upcoming", [activeType]);
 
   async function toggleWaiting(item) {
     if (pendingId) return;
     setPendingId(item.id);
     setError("");
+    const nextIsWaiting = !item.isWaiting;
+    const previousWaitlistCount = Number(item.waitlistCount) || 0;
+    setItems((current) => current.map((entry) => entry.id === item.id
+      ? {
+          ...entry,
+          isWaiting: nextIsWaiting,
+          waitlistCount: Math.max(0, previousWaitlistCount + (nextIsWaiting ? 1 : -1))
+        }
+      : entry));
     try {
       const response = await fetch("/api/upcoming/" + encodeURIComponent(item.id) + "/waitlist", {
         method: "POST",
@@ -184,6 +242,9 @@ export default function UpcomingSection() {
       });
       const payload = await response.json().catch(() => ({}));
       if (response.status === 401) {
+        setItems((current) => current.map((entry) => entry.id === item.id
+          ? { ...entry, isWaiting: item.isWaiting, waitlistCount: previousWaitlistCount }
+          : entry));
         window.location.assign("/login?next=%2Fupcoming");
         return;
       }
@@ -193,6 +254,9 @@ export default function UpcomingSection() {
         : entry));
       window.dispatchEvent(new Event("situla:upcoming-waitlist-updated"));
     } catch (actionError) {
+      setItems((current) => current.map((entry) => entry.id === item.id
+        ? { ...entry, isWaiting: item.isWaiting, waitlistCount: previousWaitlistCount }
+        : entry));
       setError(actionError.message || "Waiting list could not be updated.");
     } finally {
       setPendingId("");
@@ -348,9 +412,7 @@ export default function UpcomingSection() {
                   </span>
                 )}
                 {item.countdownEnabled && (
-                  <div className="upcoming-countdown upcoming-countdown-overlay" aria-label={"Time until release: " + countdownLabel(item.releaseAt, now)}>
-                    <strong>{countdownLabel(item.releaseAt, now)}</strong>
-                  </div>
+                  <UpcomingCountdown releaseAt={item.releaseAt} />
                 )}
                 <button
                   type="button"

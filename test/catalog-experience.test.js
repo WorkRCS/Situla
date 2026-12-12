@@ -347,9 +347,11 @@ test("mobile/tablet navigation uses a proportionate glass dock with seven defaul
   assert.match(finalDock, /\.bottom-nav \.nav-button\.active::before/);
 });
 
-test("all Situla page text is non-selectable", async () => {
+test("page text remains selectable while controls prevent accidental selection", async () => {
   const css = await read("../app/globals.css");
-  assert.match(css, /\*, \*::before, \*::after \{[\s\S]*?-webkit-user-select:none !important;[\s\S]*?user-select:none !important;/);
+  assert.match(css, /body\s*\{[^}]*user-select:\s*text/s);
+  assert.match(css, /button\s*\{[^}]*user-select:\s*none/s);
+  assert.doesNotMatch(css, /\*,\s*\*::before,\s*\*::after\s*\{[^}]*user-select:\s*none\s*!important/s);
 });
 
 test("Settings history cards resume the exact saved movie, TV, or Anime route", async () => {

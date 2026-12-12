@@ -2,14 +2,15 @@
    This file owns presentation only. Responsive page frames, fixed rail geometry,
    scroll containers, header offsets and mobile dock geometry remain in globals.css. */
 :root {
-  --situla-v2-bg: #050505;
-  --situla-v2-surface: #111111;
-  --situla-v2-surface-raised: #1b1b1b;
-  --situla-v2-border: rgba(221,231,245,.11);
-  --situla-v2-border-strong: rgba(221,231,245,.18);
-  --situla-v2-text: #f3f6fa;
-  --situla-v2-muted: #99a7ba;
-  --situla-v2-muted-soft: #77869b;
+  --situla-v2-bg: #0b0b0f;
+  --situla-v2-surface: #141414;
+  --situla-v2-surface-raised: #16161b;
+  --situla-v2-glass: rgba(22,22,27,.68);
+  --situla-v2-border: rgba(255,255,255,.12);
+  --situla-v2-border-strong: rgba(255,255,255,.2);
+  --situla-v2-text: #fff;
+  --situla-v2-muted: #b4b4be;
+  --situla-v2-muted-soft: #7e7e8a;
   --situla-v2-accent: #e50914;
   --situla-v2-accent-light: #ff525b;
   --situla-v2-ease: cubic-bezier(.2,.72,.2,1);
@@ -19,7 +20,7 @@ html { color-scheme:dark; font-synthesis:none; -webkit-font-smoothing:antialiase
 body {
   color:var(--situla-v2-text);
   background:var(--situla-v2-bg);
-  font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+  font-family:"Inter","Plus Jakarta Sans",ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
   font-feature-settings:"kern" 1;
   text-rendering:optimizeLegibility;
 }
@@ -135,7 +136,7 @@ button { -webkit-tap-highlight-color:transparent; }
   background:transparent;
   font-size:11px;
   font-weight:660;
-  transition:color .15s ease,background .15s ease,border-color .15s ease;
+  transition:none;
 }
 .site-sidebar .home-side-link > svg { color:#8797ab; }
 .site-sidebar .home-side-link:hover {
@@ -304,7 +305,7 @@ button { -webkit-tap-highlight-color:transparent; }
   border-radius:12px;
   background:#141414;
   box-shadow:0 8px 23px rgba(0,0,0,.2);
-  transition:border-color .18s ease,box-shadow .18s ease;
+  transition:none;
 }
 @media (hover:hover) and (pointer:fine) {
   .movie-card[data-situla-card="true"]:hover .movie-poster {
@@ -832,6 +833,86 @@ button { -webkit-tap-highlight-color:transparent; }
   }
 }
 
+.gold-button,.browser-check-action,.ghost-button {
+  display:inline-flex;
+  min-height:44px;
+  align-items:center;
+  justify-content:center;
+  gap:9px;
+  padding:0 16px;
+  text-decoration:none;
+  transition:transform .18s ease,opacity .18s ease;
+}
+.network-status {
+  position:fixed;
+  z-index:120;
+  top:calc(72px + env(safe-area-inset-top));
+  left:50%;
+  display:flex;
+  width:max-content;
+  max-width:calc(100vw - 24px);
+  min-height:44px;
+  align-items:center;
+  gap:10px;
+  padding:9px 14px;
+  transform:translateX(-50%);
+  border:1px solid rgba(255,255,255,.14);
+  border-radius:999px;
+  color:#fff;
+  background:rgba(22,22,27,.88);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 8px 28px rgba(0,0,0,.35);
+  -webkit-backdrop-filter:blur(16px) saturate(180%);
+  backdrop-filter:blur(16px) saturate(180%);
+  font-size:12px;
+  font-weight:650;
+}
+.network-status.is-offline { border-color:rgba(251,191,36,.38); color:#fbbf24; }
+.network-status.is-online { border-color:rgba(70,211,105,.38); color:#46d369; }
+.recovery-page {
+  display:grid;
+  min-height:100svh;
+  place-items:center;
+  padding:24px;
+  color:#fff;
+  background:radial-gradient(ellipse at 50% 20%,rgba(229,9,20,.12),transparent 46%),#0b0b0f;
+}
+.recovery-card {
+  display:grid;
+  width:min(100%,520px);
+  justify-items:center;
+  gap:13px;
+  padding:clamp(24px,6vw,48px);
+  border:1px solid rgba(255,255,255,.12);
+  border-radius:20px;
+  background:rgba(22,22,27,.68);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 24px 70px rgba(0,0,0,.35);
+  text-align:center;
+  -webkit-backdrop-filter:blur(20px) saturate(180%);
+  backdrop-filter:blur(20px) saturate(180%);
+}
+.recovery-mark {
+  display:grid;
+  width:54px;
+  height:54px;
+  place-items:center;
+  border:1px solid rgba(229,9,20,.3);
+  border-radius:16px;
+  color:#ff525b;
+  background:rgba(229,9,20,.12);
+}
+.recovery-code { color:#e50914; font-size:clamp(48px,12vw,76px); font-weight:900; letter-spacing:-.07em; line-height:1; }
+.recovery-eyebrow { margin:0; color:#b4b4be; font-size:11px; font-weight:750; letter-spacing:.14em; text-transform:uppercase; }
+.recovery-card h1 { margin:0; color:#fff; font-size:clamp(25px,6vw,36px); letter-spacing:-.045em; }
+.recovery-card > p:not(.recovery-eyebrow) { margin:0; color:#b4b4be; font-size:14px; line-height:1.6; }
+.recovery-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin-top:9px; }
+.recovery-actions .gold-button,.recovery-actions .ghost-button { min-width:140px; }
+@media (max-width:767px) {
+  .home-hero-deck { height:clamp(300px,55svh,520px); }
+  .recovery-page { padding:16px; }
+  .recovery-actions { width:100%; }
+  .recovery-actions > * { flex:1 1 100%; }
+}
+
 @media (max-width:767px) {
   .search-overlay {
     padding: max(10px, env(safe-area-inset-top)) 8px max(12px, env(safe-area-inset-bottom));
@@ -852,8 +933,8 @@ button { -webkit-tap-highlight-color:transparent; }
 /* Cinematic streaming refresh: black surfaces, vivid red actions, and clear hover focus. */
 .site-app-header {
   border-bottom-color:rgba(255,255,255,.08) !important;
-  background:rgba(5,5,5,.96) !important;
-  box-shadow:0 10px 28px rgba(0,0,0,.42) !important;
+  background:rgba(22,22,27,.68) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16) !important;
 }
 .site-app-header .desktop-nav-link.active {
   color:#fff;
@@ -862,7 +943,8 @@ button { -webkit-tap-highlight-color:transparent; }
 }
 .site-sidebar.home-sidebar {
   border-color:rgba(255,255,255,.08);
-  background:linear-gradient(180deg,#141414 0%,#080808 100%);
+  background:rgba(22,22,27,.68);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16);
 }
 .site-sidebar .home-side-link.active {
   color:#fff;
@@ -879,32 +961,49 @@ button { -webkit-tap-highlight-color:transparent; }
 }
 .home-hero-deck {
   border-color:rgba(255,255,255,.08);
-  background:#080808;
+  background:#141414;
   box-shadow:0 26px 70px rgba(0,0,0,.48);
+  height:clamp(420px,75svh,780px);
 }
 .home-hero-deck-slide > .hero-card { border-radius:12px; }
 .gold-button,.browser-check-action {
-  border-color:rgba(255,255,255,.16);
-  color:#fff;
-  background:linear-gradient(180deg,#f6121d 0%,#c90812 100%);
-  box-shadow:0 7px 24px rgba(229,9,20,.22);
+  border:1px solid rgba(255,255,255,.12);
+  border-radius:6px !important;
+  color:#0a0a0a;
+  background:#fff;
+  box-shadow:none;
+  font-weight:700;
 }
 .gold-button:hover:not(:disabled),.browser-check-action:hover {
-  filter:brightness(1.12);
-  box-shadow:0 10px 30px rgba(229,9,20,.32);
+  color:#0a0a0a;
+  background:#e9e9eb;
 }
 .ghost-button:hover:not(:disabled) {
   border-color:rgba(229,9,20,.42);
   background:rgba(229,9,20,.1);
 }
+.ghost-button {
+  border:1px solid rgba(255,255,255,.22);
+  border-radius:6px !important;
+  color:#fff;
+  background:rgba(255,255,255,.14);
+  -webkit-backdrop-filter:blur(12px);
+  backdrop-filter:blur(12px);
+}
+.search-dialog,.admin-modal,.login-panel,.login-form-panel,.plans-card,.profile-identity-card {
+  border-color:rgba(255,255,255,.12) !important;
+  background:rgba(22,22,27,.68) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 18px 56px rgba(0,0,0,.34) !important;
+  -webkit-backdrop-filter:blur(20px) saturate(180%);
+  backdrop-filter:blur(20px) saturate(180%);
+}
 .movie-card[data-situla-card="true"] .movie-poster img {
-  transition:transform .28s cubic-bezier(.2,.72,.2,1),filter .28s ease;
+  transition:transform .25s cubic-bezier(.22,1,.36,1),opacity .25s ease;
 }
 @media (hover:hover) and (pointer:fine) {
   .movie-card[data-situla-card="true"]:hover { z-index:4; }
   .movie-card[data-situla-card="true"]:hover .movie-poster img {
-    filter:brightness(1.08);
-    transform:scale(1.045);
+    transform:scale3d(1.06,1.06,1);
   }
 }
 .bottom-nav .nav-button.active,.site-workspace-mobile-link.active {
@@ -912,6 +1011,9 @@ button { -webkit-tap-highlight-color:transparent; }
 }
 .bottom-nav .nav-button.active svg {
   filter:drop-shadow(0 0 8px rgba(229,9,20,.45));
+}
+@media (max-width:767px) {
+  .home-hero-deck { height:clamp(300px,55svh,520px); }
 }
 
 @media (hover:none), (pointer:coarse) {
@@ -938,7 +1040,6 @@ button { -webkit-tap-highlight-color:transparent; }
   .admin-main-tabs button,
   .admin-inner-tabs button { min-height:44px; }
   .admin-icon-button { width:44px; }
-  .history-row { grid-template-columns:40px minmax(0,1fr) 44px; }
 }
 
 @media (prefers-reduced-motion:reduce) {

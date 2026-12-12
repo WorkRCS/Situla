@@ -175,3 +175,50 @@ test("shared workspace controls use consistent accessible interaction styling", 
   assert.match(refinement, /:focus-visible/);
   assert.match(refinement, /prefers-reduced-motion:\s*reduce/);
 });
+
+test("PWA metadata, offline feedback, and recovery routes are wired", async () => {
+  const layout = await read("../app/layout.jsx");
+  const manifest = JSON.parse(await read("../public/manifest.webmanifest"));
+  const networkStatus = await read("../app/components/network-status.jsx");
+  const routeError = await read("../app/error.jsx");
+  const notFound = await read("../app/not-found.jsx");
+
+  assert.match(layout, /manifest:\s*"\/manifest\.webmanifest"/);
+  assert.match(layout, /<NetworkStatus\s*\/>/);
+  assert.equal(manifest.display, "standalone");
+  assert.equal(manifest.background_color, "#0B0B0F");
+  assert.equal(manifest.theme_color, "#141414");
+  assert.match(networkStatus, /addEventListener\("offline"/);
+  assert.match(networkStatus, /addEventListener\("online"/);
+  assert.match(routeError, /onClick=\{\(\) => reset\(\)\}/);
+  assert.match(notFound, /href="\/search"/);
+  assert.match(notFound, /href="\/"/);
+});
+
+test("progress, skeleton shimmer, and transitions stay on composited properties", async () => {
+  const css = (await read("../app/globals.css")) + await read("../app/situla-design-system.css") +
+    await read("../app/situla-layout-system.css");
+  const progress = await read("../app/components/ui/progress.jsx");
+  const routeProgress = await read("../app/components/route-progress.jsx");
+  const sidebar = await read("../app/components/site-sidebar.jsx");
+  const account = await read("../app/components/account-pages.jsx");
+  const upcoming = await read("../app/components/upcoming-section.jsx");
+
+  assert.match(progress, /scaleX\(/);
+  assert.match(routeProgress, /scaleX\(/);
+  assert.match(sidebar, /scaleX\(/);
+  assert.match(account, /scaleX\(/);
+  assert.match(css, /@keyframes situla-shimmer[\s\S]*?transform:translate3d/);
+  assert.doesNotMatch(css, /background-position\s*:/);
+  const pulse = css.slice(css.indexOf("@keyframes upcoming-nav-live-pulse"), css.indexOf(".upcoming-page {"));
+  assert.doesNotMatch(pulse, /box-shadow\s*:/);
+  assert.match(upcoming, /useSyncExternalStore\(subscribeCountdownClock/);
+  assert.match(upcoming, /getCountdownServerSnapshot/);
+
+  const transitions = [...css.matchAll(/\btransition\s*:\s*([^;]+);/g)].map((match) => match[1].trim());
+  for (const transition of transitions) {
+    if (/^none(?:\s*!important)?$/.test(transition)) continue;
+    const groups = transition.replace(/cubic-bezier\([^)]*\)|steps\([^)]*\)/g, "timing").split(",");
+    for (const group of groups) assert.match(group.trim(), /^(transform|opacity)(?:\s|$)/);
+  }
+});

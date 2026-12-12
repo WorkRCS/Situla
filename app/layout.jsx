@@ -4,6 +4,7 @@ import "./situla-design-system.css";
 import "./situla-layout-system.css";
 import PresenceTracker from "./components/presence-tracker.jsx";
 import RouteProgress from "./components/route-progress.jsx";
+import NetworkStatus from "./components/network-status.jsx";
 import PersistentSitulaApp from "./components/persistent-situla-app.jsx";
 import { IFRAME_PLAYER_ORIGINS } from "../src/player-urls.js";
 
@@ -15,6 +16,8 @@ export const metadata = {
     template: "%s | Situla"
   },
   description: "Discover movies, TV series, and anime on Situla.",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Situla" },
   icons: {
     icon: "/icon.svg",
     shortcut: "/icon.svg"
@@ -26,7 +29,7 @@ export const viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#050505"
+  themeColor: "#141414"
 };
 
 export default function RootLayout({ children }) {
@@ -43,6 +46,7 @@ export default function RootLayout({ children }) {
       <body suppressHydrationWarning>
         <RouteProgress />
         <PersistentSitulaApp>{children}</PersistentSitulaApp>
+        <NetworkStatus />
         <PresenceTracker />
       </body>
     </html>

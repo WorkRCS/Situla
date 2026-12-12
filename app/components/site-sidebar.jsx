@@ -67,7 +67,7 @@ function ContinueWatching({ items = [], onResume }) {
             <span className="home-continue-copy">
               <strong>{item.title || "Untitled"}</strong>
               <small>{typeLabel}{item.episode ? " · EP " + item.episode : ""}</small>
-              <span className="home-continue-progress"><i style={{ width: progress + "%" }} /></span>
+              <span className="home-continue-progress"><i style={{ transform: "scaleX(" + progress / 100 + ")" }} /></span>
             </span>
           </button>
         );

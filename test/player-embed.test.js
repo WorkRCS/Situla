@@ -190,7 +190,7 @@ test("Situla Home renders a Hero followed by one vertical mixed Discover More gr
   assert.match(kidsHome, /cartoonFeedItems\.slice\(0, homeFeedCount\)/);
   assert.doesNotMatch(kidsHome, /<CartoonShelf|media-row/);
   assert.match(css, /--accent:#e50914/);
-  assert.match(css, /#f7d58b/);
+  assert.match(css, /#e50914/);
   assert.doesNotMatch(css, /#55b8ff|#69c7ff|#2388ee/);
   assert.doesNotMatch(css, /\.home-hero-atmosphere/);
   assert.doesNotMatch(css, /filter:blur\(46px\) saturate\(1\.45\)/);
@@ -426,11 +426,11 @@ test("home movie, TV, anime and hero clicks provide item-level loading feedback"
   assert.match(css, /\.media-loading-overlay/);
 });
 
-test("desktop homepage hero stays compact without changing the gold palette", async () => {
+test("desktop homepage hero stays compact in the cinematic red palette", async () => {
   const css = await read("../app/globals.css");
   assert.match(css, /@media \(min-width:1101px\)[\s\S]*?\.home-page-layout \.hero-card[\s\S]*?min-height:clamp\(340px,43vh,460px\)/);
   assert.match(css, /--accent:#e50914/);
-  assert.match(css, /#f7d58b/);
+  assert.match(css, /#e50914/);
 });
 
 

@@ -11,7 +11,10 @@ export function Progress({ value = 0, ariaLabel = "Progress", className, indicat
       aria-valuemax={100}
       aria-valuenow={Math.round(safeValue)}
     >
-      <span className={cn("ui-progress-indicator", indicatorClassName)} style={{ width: safeValue + "%" }} />
+      <span
+        className={cn("ui-progress-indicator", indicatorClassName)}
+        style={{ transform: "scaleX(" + safeValue / 100 + ")" }}
+      />
     </div>
   );
 }

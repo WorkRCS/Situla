@@ -580,7 +580,7 @@ export function ProfilePage() {
               </div>
               <div className="profile-membership-progress">
                 <div className="profile-progress-heading"><span>MEMBERSHIP PERIOD</span><strong>{Math.round(elapsedPercent)}% elapsed</strong></div>
-                <div className="profile-progress-track"><span style={{ width: elapsedPercent + "%" }} /></div>
+                <div className="profile-progress-track"><span style={{ transform: "scaleX(" + elapsedPercent / 100 + ")" }} /></div>
                 <div className="profile-progress-labels"><span>Started {formatAccountDate(startedAt)}</span><span>{expiresAt ? formatAccountDate(expiresAt) : 'No expiry'}</span></div>
               </div>
               <div className="profile-plan-stats">
