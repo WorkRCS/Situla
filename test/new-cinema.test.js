@@ -26,7 +26,7 @@ test("new cinema app has working search, Kids Mode, and resilient poster images"
   assert.match(app, /\}, 3000\);/);
   assert.match(app, /feedAutoLoadArmedRef/);
   assert.match(app, /refreshSeed: catalogSeedRef\.current/);
-  assert.match(app, /batch\.hasMore && !batch\.errors\.length && hasNewItems && nextCatalogPage < MAX_CATALOG_PAGES/);
+  assert.match(app, /batch\.hasMore && hasNewItems && nextCatalogPage < MAX_CATALOG_PAGES/);
   assert.match(app, /const mixed = useMemo\(\(\) => \{/);
   assert.match(app, /const visibleCatalogFeed = kidsMode[\s\S]*?catalogFeed\.filter\(\(item\) => isCartoonKind/);
   assert.match(app, /historyItems\.filter\(\(item\) => isCartoonKind/);
@@ -59,6 +59,7 @@ test("new cinema app has working search, Kids Mode, and resilient poster images"
   assert.match(app, /rootMargin: "100px 0px"/);
   assert.match(app, /loading=\{eager \? "eager" : "lazy"\}/);
   assert.match(app, /decoding="async"/);
+  assert.match(app, /prefetch=\{false\}/);
   assert.match(css, /backdrop-filter: blur\(12px\) saturate\(130%\)/);
   assert.match(app, /Some catalogues are unavailable; showing the titles that loaded/);
   assert.match(app, /Some catalogues could not load this page; available titles were kept/);

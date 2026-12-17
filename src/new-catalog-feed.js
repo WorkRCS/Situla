@@ -21,7 +21,7 @@ export function getNewCatalogSources(view, kidsMode, page, refreshSeed) {
     if (view === "movies") return [source("cartoon_movie", "/api/cartoons/movies", 5, page, refreshSeed)];
     if (view === "tv") return [source("cartoon_tv", "/api/cartoons/series", 5, page, refreshSeed)];
     if (view === "anime") return cartoonSources(page, 3, 2, refreshSeed);
-    return cartoonSources(page, 8, 8, refreshSeed);
+    return cartoonSources(page, 3, 2, refreshSeed);
   }
   if (view === "movies") return [source("movie", "/api/movies", 5, page, refreshSeed)];
   if (view === "tv") return [source("tv", "/api/tv", 5, page, refreshSeed)];

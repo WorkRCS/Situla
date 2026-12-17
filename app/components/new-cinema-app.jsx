@@ -278,7 +278,7 @@ function Shelf({ title, eyebrow, items, kind, onOpen, saved, onToggleSaved, onSh
             <article className={"new-media-card" + (variant === "ranked" ? " is-ranked" : "")} key={key + ":" + index}>
               {variant === "ranked" && <span className="new-media-rank" aria-hidden="true">{index + 1}</span>}
               {route ? (
-                <Link className="new-media-open" href={route} onClick={() => onOpen?.(item, itemKind)}>
+                <Link className="new-media-open" href={route} prefetch={false} onClick={() => onOpen?.(item, itemKind)}>
                   <span className={"new-media-art is-" + artShape}>
                     {poster ? <SafeImage item={item} size={artShape === "landscape" ? "w780" : "w342"} preferred={artShape === "landscape" ? "backdrop" : "poster"} /> : <span className="new-media-fallback"><Film size={22} /></span>}
                     <span className="new-media-play"><Play size={16} fill="currentColor" /></span>
@@ -652,12 +652,12 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
           setKidsMode(true);
           return;
         }
-        setCatalogFeed(batch.items);
-        setMovies(batch.items.filter((item) => ["movie", "cartoon_movie"].includes(item._kind)));
-        setTv(batch.items.filter((item) => ["tv", "cartoon_tv"].includes(item._kind)));
-        setAnime(batch.items.filter((item) => item._kind === "anime"));
-        setCartoons(batch.items.filter((item) => item._kind.startsWith("cartoon_")));
-        setCatalogHasMore(Boolean(batch.hasMore));
+        setCatalogFeed((current) => mergeCatalogItems(current, batch.items));
+        setMovies((current) => mergeCatalogItems(current, batch.items.filter((item) => ["movie", "cartoon_movie"].includes(item._kind))));
+        setTv((current) => mergeCatalogItems(current, batch.items.filter((item) => ["tv", "cartoon_tv"].includes(item._kind))));
+        setAnime((current) => mergeCatalogItems(current, batch.items.filter((item) => item._kind === "anime")));
+        setCartoons((current) => mergeCatalogItems(current, batch.items.filter((item) => item._kind.startsWith("cartoon_"))));
+        setCatalogHasMore((current) => current || Boolean(batch.hasMore));
         if (batch.errors.length) {
           if (batch.items.length) {
             setCatalogRefreshError("Some catalogues are unavailable; showing the titles that loaded. " + batch.errors.join(" · "));

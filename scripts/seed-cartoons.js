@@ -36,7 +36,7 @@ function isWithinSeedYearRange(value, yearRange = {}) {
   const year = Number(String(value ?? "").slice(0, 4)) || Number(value);
   const yearStart = Number.isInteger(Number(yearRange.yearStart)) ? Number(yearRange.yearStart) : 2000;
   const yearEnd = Number.isInteger(Number(yearRange.yearEnd)) ? Number(yearRange.yearEnd) : Number.POSITIVE_INFINITY;
-  return Number.isInteger(year) && year >= yearStart && year <= yearEnd;
+  return isCartoonYearAllowed(year) && year >= yearStart && year <= yearEnd;
 }
 const isPlainObject = (value) => Boolean(value && typeof value === "object" && !Array.isArray(value));
 
