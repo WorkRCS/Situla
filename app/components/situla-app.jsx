@@ -1494,16 +1494,13 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
     }).slice(0, 8);
   }, [homeBrowseItems, movies, tvShows, animeShows]);
 
-  const premiumCatalog = false;
   const homeCollections = useMemo(() => buildHomeCollections({
     spotlightItems: homeHeroItems,
     movies,
     tv: homeTvShows,
     anime: homeAnimeShows,
     categories: categoryShelves
-  }, { premiumCatalog }), [
-    homeHeroItems, movies, homeTvShows, homeAnimeShows, categoryShelves, premiumCatalog
-  ]);
+  }), [homeHeroItems, movies, homeTvShows, homeAnimeShows, categoryShelves]);
   const {
     popularSeriesItems,
     favoriteSeriesItems,
