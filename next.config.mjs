@@ -22,7 +22,7 @@ const nextConfig = {
         headers: [
           {
             key: "Permissions-Policy",
-            value: 'fullscreen=(self "https://vidbolt.pro" "https://vidlink.pro" "https://slast430did.com"), autoplay=(self "https://vidbolt.pro" "https://vidlink.pro" "https://slast430did.com"), picture-in-picture=(self "https://vidbolt.pro" "https://vidlink.pro" "https://slast430did.com")'
+            value: 'fullscreen=(self "https://vidly.pro"), autoplay=(self "https://vidly.pro"), picture-in-picture=(self "https://vidly.pro")'
           }
         ]
       },
@@ -31,7 +31,7 @@ const nextConfig = {
         headers: [
           {
             key: "Permissions-Policy",
-            value: 'fullscreen=(self "https://vidbolt.pro" "https://vidlink.pro" "https://slast430did.com"), autoplay=(self "https://vidbolt.pro" "https://vidlink.pro" "https://slast430did.com"), picture-in-picture=(self "https://vidbolt.pro" "https://vidlink.pro" "https://slast430did.com")'
+            value: 'fullscreen=(self "https://vidly.pro"), autoplay=(self "https://vidly.pro"), picture-in-picture=(self "https://vidly.pro")'
           }
         ]
       }
