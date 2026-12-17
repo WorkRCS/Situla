@@ -18,7 +18,7 @@ import {
   createLoginSession, getAuthenticatedSession, revokeCurrentSession, safeUser,
   getGoogleOAuthClient, randomToken, safeEqual, clearOAuthCookies
 } from './auth.js';
-import { getWatchPolicy, addCalendarMonths } from './membership-policy.js';
+import { addCalendarMonths } from './membership-policy.js';
 import { buildSearchYearFilter, escapeSearchRegex, rankSearchResults } from './search-ranking.js';
 import adminRouter from './admin.js';
 import upcomingRouter from './upcoming.js';
@@ -26,7 +26,7 @@ import { encryptSensitiveIp, parseUserAgent } from './admin-analytics.js';
 import { approvedCartoonMovieFilter, approvedCartoonSeriesFilter, shuffleCartoonCatalog, cartoonDatabaseDateRange } from './cartoon-catalog.js';
 import { deriveCartoonBadges } from './cartoon-seed.js';
 import { buildCartoonSearchAlternatives } from './cartoon-search.js';
-import { buildNewestFirstSort, PREMIUM_FEED_LIMIT } from './premium-feed.js';
+
 import { buildSearchYearOptions } from './search-year-options.js';
 import { getCatalogBadge, recordCatalogPlaybackStart } from './catalog-popularity.js';
 import { normalizeSharePosterUrl, detectSharePosterMimeType, SHARE_POSTER_MAX_BYTES } from './media-image.js';
@@ -69,10 +69,6 @@ app.use('*', async (c, next) => {
   }
 });
 const catalogResponseCache = createCatalogResponseCache({
-  getVariant: async (c, policy) => {
-    if (!policy.premiumAware) return 'public';
-    return await getPremiumCatalogAccess(c) ? 'premium' : 'standard';
-  }
 });
 
 app.use('/api/*', async (c, next) => {
@@ -373,96 +369,6 @@ export function pageOptions(c, defaultLimit = 10, maxLimit = 10) {
     page: Number.isSafeInteger(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, 100000) : 1,
     limit: Number.isSafeInteger(requestedLimit) && requestedLimit > 0 ? Math.min(requestedLimit, maxLimit) : defaultLimit
   };
-}
-
-const catalogAccessMemo = new Map();
-const CATALOG_ACCESS_MEMO_TTL_MS = 5_000;
-const CATALOG_ACCESS_MEMO_MAX_ENTRIES = 1_000;
-
-async function resolveCatalogAccess(sessionToken) {
-  // Catalog tier lookup is tied to the authenticated account session, not a device registry.
-  await connectDatabase();
-  const now = new Date();
-  const session = await AuthSession.findOne({
-    tokenHash: hashToken(sessionToken),
-    revokedAt: null
-  }).select('userId').lean();
-  if (!session) return null;
-
-  const user = await User.findById(session.userId).select('status suspendedUntil planId membership').lean();
-  if (!user) return null;
-
-  const suspensionExpired = user.status === 'suspended' && user.suspendedUntil &&
-    new Date(user.suspendedUntil) <= now;
-  if (user.status !== 'active' && !suspensionExpired) return null;
-  return getWatchPolicy(user, now).planId === 'premium' ? { plan: 'premium' } : null;
-}
-
-async function getMemoizedCatalogAccess(sessionToken) {
-  const key = hashToken('catalog-tier:' + sessionToken);
-  const now = Date.now();
-  const existing = catalogAccessMemo.get(key);
-  if (existing && existing.expiresAt > now) {
-    catalogAccessMemo.delete(key);
-    catalogAccessMemo.set(key, existing);
-    return existing.promise;
-  }
-  if (existing) catalogAccessMemo.delete(key);
-
-  const entry = { expiresAt: Number.POSITIVE_INFINITY, promise: null };
-  entry.promise = resolveCatalogAccess(sessionToken).then((access) => {
-    entry.expiresAt = Date.now() + CATALOG_ACCESS_MEMO_TTL_MS;
-    return access;
-  }).catch((error) => {
-    catalogAccessMemo.delete(key);
-    throw error;
-  });
-  catalogAccessMemo.set(key, entry);
-  while (catalogAccessMemo.size > CATALOG_ACCESS_MEMO_MAX_ENTRIES) {
-    const oldestKey = catalogAccessMemo.keys().next().value;
-    if (oldestKey === key) break;
-    catalogAccessMemo.delete(oldestKey);
-  }
-  return entry.promise;
-}
-
-async function getPremiumCatalogAccess(c) {
-  if (c.get('premiumCatalogAccessResolved')) return c.get('premiumCatalogAccess');
-
-  const principal = c.get('situlaPrincipal');
-  if (principal) {
-    const access = principal.ownerType === 'user' &&
-      getWatchPolicy(principal.user || null).planId === 'premium'
-      ? { plan: 'premium' }
-      : null;
-    c.set('premiumCatalogAccessResolved', true);
-    c.set('premiumCatalogAccess', access);
-    return access;
-  }
-
-  const sessionToken = getCookie(c, SESSION_COOKIE);
-  // Anonymous traffic stays on the public feed and never opens a database connection for cache lookup.
-  if (!sessionToken) {
-    c.set('premiumCatalogAccessResolved', true);
-    c.set('premiumCatalogAccess', null);
-    return null;
-  }
-
-  const access = await getMemoizedCatalogAccess(sessionToken);
-  c.set('premiumCatalogAccessResolved', true);
-  c.set('premiumCatalogAccess', access);
-  return access;
-}
-
-async function findNewestFeedPage({ Model, filter, sort, page, limit, select }) {
-  const offset = (page - 1) * limit;
-  let query = Model.find(filter);
-  if (select) query = query.select(select);
-  const [items, total] = await Promise.all([
-    query.sort(sort).skip(offset).limit(limit).lean(),
-    Model.countDocuments(filter)
-  ]);
-  return { items, total };
 }
 
 function safeText(value) {
@@ -1736,47 +1642,6 @@ app.get('/api/movies/discover', async (c) => {
       .split(',').map((value) => value.trim().toLowerCase()).filter((value) => IMDB_ID.test(value)))].slice(0, 120);
     if (excludedIds.length) publicFilter.imdbId = { $nin: excludedIds, $regex: IMDB_ID };
 
-    const premiumAccess = await getPremiumCatalogAccess(c);
-    if (premiumAccess) {
-      const dateSort = buildNewestFirstSort('releaseDate', { popularity: -1 });
-      const facets = {
-        featuredLatest: [{ $limit: 1 }],
-        itemsLatest: [{ $limit: HOME_DISCOVERY_LIMIT }]
-      };
-      for (const category of MOVIE_CATEGORIES) {
-        facets[category.key + 'Latest'] = [
-          { $match: { genres: category.name } },
-          { $limit: PREMIUM_FEED_LIMIT }
-        ];
-      }
-      let [result, total] = await Promise.all([
-        Movie.aggregate([{ $match: baseFilter }, { $sort: dateSort }, { $facet: facets }]).then((rows) => rows[0] || {}),
-        Movie.countDocuments(baseFilter)
-      ]);
-      if (!result.itemsLatest?.length && total > 0) {
-        const fallbackItems = await Movie.find(baseFilter).sort(dateSort).limit(HOME_DISCOVERY_LIMIT).lean();
-        result = {
-          ...result,
-          itemsLatest: fallbackItems,
-          featuredLatest: result.featuredLatest?.length ? result.featuredLatest : fallbackItems.slice(0, 1)
-        };
-      }
-      const categories = MOVIE_CATEGORIES.map((category) => ({
-        key: category.key,
-        name: category.name === 'Science Fiction' ? 'Sci-Fi' : category.name,
-        genre: category.name,
-        items: (result?.[category.key + 'Latest'] || []).map(movieDto)
-      })).filter((category) => category.items.length > 0);
-      const featured = result?.featuredLatest?.[0] || null;
-      return c.json({
-        featured: featured ? movieDto(featured) : null,
-        items: (result?.itemsLatest || []).map(movieDto),
-        categories,
-        personalizedFeed: { plan: 'premium', sort: 'newest_first' },
-        pagination: { page: 1, limit: HOME_DISCOVERY_LIMIT, total, totalPages: Math.ceil(total / HOME_DISCOVERY_LIMIT) }
-      });
-    }
-
     const facets = {
       featured: [{ $limit: 1 }],
       items: [{ $limit: HOME_DISCOVERY_LIMIT }]
@@ -1784,7 +1649,7 @@ app.get('/api/movies/discover', async (c) => {
     for (const category of MOVIE_CATEGORIES) {
       facets[category.key] = [
         { $match: { genres: category.name } },
-        { $limit: PREMIUM_FEED_LIMIT }
+        { $limit: 10 }
       ];
     }
     let [result, total] = await Promise.all([
@@ -2096,7 +1961,7 @@ app.get('/api/movies/suggestions', async (c) => {
 app.get('/api/movies', async (c) => {
   try {
     await connectDatabase();
-    const { page, limit } = pageOptions(c);
+    const { page, limit } = pageOptions(c, 16, 60);
     const year = Number(c.req.query('year') || 0);
     const query = safeText(c.req.query('q'));
     const genre = safeText(c.req.query('genre'));
@@ -2113,23 +1978,6 @@ app.get('/api/movies', async (c) => {
       .split(',').map((value) => value.trim().toLowerCase()).filter((value) => IMDB_ID.test(value)))].slice(0, 900);
     const randomFilter = { ...filter };
     if (randomOrder && excludedIds.length) randomFilter.imdbId = { $nin: excludedIds, $regex: IMDB_ID };
-
-    const premiumAccess = !query && !year ? await getPremiumCatalogAccess(c) : null;
-    if (premiumAccess) {
-      const feed = await findNewestFeedPage({
-        Model: Movie,
-        filter,
-        sort: buildNewestFirstSort('releaseDate', { popularity: -1 }),
-        page, limit
-      });
-      const items = feed.items.map(movieDto);
-      const pagination = { page, limit, total: feed.total, totalPages: Math.ceil(feed.total / limit) };
-      return c.json({
-        ...catalogEnvelope(items, pagination, { personalizedFeed: { plan: 'premium', sort: 'newest_first' } }),
-        personalizedFeed: { plan: 'premium', sort: 'newest_first' },
-        pagination
-      });
-    }
 
     const [items, total] = await Promise.all([
       randomOrder
@@ -2177,23 +2025,6 @@ app.get('/api/tv', async (c) => {
       .split(',').map((value) => value.trim()).filter((value) => /^[0-9]{1,12}$/.test(value)).map(Number))].slice(0, 900);
     const randomFilter = { ...filter };
     if (randomOrder && excludedIds.length) randomFilter.tmdbId = { $nin: excludedIds, $type: 'number', $gt: 0 };
-
-    const premiumAccess = !query ? await getPremiumCatalogAccess(c) : null;
-    if (premiumAccess) {
-      const feed = await findNewestFeedPage({
-        Model: TvSeries,
-        filter,
-        sort: buildNewestFirstSort('firstAirDate', { popularity: -1 }),
-        page, limit, select: '-seasons.episodes'
-      });
-      const items = feed.items.map(tvSeriesDto);
-      const pagination = { page, limit, total: feed.total, totalPages: Math.ceil(feed.total / limit) };
-      return c.json({
-        ...catalogEnvelope(items, pagination, { personalizedFeed: { plan: 'premium', sort: 'newest_first' } }),
-        personalizedFeed: { plan: 'premium', sort: 'newest_first' },
-        pagination
-      });
-    }
 
     const [items, total] = await Promise.all([
       randomOrder
@@ -2264,23 +2095,6 @@ app.get('/api/anime', async (c) => {
       .split(',').map((value) => value.trim()).filter((value) => /^[0-9]{1,12}$/.test(value)).map(Number))].slice(0, 900);
     const randomFilter = { ...filter };
     if (randomOrder && excludedIds.length) randomFilter.malId = { $nin: excludedIds, $type: 'number', $gt: 0 };
-
-    const premiumAccess = !query ? await getPremiumCatalogAccess(c) : null;
-    if (premiumAccess) {
-      const feed = await findNewestFeedPage({
-        Model: AnimeSeries,
-        filter,
-        sort: buildNewestFirstSort('airedFrom', { score: -1, rank: 1, popularity: 1 }),
-        page, limit, select: '-episodeGuide -relatedAnime'
-      });
-      const items = feed.items.map(animeSeriesDto);
-      const pagination = { page, limit, total: feed.total, totalPages: Math.ceil(feed.total / limit) };
-      return c.json({
-        ...catalogEnvelope(items, pagination, { personalizedFeed: { plan: 'premium', sort: 'newest_first' } }),
-        personalizedFeed: { plan: 'premium', sort: 'newest_first' },
-        pagination
-      });
-    }
 
     const [items, total] = await Promise.all([
       randomOrder
