@@ -63,7 +63,9 @@ test("database connections and API admissions are bounded without cold-start ind
   assert.match(api, /maxQueued: 48/);
   assert.match(api, /X-Situla-Request-Id/);
   assert.match(api, /Server-Timing/);
-  assert.match(api, /CATALOG_ACCESS_MEMO_TTL_MS = 5_000/);
+  assert.doesNotMatch(api, /getPremiumCatalogAccess|findNewestFeedPage|CATALOG_ACCESS_MEMO_TTL_MS/);
+  const models = await read("../src/models.js");
+  assert.doesNotMatch(models, /planId|membership:/);
 });
 
 test("catalog search uses existing text indexes rather than collection-wide regex scans", async () => {
@@ -104,9 +106,7 @@ test("catalog cache runs after Kids Mode and account access boundaries", async (
   const guardRegistration = api.indexOf("app.use('/api/*', createRequestConcurrencyGuard(");
   assert.ok(boundaryRegistration >= 0 && cacheRegistration > boundaryRegistration);
   assert.ok(guardRegistration > cacheRegistration, "cache hits should bypass database admission");
-  const premiumAccess = api.slice(api.indexOf("async function getPremiumCatalogAccess"), api.indexOf("async function findNewestFeedPage"));
-  assert.match(premiumAccess, /c\.get\('situlaPrincipal'\)/);
-  assert.match(premiumAccess, /getWatchPolicy\(principal\.user \|\| null\)/);
+  assert.doesNotMatch(api, /getPremiumCatalogAccess|findNewestFeedPage|planId|membership/);
 });
 
 test("cartoon public catalogue reads and search metadata are cached instead of repeatedly rescanned", async () => {
