@@ -2,18 +2,18 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { hindiMoviePlaybackUrl, moviePlaybackUrl, MOVIE_PLAYBACK_ORIGIN, HINDI_PLAYBACK_ORIGIN } from "../../../src/player-urls.js";
+import { moviePlaybackUrl, normalizeVidlyPlaybackEvent, VIDLY_PLAYBACK_ORIGIN } from "../../../src/player-urls.js";
 import { attachFullscreenLandscapeLock } from "../../../src/player-fullscreen.js";
 import IframeConnectionHints from "../../components/iframe-connection-hints.jsx";
+import WatchPlayerChrome from "../../components/watch-player-chrome.jsx";
 
 
 export default function PlayerExperience({ imdbId, newExperience = false }) {
   const [movie, setMovie] = useState(null);
   const [loading, setLoading] = useState(true);
   const [catalogVerified, setCatalogVerified] = useState(false);
-  const [playerLanguage, setPlayerLanguage] = useState("en");
-  const [languageReady, setLanguageReady] = useState(false);
   const [startAt, setStartAt] = useState(0);
+  const [brightness, setBrightness] = useState(1);
   const [playbackSessionId, setPlaybackSessionId] = useState(null);
   const [playbackError, setPlaybackError] = useState("");
   const router = useRouter();
@@ -69,22 +69,6 @@ export default function PlayerExperience({ imdbId, newExperience = false }) {
       window.history.replaceState(window.history.state, "", canonicalPath);
     }
   }, [imdbId]);
-
-  useEffect(() => {
-    try {
-      const savedLanguage = localStorage.getItem("situla:movie-player-language:v1");
-      if (savedLanguage === "hi") setPlayerLanguage("hi");
-    } catch {}
-    setLanguageReady(true);
-  }, []);
-
-  function togglePlayerLanguage() {
-    const nextLanguage = playerLanguage === "hi" ? "en" : "hi";
-    setPlayerLanguage(nextLanguage);
-    try {
-      localStorage.setItem("situla:movie-player-language:v1", nextLanguage);
-    } catch {}
-  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -175,13 +159,12 @@ export default function PlayerExperience({ imdbId, newExperience = false }) {
 
   useEffect(() => {
     const onPlayerMessage = (event) => {
-      if ((event.origin !== MOVIE_PLAYBACK_ORIGIN && event.origin !== HINDI_PLAYBACK_ORIGIN) || event.source !== iframeRef.current?.contentWindow) return;
-      const payload = event.data;
-      if (!payload || typeof payload !== "object" || payload.type !== "PLAYER_EVENT" || !payload.data) return;
-      const data = payload.data;
-      if (String(data.mediaType || "").toLowerCase() !== "movie") return;
-      const eventName = String(data.event || "");
-      if (!["play", "pause", "seeked", "ended", "timeupdate"].includes(eventName)) return;
+      if (event.source !== iframeRef.current?.contentWindow || event.origin !== VIDLY_PLAYBACK_ORIGIN) return;
+      const data = normalizeVidlyPlaybackEvent(event.data);
+      if (!data || data.mediaType !== "movie" ||
+          data.tmdbId !== String(movie?.tmdbId || "")) return;
+      const eventName = data.event;
+      if (!["play", "pause", "ended", "timeupdate"].includes(eventName)) return;
       if (eventName === "play") sendPlaybackHeartbeat(true);
       if (eventName === "pause") sendPlaybackHeartbeat(false);
       if (eventName === "ended") sendPlaybackHeartbeat(false, true);
@@ -189,8 +172,8 @@ export default function PlayerExperience({ imdbId, newExperience = false }) {
       lastProgressWrite.current = Date.now();
 
       try {
-        const watchedValue = Number(data.currentTime);
-        const duration = Number(data.duration);
+        const watchedValue = data.currentTime;
+        const duration = data.duration;
         if (!Number.isFinite(duration) || duration <= 0) return;
         const watched = eventName === "ended" ? duration : watchedValue;
         if (!Number.isFinite(watched) || watched < 0) return;
@@ -239,8 +222,8 @@ export default function PlayerExperience({ imdbId, newExperience = false }) {
     return () => window.removeEventListener("message", onPlayerMessage);
   }, [movie, imdbId]);
 
-  const connectionHintUrl = catalogVerified && languageReady
-    ? playerLanguage === "hi" ? hindiMoviePlaybackUrl(imdbId, startAt) : moviePlaybackUrl(imdbId, startAt)
+  const connectionHintUrl = catalogVerified && Number(movie?.tmdbId) > 0
+    ? moviePlaybackUrl(movie.tmdbId, startAt)
     : null;
   const playerUrl = playbackSessionId ? connectionHintUrl : null;
 
@@ -257,14 +240,22 @@ export default function PlayerExperience({ imdbId, newExperience = false }) {
         <>
         <iframe
           ref={iframeRef}
-          key={playerLanguage + ":" + playerUrl}
+          key={playerUrl}
           className="watch-frame"
           src={playerUrl}
-          title={(movie?.title || "Situla movie") + (playerLanguage === "hi" ? " Hindi player" : " English player")}
-          sandbox={playerLanguage === "hi" ? "allow-scripts allow-same-origin allow-forms allow-presentation allow-orientation-lock" : undefined}
+          style={{ filter: "brightness(" + brightness + ")" }}
+          title={(movie?.title || "Situla movie") + " · Vidly Slate player"}
           allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
           allowFullScreen
           referrerPolicy="strict-origin-when-cross-origin"
+        />
+        <WatchPlayerChrome
+          onBack={() => {
+            if (window.history.length > 1) router.back();
+            else router.replace(newExperience ? "/new" : "/");
+          }}
+          brightness={brightness}
+          onBrightnessChange={setBrightness}
         />
         </>
       ) : (
@@ -280,28 +271,7 @@ export default function PlayerExperience({ imdbId, newExperience = false }) {
           </div>
         </div>
       )}
-      <header className="watch-topbar">
-        <button type="button" onClick={() => {
-          if (window.history.length > 1) router.back();
-          else router.replace(newExperience ? "/new" : "/");
-        }} className="watch-control" aria-label="Back to Situla"><i className="bi bi-arrow-left" aria-hidden="true" /></button>
-        <div className="watch-title">
-          <p className="text-[9px] font-extrabold tracking-[.2em] text-[#00f5a0]">SITULA PLAYER · IMDb</p>
-          <h1 className="truncate text-sm font-bold">{movie?.title || (loading ? "Loading movie…" : "Now Playing")}</h1>
-        </div>
-        <button
-          type="button"
-          className="watch-language-switch"
-          onClick={togglePlayerLanguage}
-          disabled={!catalogVerified || !languageReady}
-          aria-label={"Switch to " + (playerLanguage === "hi" ? "English" : "Hindi") + " player"}
-          title={"Switch to " + (playerLanguage === "hi" ? "English" : "Hindi") + " player"}
-        >
-          <i className="bi bi-translate" aria-hidden="true" />
-          <span>{playerLanguage === "hi" ? "English" : "Hindi"}</span>
-          <i className="bi bi-chevron-down" aria-hidden="true" />
-        </button>
-      </header>
+
     </main>
   );
 }
