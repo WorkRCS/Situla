@@ -54,11 +54,6 @@ export function escapeSearchPattern(value = '') {
   return String(value || '').slice(0, 254).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-export function isPremiumActive(user, now = new Date()) {
-  return Boolean(user && user.planId === 'premium' &&
-    user.membership?.status === 'active' &&
-    (!user.membership?.expiresAt || new Date(user.membership.expiresAt) > now));
-}
 
 export function activityTotals(sessions = [], now = new Date()) {
   const activeSeconds = sessions.reduce((sum, item) => sum + Math.max(0, Number(item.activeSeconds) || 0), 0);
