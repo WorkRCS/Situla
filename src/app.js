@@ -50,7 +50,7 @@ app.use('*', async (c, next) => {
   c.header('X-Content-Type-Options', 'nosniff');
   c.header('X-Frame-Options', 'DENY');
   c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
-  c.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), picture-in-picture=(), fullscreen=(self "https://vidlink.pro"), autoplay=(self "https://vidlink.pro")');
+  c.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), picture-in-picture=(self "https://vidly.pro"), fullscreen=(self "https://vidly.pro"), autoplay=(self "https://vidly.pro")');
   c.header('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' https://cdn.jsdelivr.net data:; img-src 'self' data: https:; frame-src https:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'");
   const status = c.res.status;
   if (status >= 500 || durationMs >= 1_000) {
@@ -68,6 +68,61 @@ app.use('*', async (c, next) => {
   }
 });
 const catalogResponseCache = createCatalogResponseCache();
+const movieTmdbResolutionCache = new Map();
+
+function positiveTmdbId(value) {
+  const id = Number(value);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+async function resolveMovieTmdbId(imdbId) {
+  const cached = movieTmdbResolutionCache.get(imdbId);
+  if (cached && cached.expiresAt > Date.now()) return cached.tmdbId;
+  if (cached) movieTmdbResolutionCache.delete(imdbId);
+
+  let tmdbId = null;
+  const base = String(process.env.CINEMETA_API_BASE || 'https://v3-cinemeta.strem.io').replace(/\/$/, '');
+  try {
+    const response = await fetch(base + '/meta/movie/' + encodeURIComponent(imdbId) + '.json', {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(6500)
+    });
+    if (response.ok) {
+      const payload = await response.json().catch(() => ({}));
+      tmdbId = positiveTmdbId(payload?.meta?.moviedb_id || payload?.meta?.tmdbId || payload?.meta?.tmdb_id);
+    }
+  } catch {}
+
+  const token = String(process.env.TMDB_READ_ACCESS_TOKEN || process.env.TMDB_ACCESS_TOKEN || '').trim();
+  const apiKey = String(process.env.TMDB_API_KEY || '').trim();
+  if (!tmdbId && (token || apiKey)) {
+    try {
+      const url = new URL('https://api.themoviedb.org/3/find/' + encodeURIComponent(imdbId));
+      url.searchParams.set('external_source', 'imdb_id');
+      if (apiKey) url.searchParams.set('api_key', apiKey);
+      const response = await fetch(url, {
+        headers: token ? { Authorization: 'Bearer ' + token } : {},
+        signal: AbortSignal.timeout(6500)
+      });
+      if (response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        tmdbId = positiveTmdbId(payload?.movie_results?.[0]?.id);
+      }
+    } catch {}
+  }
+
+  movieTmdbResolutionCache.set(imdbId, {
+    tmdbId,
+    expiresAt: Date.now() + (tmdbId ? 12 * 60 * 60 * 1000 : 10 * 60 * 1000)
+  });
+  if (tmdbId) {
+    await Movie.updateOne(
+      { imdbId, $or: [{ tmdbId: null }, { tmdbId: { $exists: false } }] },
+      { $set: { tmdbId } }
+    ).catch(() => {});
+  }
+  return tmdbId;
+}
 
 app.use('/api/*', async (c, next) => {
   c.header('Cache-Control', 'no-store');
@@ -418,6 +473,7 @@ export function movieDto(movie) {
   const dto = {
     id: String(movie._id),
     imdbId,
+    tmdbId: Number(movie.tmdbId) > 0 ? Number(movie.tmdbId) : null,
     imdbUrl: IMDB_ID.test(imdbId) ? 'https://www.imdb.com/title/' + imdbId + '/' : null,
     title: movie.title,
     originalTitle: movie.originalTitle || '',
@@ -1995,6 +2051,9 @@ app.get('/api/movies/:imdbId', async (c) => {
     await connectDatabase();
     const movie = await Movie.findOne({ imdbId }).lean();
     if (!movie) return c.json({ error: 'Movie not found.' }, 404);
+    if (!positiveTmdbId(movie.tmdbId)) {
+      movie.tmdbId = await resolveMovieTmdbId(imdbId);
+    }
     const item = movieDetailsDto(movie);
     return c.json({ success: true, data: item, item });
   } catch (error) {
