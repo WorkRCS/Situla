@@ -86,8 +86,12 @@ export default function PlayerExperience({ imdbId, newExperience = false }) {
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || "Movie metadata is unavailable.");
         if (!data.item) throw new Error("Movie metadata was empty.");
-        setMovie(data.item);
-        setCatalogVerified(true);
+        const hasVidlyId = Number(data.item.tmdbId) > 0;
+        setMovie({
+          ...data.item,
+          playerError: hasVidlyId ? "" : "This movie is missing its TMDB playback ID. Refresh the movie metadata before opening Vidly."
+        });
+        setCatalogVerified(hasVidlyId);
       } catch (error) {
         if (!controller.signal.aborted) {
           setMovie((current) => current
