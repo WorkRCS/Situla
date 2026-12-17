@@ -2,13 +2,12 @@ import { Hono } from 'hono';
 import { getCookie } from 'hono/cookie';
 import {
   User, GuestAccess, ActivitySession, AuthSession, UsageState,
-  PlaybackSession, MembershipEvent, PaymentTransaction, AdminAuditLog, Announcement, AnnouncementRead,
+  PlaybackSession, PaymentTransaction, AdminAuditLog, Announcement, AnnouncementRead,
   UpcomingItem, UpcomingWaitlist
 } from './models.js';
 import { connectDatabase } from './db.js';
 import { SESSION_COOKIE, getAuthenticatedSession, hasAdminRole, isSameOriginRequest, enforceRateLimit } from './auth.js';
-import { addCalendarMonths } from './membership-policy.js';
-import { decryptSensitiveIp, escapeSearchPattern, isPremiumActive } from './admin-analytics.js';
+import { decryptSensitiveIp, escapeSearchPattern } from './admin-analytics.js';
 import { memberFilter, onlineActivityFilter, clampPage } from './admin-queries.js';
 import { parseAnnouncementDate, getAnnouncementStatus } from './announcement-utils.js';
 import { normalizeUpcomingUrl } from './upcoming-utils.js';
@@ -16,7 +15,6 @@ import { normalizeUpcomingUrl } from './upcoming-utils.js';
 const router = new Hono();
 const PAGE_SIZE = 10;
 const ACTIVITY_RETENTION_DAYS = 180;
-const durationOptions = new Set([1, 6, 8, 10, 12]);
 
 function pageNumber(value) {
   const number = Number(value || 1);
@@ -64,7 +62,6 @@ router.use('*', async (c, next) => {
     (method === 'GET' && ['/dashboard', '/guests', '/users', '/sales', '/announcements'].includes(path)) ||
     (method === 'GET' && segments.length === 2 && ['guests', 'users'].includes(segments[0]) && isObjectId(segments[1])) ||
     (method === 'GET' && segments.length === 3 && segments[0] === 'announcements' && isObjectId(segments[1]) && segments[2] === 'image') ||
-    (method === 'PATCH' && segments.length === 3 && segments[0] === 'users' && isObjectId(segments[1]) && segments[2] === 'membership') ||
     (method === 'POST' && segments.length === 3 && segments[0] === 'users' && isObjectId(segments[1]) && segments[2] === 'suspension') ||
     (method === 'DELETE' && segments.length === 3 && segments[0] === 'users' && isObjectId(segments[1]) && segments[2] === 'suspension') ||
     (method === 'POST' && path === '/announcements') ||
@@ -102,12 +99,11 @@ router.use('*', async (c, next) => {
 router.get('/dashboard', async (c) => {
   const now = new Date();
   const [
-    guestTotal, userTotal, premiumTotal, paymentTotal, successfulSales,
+    guestTotal, userTotal, paymentTotal, successfulSales,
     failedSales, pendingSales, revenue, onlineGuestOwners, onlineUserOwners
   ] = await Promise.all([
     GuestAccess.countDocuments({}),
     User.countDocuments(memberFilter('all', now)),
-    User.countDocuments(memberFilter('premium', now)),
     PaymentTransaction.countDocuments({}),
     PaymentTransaction.countDocuments({ status: 'succeeded' }),
     PaymentTransaction.countDocuments({ status: 'failed' }),
@@ -127,8 +123,6 @@ router.get('/dashboard', async (c) => {
     guests: { total: guestTotal, online: onlineGuests, offline: Math.max(0, guestTotal - onlineGuests) },
     users: {
       total: userTotal,
-      premium: premiumTotal,
-      free: Math.max(0, userTotal - premiumTotal),
       online: onlineUsers,
       offline: Math.max(0, userTotal - onlineUsers)
     },
@@ -225,15 +219,15 @@ router.get('/guests/:guestId', async (c) => {
 
 router.get('/users', async (c) => {
   const requestedPage = pageNumber(c.req.query('page'));
-  const segment = ['free', 'premium', 'all'].includes(c.req.query('segment')) ? c.req.query('segment') : 'all';
+  const segment = 'all';
   const search = String(c.req.query('search') || '').trim().slice(0, 254);
   const now = new Date();
-  const filter = memberFilter(segment, now);
+  const filter = memberFilter('all', now);
   if (search) filter.email = { $regex: escapeSearchPattern(search), $options: 'i' };
   const total = await User.countDocuments(filter);
   const page = clampPage(requestedPage, total, PAGE_SIZE);
   const users = await User.find(filter)
-    .select('email displayName role status suspendedUntil suspensionReason planId membership createdAt lastLoginAt')
+    .select('email displayName role status suspendedUntil suspensionReason createdAt lastLoginAt')
     .sort({ createdAt: -1, _id: -1 })
     .skip((page - 1) * PAGE_SIZE)
     .limit(PAGE_SIZE)
@@ -250,13 +244,6 @@ router.get('/users', async (c) => {
       return {
         id: String(user._id), email: user.email, name: user.displayName, role: user.role || 'user',
         status: user.status || 'active', suspendedUntil: user.suspendedUntil || null, suspensionReason: user.suspensionReason || '',
-        planId: isPremiumActive(user, now) ? 'premium' : 'free',
-        membership: {
-          billingCycle: user.membership?.billingCycle || null,
-          durationMonths: user.membership?.durationMonths || null,
-          startedAt: user.membership?.startedAt || null,
-          expiresAt: user.membership?.expiresAt || null
-        },
         createdAt: user.createdAt, lastLoginAt: user.lastLoginAt || null,
         sessions: activity?.sessions || 0, activeSeconds: activity?.activeSeconds || 0,
         lastSeenAt: activity?.lastSeenAt || user.lastLoginAt || null,
@@ -272,16 +259,15 @@ router.get('/users', async (c) => {
 router.get('/users/:userId', async (c) => {
   const userId = c.req.param('userId');
   if (!objectId(userId)) return c.json({ error: 'Invalid user ID.' }, 400);
-  const user = await User.findById(userId).select('email displayName role status suspendedUntil suspensionReason planId membership createdAt lastLoginAt emailVerified googleSub hasPassword').lean();
+  const user = await User.findById(userId).select('email displayName role status suspendedUntil suspensionReason createdAt lastLoginAt emailVerified googleSub hasPassword').lean();
   if (!user || user.role === 'admin') return c.json({ error: 'User not found.' }, 404);
   await audit(c.get('adminAuth').user._id, 'user_sensitive_details_viewed', 'user', userId, {});
   const requestedActivityPage = pageNumber(c.req.query('activityPage'));
   const activityFilter = { ownerType: 'user', ownerId: user._id, expiresAt: { $gt: new Date() } };
   const activityCount = await ActivitySession.countDocuments(activityFilter);
   const activityPage = clampPage(requestedActivityPage, activityCount, PAGE_SIZE);
-  const [activities, events, usage, payments, authSessions, totalAggregate] = await Promise.all([
+  const [activities, usage, payments, authSessions, totalAggregate] = await Promise.all([
     ActivitySession.find(activityFilter).sort({ startedAt: -1 }).skip((activityPage - 1) * PAGE_SIZE).limit(PAGE_SIZE).lean(),
-    MembershipEvent.find({ userId: user._id }).sort({ createdAt: -1 }).limit(PAGE_SIZE).lean(),
     UsageState.findOne({ ownerType: 'user', ownerId: user._id }).lean(),
     PaymentTransaction.find({ userId: user._id }).sort({ createdAt: -1 }).limit(PAGE_SIZE).lean(),
     AuthSession.find({ userId: user._id }).select('createdAt lastSeenAt revokedAt').sort({ createdAt: -1 }).limit(PAGE_SIZE).lean(),
@@ -295,14 +281,6 @@ router.get('/users/:userId', async (c) => {
       id: String(user._id), email: user.email, name: user.displayName, role: user.role,
       status: user.status, suspendedUntil: user.suspendedUntil || null, suspensionReason: user.suspensionReason || '',
       emailVerified: Boolean(user.emailVerified), loginMethod: user.googleSub ? (user.hasPassword ? 'Google & Email' : 'Google') : 'Email & Password',
-      planId: isPremiumActive(user) ? 'premium' : 'free',
-      membership: {
-        billingCycle: user.membership?.billingCycle || null,
-        durationMonths: user.membership?.durationMonths || null,
-        status: user.membership?.status || 'inactive',
-        startedAt: user.membership?.startedAt || null,
-        expiresAt: user.membership?.expiresAt || null
-      },
       createdAt: user.createdAt, lastLoginAt: user.lastLoginAt || null
     },
     activity: activities.map((item) => ({
@@ -314,11 +292,6 @@ router.get('/users/:userId', async (c) => {
       userAgent: item.userAgent
     })),
     activityPage: { page: activityPage, limit: PAGE_SIZE, total: activityCount, hasMore: activityPage * PAGE_SIZE < activityCount },
-    membershipHistory: events.map((event) => ({
-      action: event.action, planId: event.planId, billingCycle: event.billingCycle,
-      durationMonths: event.durationMonths, startedAt: event.startedAt, expiresAt: event.expiresAt,
-      reason: event.reason, createdAt: event.createdAt
-    })),
     payments: payments.map((payment) => ({
       id: String(payment._id), provider: payment.provider, transactionRef: payment.transactionRef,
       status: payment.status, amountMinor: payment.amountMinor, currency: payment.currency,
@@ -330,54 +303,6 @@ router.get('/users/:userId', async (c) => {
     usage: { watchedSeconds: usage?.usedSeconds || 0, lastUsedAt: usage?.lastUsedAt || null },
     totals: { sessions: totalAggregate[0]?.sessions || 0, activeSeconds: totalAggregate[0]?.activeSeconds || 0 }
   });
-});
-
-router.patch('/users/:userId/membership', async (c) => {
-  if (!isSameOriginRequest(c)) return c.json({ error: 'A same-origin request is required.' }, 403);
-  const userId = c.req.param('userId');
-  if (!objectId(userId)) return c.json({ error: 'Invalid user ID.' }, 400);
-  const body = await c.req.json().catch(() => ({}));
-  const admin = c.get('adminAuth').user;
-  const user = await User.findById(userId);
-  if (!user) return c.json({ error: 'User not found.' }, 404);
-  if (user.role === 'admin') return c.json({ error: 'Admin accounts cannot be modified through member management.' }, 403);
-  if (body.planId === 'free') {
-    user.planId = 'free';
-    user.membership = {
-      status: 'inactive', billingCycle: null, startedAt: null,
-      expiresAt: null, durationMonths: null, activatedBy: admin._id
-    };
-    await user.save();
-    await MembershipEvent.create({
-      userId: user._id, adminId: admin._id, action: 'removed', planId: 'free',
-      reason: String(body.reason || 'Premium removed by administrator').slice(0, 240)
-    });
-    await audit(admin._id, 'premium_removed', 'user', userId, { email: user.email });
-    return c.json({ userId, planId: 'free', status: 'removed', user: {
-      id: userId, email: user.email, planId: 'free', membership: user.membership
-    } });
-  }
-  const durationMonths = Number(body.durationMonths ??
-    (body.billingCycle === 'monthly' ? 1 : body.billingCycle === 'six-months' ? 6 : body.billingCycle === 'yearly' ? 12 : NaN));
-  if (body.planId !== 'premium' || !durationOptions.has(durationMonths)) {
-    return c.json({ error: 'Choose a valid Premium duration: 1, 6, 8, 10 or 12 months.' }, 400);
-  }
-  const startedAt = new Date();
-  const expiresAt = addCalendarMonths(startedAt, durationMonths);
-  const billingCycle = durationMonths === 1 ? 'monthly' :
-    durationMonths === 6 ? 'six-months' : durationMonths === 12 ? 'yearly' : 'custom';
-  user.planId = 'premium';
-  user.membership = {
-    status: 'active', billingCycle, startedAt, expiresAt, durationMonths, activatedBy: admin._id
-  };
-  await user.save();
-  await MembershipEvent.create({
-    userId: user._id, adminId: admin._id, action: 'assigned', planId: 'premium',
-    billingCycle, durationMonths, startedAt, expiresAt,
-    reason: String(body.reason || 'Premium assigned by administrator').slice(0, 240)
-  });
-  await audit(admin._id, 'premium_assigned', 'user', userId, { email: user.email, durationMonths, expiresAt });
-  return c.json({ userId, planId: 'premium', durationMonths, startedAt, expiresAt, payment: 'not_connected' });
 });
 
 router.post('/users/:userId/suspension', async (c) => {
