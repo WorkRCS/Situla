@@ -3,9 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { normalizeAnimePlayerRoute } from "../../src/anime-player-route.js";
-import { normalizeTvPlayerRoute, tvSeriesPlaybackUrl, animeSeriesPlaybackUrl, normalizeSeriesPlaybackEvent, SERIES_PLAYBACK_ORIGIN } from "../../src/player-urls.js";
+import {
+  normalizeTvPlayerRoute,
+  tvSeriesPlaybackUrl,
+  animeSeriesPlaybackUrl,
+  normalizeVidlyPlaybackEvent,
+  VIDLY_PLAYBACK_ORIGIN
+} from "../../src/player-urls.js";
 import { attachFullscreenLandscapeLock } from "../../src/player-fullscreen.js";
 import IframeConnectionHints from "./iframe-connection-hints.jsx";
+import WatchPlayerChrome from "./watch-player-chrome.jsx";
 
 export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode, audio, newExperience = false }) {
   const router = useRouter();
@@ -21,6 +28,7 @@ export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode
   const [loading, setLoading] = useState(true);
   const [retryVersion, setRetryVersion] = useState(0);
   const [playbackRetryVersion, setPlaybackRetryVersion] = useState(0);
+  const [brightness, setBrightness] = useState(1);
   const iframeRef = useRef(null);
   const lastWrite = useRef(0);
   const lastPlayerDuration = useRef(0);
@@ -197,10 +205,15 @@ export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode
 
   useEffect(() => {
     const onPlayerMessage = (event) => {
-      if (event.source !== iframeRef.current?.contentWindow || event.origin !== SERIES_PLAYBACK_ORIGIN) return;
+      if (event.source !== iframeRef.current?.contentWindow || event.origin !== VIDLY_PLAYBACK_ORIGIN) return;
 
-      const data = normalizeSeriesPlaybackEvent(event.data);
+      const data = normalizeVidlyPlaybackEvent(event.data);
       if (!data) return;
+      if (kind === "tv") {
+        if (data.mediaType !== "tv" || data.tmdbId !== String(tvRoute?.tmdbId || "") ||
+            data.season !== tvRoute?.season || data.episode !== tvRoute?.episode) return;
+      } else if (data.mediaType !== "anime" || data.tmdbId !== null ||
+          data.episode !== animeRoute?.episode) return;
       const eventName = data.event;
       const watchedValue = data.currentTime;
       let durationValue = data.duration;
@@ -211,7 +224,6 @@ export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode
         durationValue = lastPlayerDuration.current;
       }
 
-      if (eventName === "ready" || eventName === "durationchange" || eventName === "error") return;
       if (!["play", "pause", "ended", "timeupdate"].includes(eventName)) return;
       if (eventName === "play") sendPlaybackHeartbeat(true);
       if (eventName === "pause") sendPlaybackHeartbeat(false);
@@ -342,7 +354,8 @@ export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode
           key={playerUrl}
           className="watch-frame series-watch-frame"
           src={playerUrl}
-          title={title + (kind === "tv" ? " · S" + tvRoute.season + " E" + tvRoute.episode : " · Episode " + episode)}
+          style={{ filter: "brightness(" + brightness + ")" }}
+          title={title + (kind === "tv" ? " · S" + tvRoute.season + " E" + tvRoute.episode : " · Episode " + episode) + " · Vidly Slate player"}
           allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
           allowFullScreen
           referrerPolicy="strict-origin-when-cross-origin"
@@ -381,13 +394,13 @@ export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode
           </div>
         </div>
       )}
-      <div className="series-watch-context" role="group" aria-label="Series player information">
-        <button type="button" onClick={goBackFromPlayer} className="watch-control" aria-label="Back to series"><i className="bi bi-arrow-left" aria-hidden="true" /></button>
-        <div className="watch-title">
-          <p className="text-[9px] font-extrabold tracking-[.2em] text-[#00f5a0]">SITULA · {kind === "tv" ? "TV PLAYER" : "ANIME PLAYER"}</p>
-          <h1 className="truncate text-sm font-bold">{title}{kind === "tv" ? " · S" + season + " E" + episode : " · EP " + episode + " · " + (audio || "sub").toUpperCase()}</h1>
-        </div>
-      </div>
+      {playerUrl && (
+        <WatchPlayerChrome
+          onBack={goBackFromPlayer}
+          brightness={brightness}
+          onBrightnessChange={setBrightness}
+        />
+      )}
     </main>
   );
 }
