@@ -36,7 +36,7 @@ test("the /new catalogue uses optimized lazy poster rendering and stable route s
 test("responsive layouts and image shelves support phones, tablets, reduced motion and safe areas", async () => {
   const css = await read("../app/new-cinema.css");
   assert.match(css, /@media \(max-width: 767px\)/);
-  assert.match(css, /@media \(min-width: 768px\)/);
+  assert.ok(css.includes("@media (min-width: 768px) and (max-width: 1100px)"));
   assert.match(css, /prefers-reduced-motion/);
   assert.match(css, /safe-area-inset-bottom/);
   assert.match(css, /\.new-shelf-track/);
