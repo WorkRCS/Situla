@@ -164,8 +164,8 @@ test("Normal and Kids Home use the same manual three-card hero without changing 
 
 test("playback access updates use the non-deprecated post-update Mongoose option", async () => {
   const source = await read("../src/access-control.js");
-  assert.equal((source.match(/findOneAndUpdate\s*\(/g) || []).length, 6);
-  assert.equal((source.match(/returnDocument:\s*'after'/g) || []).length, 6);
+  assert.equal((source.match(/findOneAndUpdate\s*\(/g) || []).length, 1);
+  assert.equal((source.match(/returnDocument:\s*'after'/g) || []).length, 1);
   assert.doesNotMatch(source, /\bnew\s*:\s*true/);
 });
 
