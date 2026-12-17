@@ -11555,7 +11555,7 @@ option { color: #f7f7fa; background: #111620; }
   -webkit-backdrop-filter: blur(18px) saturate(150%);
   backdrop-filter: blur(18px) saturate(150%);
   pointer-events: auto;
-  transition: background .18s ease, transform .18s ease, border-color .18s ease;
+  transition: transform .18s ease;
 }
 .watch-player-back i,
 .watch-player-display-trigger i {
