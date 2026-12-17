@@ -25,6 +25,8 @@ import {
   RefreshCw,
   Share2,
   Tv,
+  ToggleLeft,
+  ToggleRight,
   UserRound,
   X
 } from "lucide-react";
@@ -1032,11 +1034,13 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
               onClick={toggleKidsMode}
               disabled={!kidsModeReady || kidsModeBusy}
               aria-pressed={kidsMode}
-              aria-label="Kids Mode"
-              title="Toggle Kids Mode"
+              aria-label={kidsMode ? "Turn Kids Mode off" : "Turn Kids Mode on"}
+              title={kidsMode ? "Kids Mode on" : "Kids Mode off"}
               aria-busy={kidsModeBusy}
             >
-              <Sparkles size={20} aria-hidden="true" />
+              {kidsMode
+                ? <ToggleRight size={24} strokeWidth={2.2} aria-hidden="true" />
+                : <ToggleLeft size={24} strokeWidth={2.2} aria-hidden="true" />}
             </button>
             <Link href={accountUser ? "/new/profile" : "/new/login"} className="new-account-link" aria-label={accountUser ? "Open your account" : "Sign in"} title={accountUser ? "Account" : "Sign in"}>
               <UserRound size={20} aria-hidden="true" />

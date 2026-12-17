@@ -17,6 +17,11 @@ test("new cinema app has working search, Kids Mode, and resilient poster images"
   assert.match(app, /posterFallbackUrl/);
   assert.match(app, /situla:watch-history:v1/);
   assert.match(app, /new-kids-toggle/);
+  assert.match(app, /ToggleLeft/);
+  assert.match(app, /ToggleRight/);
+  assert.match(app, /Turn Kids Mode off/);
+  assert.match(app, /Turn Kids Mode on/);
+  assert.match(app, /new-header \.new-kids-toggle/);
   assert.match(app, /window\.setInterval\(\(\) => \{/);
   assert.match(app, /\}, 3000\);/);
   assert.match(app, /feedAutoLoadArmedRef/);
@@ -59,5 +64,8 @@ test("new cinema app has working search, Kids Mode, and resilient poster images"
   assert.match(css, /\.new-media-save,\s*\.new-media-share\s*\{[^}]*border:\s*0 !important/);
   assert.match(css, /grid-template-columns:\s*repeat\(7, minmax\(0, 1fr\)\)/);
   assert.match(css, /@media \(max-width: 1100px\)/);
+  assert.match(css, /@media \(min-width: 901px\) and \(max-width: 1100px\)/);
+  assert.match(css, /@media \(min-width: 768px\) and \(max-width: 900px\)[\s\S]*?column-count: 3/);
+  assert.match(css, /@media \(max-width: 767px\)[\s\S]*?column-count: 2/);
   assert.match(css, /\.new-brand-mark/);
 });

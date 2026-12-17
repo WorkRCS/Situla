@@ -2914,3 +2914,74 @@
     background: rgba(14, 23, 37, .98);
   }
 }
+
+
+/* Kids Mode is a single icon toggle in the header, with an unmistakable state. */
+.new-header .new-kids-toggle {
+  display: inline-grid;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  place-items: center;
+  padding: 0;
+  border: 0 !important;
+  border-radius: 50% !important;
+  color: #a9bad0;
+  background: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  filter: none;
+  transition: color 160ms ease, transform 160ms ease;
+}
+.new-header .new-kids-toggle.is-active {
+  color: #9cddff;
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 0 8px rgba(121, 203, 255, .24));
+}
+.new-header .new-kids-toggle:hover {
+  color: #d7f1ff;
+  background: transparent !important;
+  transform: scale(1.08);
+}
+.new-header .new-kids-toggle:active {
+  transform: scale(.92);
+}
+.new-header .new-kids-toggle:focus-visible {
+  outline: 2px solid rgba(177, 225, 255, .9);
+  outline-offset: 2px;
+}
+.new-header .new-kids-toggle:disabled {
+  opacity: .55;
+  cursor: wait;
+}
+
+/* Tablet portrait gets three readable masonry columns; tablet landscape keeps four. */
+@media (min-width: 901px) and (max-width: 1100px) {
+  .new-catalog-grid {
+    column-count: 4;
+    column-gap: 15px;
+  }
+}
+@media (min-width: 768px) and (max-width: 900px) {
+  .new-catalog-grid {
+    column-count: 3;
+    column-gap: 14px;
+  }
+  .new-catalog-grid .new-media-card,
+  .new-catalog-grid .new-card-skeleton {
+    margin-bottom: 16px;
+  }
+}
+@media (max-width: 767px) {
+  .new-catalog-grid {
+    column-count: 2;
+    column-gap: 10px;
+  }
+  .new-catalog-grid .new-media-card,
+  .new-catalog-grid .new-card-skeleton {
+    margin-bottom: 12px;
+  }
+}
