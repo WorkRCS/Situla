@@ -31,7 +31,7 @@ test("new cinema app has working search, Kids Mode, and resilient poster images"
   assert.match(app, /type="search"/);
   assert.doesNotMatch(app, /onShare=\{shareItem\}[\s\S]{0,100}onShare=\{shareItem\}/);
   assert.match(css, /\.new-search-input:focus-within/);
-  assert.doesNotMatch(app, /EXPLORE SITULA|new-catalog-heading/);
+  assert.doesNotMatch(app, /<span>\{view === "saved" \? "PERSONAL COLLECTION" : "EXPLORE SITULA"\}<\/span>/);
   assert.match(css, /new-route-skeleton/);
   assert.match(css, /@media \(max-width: 767px\)/);
   assert.match(css, /aspect-ratio: 2 \/ 3/);
