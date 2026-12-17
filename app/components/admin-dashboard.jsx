@@ -69,8 +69,7 @@ export default function AdminDashboard() {
   const [stats, setStats] = useState(null);
   const [activeTab, setActiveTab] = useState("guests");
   const [modal, setModal] = useState("");
-  const [segment, setSegment] = useState("free");
-  const [search, setSearch] = useState("");
+    const [search, setSearch] = useState("");
   const [salesStatus, setSalesStatus] = useState("all");
   const [rows, setRows] = useState([]);
   const [page, setPage] = useState(1);
@@ -87,8 +86,6 @@ export default function AdminDashboard() {
   const [selectedUser, setSelectedUser] = useState(null);
   const [userDetail, setUserDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
-  const [assignUser, setAssignUser] = useState(null);
-  const [durationMonths, setDurationMonths] = useState("12");
   const [suspendUser, setSuspendUser] = useState(null);
   const [suspendHours, setSuspendHours] = useState("168");
   const [suspendReason, setSuspendReason] = useState("");
@@ -151,7 +148,7 @@ export default function AdminDashboard() {
   }, [authorized, refreshStats]);
 
   const endpoint = modal === "guests" ? "/api/admin/guests" :
-    modal === "users" ? "/api/admin/users?segment=" + encodeURIComponent(segment) + "&search=" + encodeURIComponent(search.trim()) :
+    modal === "users" ? "/api/admin/users?search=" + encodeURIComponent(search.trim()) :
     modal === "sales" ? "/api/admin/sales?status=" + encodeURIComponent(salesStatus) : "";
 
   const loadPage = useCallback(async (nextPage, replace = false, requestVersion = listRequestVersion.current) => {
@@ -232,7 +229,7 @@ export default function AdminDashboard() {
         requestLock.current = false;
       }
     };
-  }, [modal, segment, search, salesStatus, authorized, selectedGuest, selectedUser, loadPage]);
+  }, [modal, search, salesStatus, authorized, selectedGuest, selectedUser, loadPage]);
 
   useEffect(() => {
     // Do not allow page two to load until page one has returned actual records.
@@ -250,7 +247,7 @@ export default function AdminDashboard() {
     return () => observer.disconnect();
   }, [modal, listReady, rows.length, hasMore, listLoading, page, loadPage, selectedGuest, selectedUser]);
 
-  const openModal = (name, userSegment = "all") => {
+  const openModal = (name) => {
     listRequestVersion.current += 1;
     listAbortController.current?.abort();
     listAbortController.current = null;
@@ -267,7 +264,6 @@ export default function AdminDashboard() {
     setSelectedUser(null);
     setUserDetail(null);
     setSearch("");
-    setSegment(name === "users" ? userSegment : "free");
     setSalesStatus("all");
     setNotice("");
   };
@@ -347,7 +343,6 @@ export default function AdminDashboard() {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || "The requested change failed.");
       setNotice(successMessage);
-      setAssignUser(null);
       setSuspendUser(null);
       await refreshStats();
       if (modal === "users") {
@@ -359,20 +354,6 @@ export default function AdminDashboard() {
       setError(mutationError.message || "The requested change failed.");
       return false;
     } finally { setMutationLoading(false); }
-  }
-
-  async function assignPremium() {
-    if (!assignUser) return;
-    await mutate("/api/admin/users/" + assignUser.id + "/membership", "PATCH", {
-      planId: "premium", durationMonths: Number(durationMonths)
-    }, "Premium assigned for " + durationMonths + " months. This is an admin grant, not a paid sale.");
-  }
-
-  async function removePremium(user) {
-    if (!window.confirm("Remove Premium from " + user.email + "?")) return;
-    await mutate("/api/admin/users/" + user.id + "/membership", "PATCH", {
-      planId: "free", reason: "Removed by administrator"
-    }, "Premium access removed.");
   }
 
   async function suspendAccount() {
@@ -416,7 +397,7 @@ export default function AdminDashboard() {
         </header>
 
         <section className="admin-heading-row">
-          <div><span className="admin-kicker">SITULA / ADMINISTRATION</span><h1>Admin dashboard</h1><p>Manage guests, members, Premium access, account security and verified payment records.</p></div>
+          <div><span className="admin-kicker">SITULA / ADMINISTRATION</span><h1>Admin dashboard</h1><p>Manage guest activity, account security and verified payment records.</p></div>
           <button type="button" className="admin-refresh" onClick={() => refreshStats().catch((e) => setError(e.message))}><RefreshCw size={15} /> Refresh data</button>
         </section>
 
@@ -439,15 +420,13 @@ export default function AdminDashboard() {
         </section>}
 
         {activeTab === "users" && <section className="admin-section-panel">
-          <div className="admin-panel-heading"><div><span className="admin-kicker">ACCOUNT DIRECTORY</span><h2>Member management</h2><p>Search by email, inspect sessions, assign or remove Premium, and suspend accounts.</p></div><button onClick={() => openModal("users")} className="admin-primary-button"><Users size={16} /> Manage users</button></div>
-          <div className="admin-metric-grid admin-metric-grid-five">
+          <div className="admin-panel-heading"><div><span className="admin-kicker">ACCOUNT DIRECTORY</span><h2>Member management</h2><p>Search by email, inspect sessions and activity, and suspend or restore accounts.</p></div><button onClick={() => openModal("users")} className="admin-primary-button"><Users size={16} /> Manage users</button></div>
+          <div className="admin-metric-grid admin-metric-grid-three">
             <MetricCard icon={Users} label="Total users" value={stats?.users?.total?.toLocaleString("en-IN")} hint="All registered non-admin accounts" onClick={() => openModal("users", "all")} />
-            <MetricCard icon={UserRound} label="Free users" value={stats?.users?.free?.toLocaleString("en-IN")} hint="No active Premium membership" onClick={() => openModal("users", "free")} />
-            <MetricCard icon={Crown} label="Premium users" value={stats?.users?.premium?.toLocaleString("en-IN")} hint="Active Premium memberships" tone="admin-metric-highlight" onClick={() => openModal("users", "premium")} />
             <MetricCard icon={Activity} label="Online now" value={stats?.users?.online?.toLocaleString("en-IN")} hint="Visible and recently active" tone="admin-metric-highlight" onClick={() => openModal("users", "all")} />
             <MetricCard icon={Clock3} label="Offline" value={stats?.users?.offline?.toLocaleString("en-IN")} hint="Not active in the last 2 minutes" onClick={() => openModal("users", "all")} />
           </div>
-          <div className="admin-info-note"><BadgeCheck size={18} /><p>Admin Premium grants use calendar-month expiry and attach to the member record. They are recorded separately from paid sales.</p></div>
+          <div className="admin-info-note"><ShieldCheck size={18} /><p>All guest and registered accounts have the same unlimited playback access. Account moderation is independent of playback access.</p></div>
         </section>}
 
         {activeTab === "sales" && <section className="admin-section-panel">
@@ -474,7 +453,7 @@ export default function AdminDashboard() {
         <footer className="admin-footer"><span><ShieldCheck size={14} /> Admin-only data · API role-verified</span><span>Activity retention: 180 days</span></footer>
       </div>
 
-      {modal && <ModalFrame title={modal === "guests" ? "Guest management" : modal === "users" ? "User management" : "Sales records"} subtitle={modal === "guests" ? "Guest visits, IP history, browser and active/idle time." : modal === "users" ? "Search members, review complete account profiles, membership and activity." : "Provider transaction records, status and revenue."} onClose={closeModal}>
+      {modal && <ModalFrame title={modal === "guests" ? "Guest management" : modal === "users" ? "User management" : "Sales records"} subtitle={modal === "guests" ? "Guest visits, IP history, browser and active/idle time." : modal === "users" ? "Search members and review account profiles, sessions and activity." : "Provider transaction records, status and revenue."} onClose={closeModal}>
         {modal === "guests" && selectedGuest ? <div className="admin-detail-view">
           <button className="admin-back-button" onClick={() => { setSelectedGuest(null); setGuestDetail(null); }}><ArrowLeft size={15} /> Back to guests</button>
           {guestLoading && !guestDetail ? <EmptyState title="Loading guest activity" detail="Fetching IP and visit history securely." /> : guestDetail && <>
@@ -500,7 +479,6 @@ export default function AdminDashboard() {
                 <p>{userDetail.user.email || "Email unavailable"}</p>
                 <div className="admin-user-card-badges">
                   <span className={"admin-status-pill " + (userDetail.user.status === "active" ? "status-online" : "status-danger")}>{userDetail.user.status === "suspended" ? "Suspended" : "Active account"}</span>
-                  <span className={"admin-plan-pill " + (userDetail.user.planId === "premium" ? "premium" : "")}>{userDetail.user.planId.toUpperCase()} PLAN</span>
                   <span className={"admin-user-meta-pill " + (userDetail.user.emailVerified ? "is-verified" : "is-unverified")}>{userDetail.user.emailVerified ? "Email verified" : "Email not verified"}</span>
                   <span className="admin-user-meta-pill">{userDetail.user.loginMethod || "Email & Password"}</span>
                   <span className="admin-user-meta-pill">Role: {userDetail.user.role || "user"}</span>
@@ -512,17 +490,14 @@ export default function AdminDashboard() {
             <div className="admin-detail-summary admin-user-detail-summary">
               <div><span>JOINED</span><strong>{dateTime(userDetail.user.createdAt)}</strong></div>
               <div><span>LAST LOGIN</span><strong>{dateTime(userDetail.user.lastLoginAt)}</strong></div>
-              <div><span>ACCESS STATUS</span><strong>{userDetail.user.planId === "premium" ? "Active Premium" : "Free access"}</strong></div>
-              <div><span>PLAN DURATION</span><strong>{userDetail.user.membership.durationMonths ? userDetail.user.membership.durationMonths + " months" : "—"}</strong></div>
-              <div><span>BILLING CYCLE</span><strong>{userDetail.user.membership.billingCycle || "—"}</strong></div>
-              <div><span>PREMIUM STARTED</span><strong>{dateTime(userDetail.user.membership.startedAt)}</strong></div>
-              <div><span>PREMIUM EXPIRES</span><strong>{dateTime(userDetail.user.membership.expiresAt)}</strong></div>
+              <div><span>PLAYBACK ACCESS</span><strong>Unlimited</strong></div>
+              <div><span>WATCH LIMIT</span><strong>None</strong></div>
+              <div><span>COOLDOWN</span><strong>None</strong></div>
               <div><span>ACTIVE TIME</span><strong>{duration(userDetail.totals.activeSeconds)}</strong></div>
               <div><span>WATCH TIME</span><strong>{duration(userDetail.usage.watchedSeconds)}</strong></div>
               <div><span>RECORDED SESSIONS</span><strong>{userDetail.activityPage.total.toLocaleString("en-IN")}</strong></div>
             </div>
             <div className="admin-detail-actions">
-              {userDetail.user.planId === "premium" ? <button className="admin-danger-button" onClick={() => removePremium({ id: userDetail.user.id, email: userDetail.user.email })}>Remove Premium</button> : <button className="admin-primary-button" onClick={() => setAssignUser({ id: userDetail.user.id, email: userDetail.user.email })}><Crown size={15} /> Assign Premium</button>}
               {userDetail.user.status === "suspended" ? <button className="admin-secondary-button" onClick={() => unsuspendAccount({ id: userDetail.user.id, email: userDetail.user.email })}>Restore access</button> : <button className="admin-danger-button" onClick={() => setSuspendUser({ id: userDetail.user.id, email: userDetail.user.email })}><Ban size={15} /> Suspend account</button>}
             </div>
             <h3 className="admin-subheading">Recent activity <small>{userDetail.activityPage.total} sessions in retention window</small></h3>
@@ -532,12 +507,11 @@ export default function AdminDashboard() {
             {userDetail.authSessions.length ? <div className="admin-simple-list">{userDetail.authSessions.map((session,index)=><div key={index}><span>Signed in {dateTime(session.createdAt)}</span><small>Last seen {dateTime(session.lastSeenAt)} · {session.revokedAt ? "Revoked" : "Active"}</small></div>)}</div> : <p className="admin-muted">No login session history recorded.</p>}
             <h3 className="admin-subheading">Payment history <small>{userDetail.payments.length} recent records</small></h3>
             {userDetail.payments.length ? <div className="admin-simple-list">{userDetail.payments.map((payment) => <div key={payment.id}><span>{payment.provider} · {payment.status.toUpperCase()} · {payment.currency} {(payment.amountMinor / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span><small>{dateTime(payment.paidAt || payment.createdAt)} · {payment.transactionRef}</small></div>)}</div> : <p className="admin-muted">No verified paid transactions recorded for this user.</p>}
-            <h3 className="admin-subheading">Premium assignment history</h3>
-            {userDetail.membershipHistory.length ? <div className="admin-simple-list">{userDetail.membershipHistory.map((event,index)=><div key={index}><span>{event.action === "assigned" ? "Premium assigned" : "Premium removed"} · {event.durationMonths ? event.durationMonths + " months" : "—"}</span><small>{dateTime(event.createdAt)} · Expires {dateTime(event.expiresAt)}</small></div>)}</div> : <p className="admin-muted">No manual assignment history.</p>}
+
           </>}
         </div> : <>
           {modal === "users" && <div className="admin-modal-toolbar admin-user-toolbar">
-            <div className="admin-inner-tabs"><button className={segment === "all" ? "active" : ""} onClick={() => { setSegment("all"); setSearch(""); }}>All users</button><button className={segment === "free" ? "active" : ""} onClick={() => { setSegment("free"); setSearch(""); }}>Free users</button><button className={segment === "premium" ? "active" : ""} onClick={() => { setSegment("premium"); setSearch(""); }}>Premium users</button></div>
+            <strong className="admin-result-count">All registered accounts</strong>
             <span className="admin-result-count">{total.toLocaleString("en-IN")} users · 10 per page</span>
             <label className="admin-search"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by email address" type="search" /></label>
           </div>}
@@ -577,7 +551,6 @@ export default function AdminDashboard() {
                     <strong>{userName(user)}</strong>
                     <span className="admin-user-card-email">{user.email || "Email unavailable"}</span>
                     <div className="admin-user-card-badges">
-                      <span className={"admin-plan-pill " + (user.planId === "premium" ? "premium" : "")}>{user.planId === "premium" ? "PREMIUM" : "FREE"}</span>
                       <span className={"admin-status-pill " + (user.status === "suspended" ? "status-danger" : "status-online")}>{user.status === "suspended" ? "Suspended" : "Active account"}</span>
                       <span className={"admin-status-pill " + (user.online ? "status-online" : "")}>{user.online ? "Online now" : "Offline"}</span>
                     </div>
@@ -585,7 +558,7 @@ export default function AdminDashboard() {
                 </div>
                 <div className="admin-user-card-facts">
                   <div><span>JOINED</span><strong>{dateOnly(user.createdAt)}</strong></div>
-                  <div><span>MEMBERSHIP</span><strong>{user.planId === "premium" ? (user.membership.durationMonths ? user.membership.durationMonths + " months · Premium" : "Premium") : "Free plan"}</strong><small>{user.planId === "premium" ? "Expires " + dateOnly(user.membership.expiresAt) : "No active Premium access"}</small></div>
+                  <div><span>PLAYBACK ACCESS</span><strong>Unlimited</strong><small>No plan or cooldown</small></div>
                   <div><span>ACTIVE TIME</span><strong>{duration(user.activeSeconds)}</strong><small>Last seen {dateTime(user.lastSeenAt)}</small></div>
                   <div><span>DEVICE & BROWSER</span><strong>{user.browser || "Unknown"} · {user.operatingSystem || "Unknown"}</strong><small>{user.deviceType || "Device not recorded"}</small></div>
                 </div>
@@ -593,7 +566,6 @@ export default function AdminDashboard() {
                 <div className="admin-user-card-actions">
                   <button className="admin-row-action" onClick={() => openUser(user)}><Eye size={14} /> View full profile</button>
                   <div className="admin-row-actions">
-                    {user.planId === "premium" ? <button className="admin-mini-danger" onClick={() => removePremium(user)}>Remove Premium</button> : <button className="admin-mini-primary" onClick={() => setAssignUser(user)}>Assign Premium</button>}
                     {user.status === "suspended" ? <button className="admin-mini-neutral" onClick={() => unsuspendAccount(user)}>Restore</button> : <button className="admin-mini-neutral" onClick={() => setSuspendUser(user)}>Suspend</button>}
                   </div>
                 </div>
@@ -614,9 +586,7 @@ export default function AdminDashboard() {
                   <strong>{sale.currency || ""} {(Number(sale.amountMinor || 0) / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}</strong>
                 </div>
                 <div className="admin-record-facts">
-                  <div><span>PLAN</span><strong>{sale.planId || "—"}</strong></div>
-                  <div><span>BILLING CYCLE</span><strong>{sale.billingCycle || "—"}</strong></div>
-                  <div><span>TRANSACTION DATE</span><strong>{dateTime(sale.paidAt || sale.createdAt)}</strong></div>
+                                    <div><span>TRANSACTION DATE</span><strong>{dateTime(sale.paidAt || sale.createdAt)}</strong></div>
                   <div><span>PROVIDER</span><strong>{sale.provider || "—"}</strong></div>
                 </div>
                 <div className="admin-record-reference">
@@ -629,7 +599,7 @@ export default function AdminDashboard() {
                 </div>
               </article>)}
             </div>}
-            {listReady && !listLoading && rows.length === 0 && !error && <EmptyState title={modal === "sales" ? "No payment records yet" : modal === "guests" ? "No guest records yet" : "No users match this search"} detail={modal === "sales" ? "No transactions were returned for this filter. Payment checkout integration is not connected yet." : modal === "guests" ? "No guest identities have been recorded yet. A guest record appears after guest activity is captured." : search ? "Try another email address or switch the user segment." : "No registered member accounts were returned for this segment."} />}
+            {listReady && !listLoading && rows.length === 0 && !error && <EmptyState title={modal === "sales" ? "No payment records yet" : modal === "guests" ? "No guest records yet" : "No users match this search"} detail={modal === "sales" ? "No transactions were returned for this filter. Payment checkout integration is not connected yet." : modal === "guests" ? "No guest identities have been recorded yet. A guest record appears after guest activity is captured." : search ? "Try another email address." : "No registered member accounts were returned for this segment."} />}
             {listLoading && (rows.length === 0
               ? <AdminRecordsSkeleton count={4} />
               : <div className="admin-list-loading"><LoaderCircle className="admin-spin" size={18} /> Loading records…</div>)}
@@ -638,10 +608,6 @@ export default function AdminDashboard() {
             {rows.length > 0 && !hasMore && <p className="admin-end-list">Showing all {total.toLocaleString("en-IN")} records</p>}
           </div>
         </>}
-      </ModalFrame>}
-
-      {assignUser && <ModalFrame title="Assign Premium" subtitle={assignUser.email} onClose={() => setAssignUser(null)} wide={false}>
-        <div className="admin-form-stack"><label>Premium duration<select value={durationMonths} onChange={(event)=>setDurationMonths(event.target.value)}><option value="1">1 month</option><option value="6">6 months</option><option value="8">8 months</option><option value="10">10 months</option><option value="12">12 months · 1 year</option></select></label><div className="admin-info-note"><CalendarClock size={17}/><p>Starts immediately and expires on {dateOnly(previewExpiry(durationMonths))}. This grant is attached to the user record and is not a payment sale.</p></div><button className="admin-primary-button admin-full-button" disabled={mutationLoading} onClick={assignPremium}>{mutationLoading ? "Saving…" : "Confirm Premium assignment"}</button></div>
       </ModalFrame>}
 
       {suspendUser && <ModalFrame title="Suspend account" subtitle={suspendUser.email} onClose={() => setSuspendUser(null)} wide={false}>
