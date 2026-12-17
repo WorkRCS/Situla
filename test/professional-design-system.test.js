@@ -169,7 +169,7 @@ test("the active layout loads the unified /new visual system without legacy desi
   assert.match(css, /\.new-header/);
   assert.match(css, /\.new-hero/);
   assert.match(css, /@media \(max-width:\s*767px\)/);
-  assert.match(css, /@media \(prefers-reduced-motion:reduce\)/);
+  assert.match(css, /@media \(prefers-reduced-motion:\s*reduce\)/);
 });
 
 
