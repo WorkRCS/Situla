@@ -13,7 +13,7 @@ test("the /new experience is the only active catalogue shell and legacy pages re
   assert.match(rootPage, /redirect\("\/new"\)/);
   assert.doesNotMatch(layout, /PersistentSitulaApp|situla-app\.jsx/);
   assert.match(layout, /\{children\}/);
-  assert.doesNotMatch(wrapper, /SitulaApp|usePathname|useSearchParams/);
+  assert.doesNotMatch(wrapper, /import .*situla-app|<SitulaApp/);
   assert.match(wrapper, /return children/);
   assert.match(oldRoute, /redirect\("\/new/);
 

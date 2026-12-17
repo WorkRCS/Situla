@@ -165,60 +165,50 @@ test("Cartoons reuse the header search and expose Movie-style badge, Save and Sh
   assert.ok(backend.includes("CARTOON_BADGE_CACHE_TTL_MS = 5 * 60 * 1000"));
 });
 
-test("Cartoon detail and watch routes mount the dedicated components", async () => {
-  const series = await read("../app/cartoons/tv/[tmdbId]/page.jsx");
-  const movie = await read("../app/cartoons/watch/movie/[tmdbId]/page.jsx");
-  const episode = await read("../app/cartoons/watch/tv/[tmdbId]/[seasonNumber]/[episodeNumber]/page.jsx");
-  const player = await read("../app/components/cartoon-media-player.jsx");
-  assert.match(series, /<SiteWorkspace><CartoonSeriesDetail tmdbId=\{id\} \/><\/SiteWorkspace>/);
-  assert.match(movie, /<CartoonMediaPlayer type="movie" tmdbId=\{id\} \/>/);
-  assert.match(episode, /<CartoonMediaPlayer type="tv"/);
+test("legacy Cartoon detail and watch URLs redirect into the unified /new player", async () => {
+  const [series, movie, episode, app, player] = await Promise.all([
+    read("../app/cartoons/tv/[tmdbId]/page.jsx"),
+    read("../app/cartoons/watch/movie/[tmdbId]/page.jsx"),
+    read("../app/cartoons/watch/tv/[tmdbId]/[seasonNumber]/[episodeNumber]/page.jsx"),
+    read("../app/new/[[...view]]/page.jsx"),
+    read("../app/components/cartoon-media-player.jsx")
+  ]);
+  assert.match(series, /redirect\("\/new\/title\/cartoon_tv\//);
+  assert.match(movie, /redirect\("\/new\/player\/cartoon_movie\//);
+  assert.match(episode, /redirect\("\/new\/player\/cartoon_tv\//);
+  assert.match(app, /CartoonMediaPlayer/);
   assert.match(player, /iframeUrl && sessionId && !error/);
   assert.match(player, /cartoonMoviePlaybackUrl\(tmdbId, resume\)/);
   assert.match(player, /cartoonTvPlaybackUrl\(tmdbId, seasonNumber, episodeNumber, resume\)/);
 });
 
-test("Cartoon listing pages use the same responsive catalogue frame and Movie/TV detail/player templates", async () => {
-  const [app, catalog, detail, player, css, cartoonsPage, moviesPage, tvPage] = await Promise.all([
-    read("../app/components/situla-app.jsx"),
-    read("../app/components/cartoons-catalog.jsx"),
-    read("../app/components/cartoon-series-detail.jsx"),
-    read("../app/components/cartoon-media-player.jsx"),
-    read("../app/globals.css"),
+
+test("Cartoon listings use the unified /new catalogue and enforce Kids Mode at the API boundary", async () => {
+  const [app, feed, backend, cartoonsPage, moviesPage, tvPage, css] = await Promise.all([
+    read("../app/components/new-cinema-app.jsx"),
+    read("../src/new-catalog-feed.js"),
+    read("../src/app.js"),
     read("../app/cartoons/page.jsx"),
     read("../app/cartoons/movies/page.jsx"),
-    read("../app/cartoons/tv/page.jsx")
+    read("../app/cartoons/tv/page.jsx"),
+    read("../app/new-cinema.css")
   ]);
-  assert.ok(app.includes('"cartoons-catalog-page"'));
-  assert.match(cartoonsPage, /redirect\("\/new\/cartoons"\)/);
-  assert.match(moviesPage, /redirect\("\/new\/cartoons"\)/);
-  assert.match(tvPage, /redirect\("\/new\/cartoons"\)/);
-  assert.ok(app.includes('CartoonsCatalog view={tab} kidsMode={kidsMode}'));
-  assert.ok(catalog.includes('kidsMode ? "SITULA KIDS · FAMILY CATALOGUE" : "SITULA · CARTOON CATALOGUE"'));
-  assert.ok(catalog.includes('className="pb-8 cartoons-listing-catalog"'));
-  assert.equal(catalog.includes("catalog-toolbar-sort-only"), false);
-  assert.equal(catalog.includes("SITULA KIDS · APPROVED CATALOGUE"), false);
-  assert.equal(catalog.includes("Random</option>"), false);
-  assert.ok(catalog.includes("listingSentinelRef"));
-  assert.ok(catalog.includes('limit: "48"'));
-  assert.ok(catalog.includes("items.slice(0, visibleCount).map"));
-  assert.ok(css.includes(".catalog-infinite-sentinel"));
-  assert.ok(css.includes("@media (max-width:767px)"));
-  for (const token of ["series-detail-page", "tv-detail-page", "series-detail-hero", "series-detail-layout", "series-detail-panel", "episode-guide-grid"]) {
-    assert.ok(detail.includes(token), "Cartoon detail uses shared TV detail class " + token);
-  }
-  for (const token of ["watch-screen", "series-watch-screen", "series-watch-frame", "series-watch-context", "watch-topbar"]) {
-    assert.ok(player.includes(token), "Cartoon player uses shared Movie/TV player class " + token);
-  }
-  assert.ok(player.includes("iframeUrl && sessionId && !error"));
-  assert.ok(detail.includes("/api/cartoons/series/"));
-  assert.ok(detail.includes("fetch(\"/api/kids-mode\""));
-  assert.ok(detail.includes('kidsMode ? "SITULA KIDS · CARTOON TV SERIES" : "SITULA · CARTOON TV SERIES"'));
-  assert.ok(detail.includes("setEpisodeNumber"));
-  assert.ok(detail.includes("Play episode"));
-  assert.ok(detail.includes("Verified episode guide unavailable"));
-  assert.ok(detail.includes("!hasEpisodeGuide"));
+  const { getNewCatalogSources } = await import("../src/new-catalog-feed.js");
+  const kidsSources = getNewCatalogSources("home", true, 1, "kids-test-seed");
+  assert.deepEqual(kidsSources.map((source) => source.kind), ["cartoon_movie", "cartoon_tv"]);
+  assert.ok(kidsSources.every((source) => source.path.includes("kids-test-seed")));
+  for (const route of [cartoonsPage, moviesPage, tvPage]) assert.match(route, /redirect\("\/new\/cartoons"\)/);
+  assert.match(app, /\/api\/kids-mode/);
+  assert.ok(app.includes('className={"new-kids-toggle" + (kidsMode ? " is-active" : "")}'));
+  assert.ok(feed.includes('source("cartoon_movie"'));
+  assert.ok(feed.includes('source("cartoon_tv"'));
+  assert.ok(backend.includes("kidsModeOn && !['cartoon_movie', 'cartoon_tv'].includes(mediaType)"));
+  assert.ok(backend.includes("approvedCartoonMovieFilter"));
+  assert.ok(backend.includes("approvedCartoonSeriesFilter"));
+  assert.ok(css.includes(".new-header .new-kids-toggle"));
+  assert.ok(css.includes("display: inline-flex !important"));
 });
+
 
 test("advanced search keeps filters tucked away and loads database facets", async () => {
   const app = await read("../app/components/situla-app.jsx");

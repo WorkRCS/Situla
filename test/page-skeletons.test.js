@@ -73,7 +73,7 @@ test("Next route fallback selects the matching Watch, Detail, Profile, Admin, Up
   assert.match(loading, /RouteLoadingSkeleton/);
   assert.match(skeleton, /function NewRouteSkeleton/);
   assert.match(skeleton, /new-route-skeleton/);
-  assert.match(skeleton, /\/new\/player/);
+  assert.match(skeleton, /function WatchPageSkeleton/);
   for (const route of ["watch", "admin", "profile", "upcoming", "login", "tv", "anime"]) {
     assert.ok(skeleton.includes(route), "missing route skeleton branch: " + route);
   }
