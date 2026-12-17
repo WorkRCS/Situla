@@ -337,15 +337,6 @@ const userSchema = new mongoose.Schema({
   status: { type: String, enum: ['active', 'suspended'], default: 'active' },
   suspendedUntil: { type: Date, default: null },
   suspensionReason: { type: String, default: '', maxlength: 240 },
-  planId: { type: String, enum: ['free', 'premium'], default: 'free' },
-  membership: {
-    billingCycle: { type: String, enum: ['monthly', 'six-months', 'yearly', 'custom', null], default: null },
-    status: { type: String, enum: ['inactive', 'active', 'expired'], default: 'inactive' },
-    startedAt: { type: Date, default: null },
-    expiresAt: { type: Date, default: null },
-    durationMonths: { type: Number, min: 1, max: 24, default: null },
-    activatedBy: { type: mongoose.Schema.Types.ObjectId, default: null }
-  },
   lastLoginAt: { type: Date, default: null },
   kidsMode: { type: Boolean, default: false },
 }, { timestamps: true, versionKey: false, strict: true });
@@ -441,19 +432,6 @@ activitySessionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 activitySessionSchema.index({ ownerType: 1, ownerId: 1, lastSeenAt: -1 });
 activitySessionSchema.index({ guestAccessId: 1, lastSeenAt: -1 });
 
-const membershipEventSchema = new mongoose.Schema({
-  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  adminId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  action: { type: String, enum: ['assigned', 'removed'], required: true },
-  planId: { type: String, enum: ['free', 'premium'], required: true },
-  billingCycle: { type: String, default: null },
-  durationMonths: { type: Number, min: 1, max: 24, default: null },
-  startedAt: { type: Date, default: null },
-  expiresAt: { type: Date, default: null },
-  reason: { type: String, default: 'Admin assignment', maxlength: 240 }
-}, { timestamps: true, versionKey: false, strict: true });
-membershipEventSchema.index({ userId: 1, createdAt: -1 });
-
 const paymentTransactionSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   email: { type: String, trim: true, lowercase: true, maxlength: 254, default: '' },
@@ -462,8 +440,6 @@ const paymentTransactionSchema = new mongoose.Schema({
   status: { type: String, enum: ['pending', 'succeeded', 'failed'], required: true },
   amountMinor: { type: Number, min: 0, required: true },
   currency: { type: String, required: true, uppercase: true, maxlength: 3 },
-  planId: { type: String, default: 'premium' },
-  billingCycle: { type: String, default: null },
   paidAt: { type: Date, default: null },
   failureCode: { type: String, default: '', maxlength: 100 }
 }, { timestamps: true, versionKey: false, strict: true });
@@ -560,6 +536,5 @@ export const UsageState = mongoose.models.UsageState || mongoose.model('UsageSta
 export const PlaybackSession = mongoose.models.PlaybackSession || mongoose.model('PlaybackSession', playbackSessionSchema);
 export const AuthRateLimit = mongoose.models.AuthRateLimit || mongoose.model('AuthRateLimit', authRateLimitSchema);
 export const ActivitySession = mongoose.models.ActivitySession || mongoose.model('ActivitySession', activitySessionSchema);
-export const MembershipEvent = mongoose.models.MembershipEvent || mongoose.model('MembershipEvent', membershipEventSchema);
 export const PaymentTransaction = mongoose.models.PaymentTransaction || mongoose.model('PaymentTransaction', paymentTransactionSchema);
 export const AdminAuditLog = mongoose.models.AdminAuditLog || mongoose.model('AdminAuditLog', adminAuditLogSchema);
