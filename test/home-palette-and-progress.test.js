@@ -17,26 +17,38 @@ test("the /new Home uses its active featured artwork and does not mount the reti
   assert.match(css, /\.new-shelf-track/);
 });
 
-test("movie, TV, Anime and Cartoon players share Vidly Slate and watch chrome", async () => {
-  const [movie, series, cartoons, chrome, urls] = await Promise.all([
+test("movie, TV, Anime and Cartoon players use the Vidly-native iframe without custom controls", async () => {
+  const [movie, series, cartoons, navigation, urls] = await Promise.all([
     read("../app/components/movie-media-player.jsx"),
     read("../app/components/media-player.jsx"),
     read("../app/components/cartoon-media-player.jsx"),
-    read("../app/components/watch-player-chrome.jsx"),
+    read("../app/components/watch-player-navigation.jsx"),
     read("../src/player-urls.js")
   ]);
   for (const player of [movie, series, cartoons]) {
-    assert.match(player, /WatchPlayerChrome/);
-    assert.match(player, /brightness/);
+    assert.match(player, /WatchPlayerNavigation/);
     assert.match(player, /VIDLY_PLAYBACK_ORIGIN/);
+    assert.doesNotMatch(player, /WatchPlayerChrome|brightness|watch-player-display/);
   }
-  assert.match(chrome, /Back to Situla/);
-  assert.match(chrome, /Screen brightness/);
+  assert.match(navigation, /Back to Situla/);
+  assert.match(navigation, /document\.referrer/);
   assert.match(urls, /SLATE_THEME = "slate"/);
+  await assert.rejects(read("../app/components/watch-player-chrome.jsx"));
 });
 
-test("player chrome keeps volume and quality selection inside the Vidly iframe", async () => {
-  const chrome = await read("../app/components/watch-player-chrome.jsx");
-  assert.match(chrome, /Volume and video quality are controlled in the Vidly player/);
-  assert.match(chrome, /type="range"/);
+test("Vidly's native player owns volume, quality, subtitles and touch controls", async () => {
+  const [movie, series, cartoon, css] = await Promise.all([
+    read("../app/components/movie-media-player.jsx"),
+    read("../app/components/media-player.jsx"),
+    read("../app/components/cartoon-media-player.jsx"),
+    read("../app/globals.css")
+  ]);
+  for (const player of [movie, series, cartoon]) {
+    assert.match(player, /allowFullScreen/);
+    assert.doesNotMatch(player, /brightness|volumeControl|qualityControl|subtitleControl/);
+  }
+  assert.match(css, /touch-action: auto/);
+  assert.match(css, /\.watch-page-navigation/);
+  assert.match(css, /\.watch-frame/);
 });
+
