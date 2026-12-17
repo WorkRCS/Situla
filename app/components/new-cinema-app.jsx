@@ -32,6 +32,72 @@ import {
 import { optimizeTmdbImageUrl } from "../../src/media-image";
 import { fetchNewCatalogBatch, mergeFreshCatalogItems } from "../../src/new-catalog-feed.js";
 
+const SHARE_POSTER_CACHE_LIMIT = 8;
+const SHARE_POSTER_MAX_BYTES = 8 * 1024 * 1024;
+const sharePosterBlobs = new Map();
+const sharePosterRequests = new Map();
+
+async function prepareSharePosterBlob(posterUrl) {
+  const key = String(posterUrl || "");
+  if (!key) return null;
+  if (sharePosterBlobs.has(key)) {
+    const cached = sharePosterBlobs.get(key);
+    sharePosterBlobs.delete(key);
+    sharePosterBlobs.set(key, cached);
+    return cached;
+  }
+  if (sharePosterRequests.has(key)) return sharePosterRequests.get(key);
+
+  const request = (async () => {
+    const response = await fetch("/api/share-poster?url=" + encodeURIComponent(key), {
+      cache: "force-cache",
+      credentials: "same-origin",
+      signal: AbortSignal.timeout(15_000)
+    });
+    if (!response.ok) throw new Error("Poster could not be prepared for sharing.");
+    const blob = await response.blob();
+    if (!["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif"].includes(blob.type) ||
+        !blob.size || blob.size > SHARE_POSTER_MAX_BYTES) {
+      throw new Error("The poster is not a supported share image.");
+    }
+    return blob;
+  })();
+
+  sharePosterRequests.set(key, request);
+  try {
+    const blob = await request;
+    sharePosterBlobs.set(key, blob);
+    while (sharePosterBlobs.size > SHARE_POSTER_CACHE_LIMIT) {
+      const oldestKey = sharePosterBlobs.keys().next().value;
+      if (oldestKey === undefined) break;
+      sharePosterBlobs.delete(oldestKey);
+    }
+    return blob;
+  } finally {
+    sharePosterRequests.delete(key);
+  }
+}
+
+function createSharePosterFile(title, blob) {
+  const extensions = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+    "image/avif": "avif",
+    "image/gif": "gif"
+  };
+  const slug = String(title || "situla-poster")
+    .normalize("NFKD")
+    .replace(/[^a-zA-Z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 48)
+    .toLowerCase() || "situla-poster";
+  return new File([blob], slug + "." + extensions[blob.type], {
+    type: blob.type,
+    lastModified: Date.now()
+  });
+}
+
 const NAV_ITEMS = [
   { id: "home", label: "Home", icon: Home, href: "/new" },
   { id: "movies", label: "Movies", icon: Film, href: "/new/movies" },
@@ -172,7 +238,7 @@ function SafeImage({ item, size = "w342", className = "", alt = "", eager = fals
   );
 }
 
-function Shelf({ title, eyebrow, items, kind, onOpen, saved, onToggleSaved, onShare, variant = "poster" }) {
+function Shelf({ title, eyebrow, items, kind, onOpen, saved, onToggleSaved, onShare, onPrepareShare, variant = "poster" }) {
   const trackRef = useRef(null);
   const scroll = useCallback((direction) => {
     const track = trackRef.current;
@@ -231,6 +297,8 @@ function Shelf({ title, eyebrow, items, kind, onOpen, saved, onToggleSaved, onSh
                 type="button"
                 className="new-media-share"
                 onClick={() => onShare?.(item, itemKind)}
+                onPointerEnter={() => onPrepareShare?.(item)}
+                onFocus={() => onPrepareShare?.(item)}
                 aria-label={"Share " + mediaTitle(item, itemKind)}
                 title="Share title, poster and direct link"
               >
@@ -452,7 +520,12 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
     });
   }, []);
 
-  const shareItem = useCallback(async (item, kind) => {
+  const prepareShareItem = useCallback((item) => {
+    const poster = mediaPoster(item);
+    if (poster) void prepareSharePosterBlob(poster).catch(() => {});
+  }, []);
+
+  const shareItem = useCallback((item, kind) => {
     const route = mediaRoute(item, kind);
     if (!route || typeof window === "undefined") return;
     const id = kind === "movie" ? item.imdbId
@@ -466,17 +539,29 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
       kind.replaceAll("_", " ").toUpperCase() + " · ID: " + String(id || ""),
       poster ? "Poster: " + poster : ""
     ].filter(Boolean).join("\\n");
+    const blob = sharePosterBlobs.get(String(poster || ""));
+    let data = { title, text: shareText, url };
+
+    if (blob && typeof File === "function" && typeof navigator.canShare === "function") {
+      const file = createSharePosterFile(title, blob);
+      const fileData = { files: [file], title, text: shareText, url };
+      if (navigator.canShare(fileData)) data = fileData;
+    }
 
     if (typeof navigator.share === "function") {
+      // Invoke the native share sheet in this click turn, before any awaits.
       try {
-        await navigator.share({ title, text: shareText, url });
+        const sharing = navigator.share(data);
+        void Promise.resolve(sharing).catch((error) => {
+          if (error?.name !== "AbortError" && navigator.clipboard?.writeText) {
+            void navigator.clipboard.writeText(url + "\\n" + shareText).catch(() => {});
+          }
+        });
         return;
-      } catch (error) {
-        if (error?.name === "AbortError") return;
-      }
+      } catch {}
     }
     if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(url + "\\n" + shareText);
+      void navigator.clipboard.writeText(url + "\\n" + shareText).catch(() => {});
     }
   }, []);
 
@@ -936,7 +1021,9 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
             {continueItems.length > 0 && (
               <Shelf title="Continue watching" eyebrow="YOUR HISTORY" items={continueItems} kind="movie" saved={saved} onToggleSaved={toggleSaved}
                 onShare={shareItem}
-                onShare={shareItem} variant="continue" />
+                onPrepareShare={prepareShareItem}
+                onShare={shareItem}
+                onPrepareShare={prepareShareItem} variant="continue" />
             )}
             {loading ? <CatalogSkeletonGrid /> : catalogFeed.length ? (
               <Shelf
@@ -947,6 +1034,7 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
                 saved={saved}
                 onToggleSaved={toggleSaved}
                 onShare={shareItem}
+                onPrepareShare={prepareShareItem}
                 variant="grid"
               />
             ) : !error ? (
@@ -1063,6 +1151,7 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
               saved={saved}
               onToggleSaved={toggleSaved}
                 onShare={shareItem}
+                onPrepareShare={prepareShareItem}
               variant="grid"
             />
           ) : view === "saved" ? (
