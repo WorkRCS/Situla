@@ -256,9 +256,6 @@ export async function revokeCurrentSession(c) {
 
 export function safeUser(user) {
   if (!user) return null;
-  const premiumActive = user.planId === 'premium' &&
-    user.membership?.status === 'active' &&
-    (!user.membership?.expiresAt || new Date(user.membership.expiresAt) > new Date());
   const name = user.displayName || user.email.split('@')[0];
   return {
     id: String(user._id),
@@ -269,15 +266,8 @@ export function safeUser(user) {
     emailVerified: Boolean(user.emailVerified),
     role: user.role,
     status: user.status,
-    planId: premiumActive ? 'premium' : 'free',
+    accessLevel: 'unlimited',
     kidsMode: Boolean(user.kidsMode),
-    membership: {
-      billingCycle: user.membership?.billingCycle || null,
-      status: user.membership?.status || 'inactive',
-      startedAt: user.membership?.startedAt || null,
-      expiresAt: user.membership?.expiresAt || null,
-      durationMonths: user.membership?.durationMonths || null
-    },
     suspendedUntil: user.suspendedUntil || null,
     suspensionReason: user.suspensionReason || '',
     createdAt: user.createdAt,
