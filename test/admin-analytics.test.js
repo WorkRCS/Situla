@@ -42,7 +42,7 @@ test("membership metadata never changes the universal playback policy", () => {
     membership: { status: "active", billingCycle: "monthly", expiresAt: new Date(Date.now() + 60000) }
   };
   const policy = getWatchPolicy(user);
-  assert.equal(policy.planId, "unlimited");
+  assert.equal(policy.accessLevel, "unlimited");
   assert.equal(policy.allowanceSeconds, null);
   assert.equal(policy.cooldownSeconds, 0);
 });
