@@ -108,6 +108,10 @@ const NAV_ITEMS = [
   { id: "saved", label: "My List", icon: Bookmark, href: "/new/saved" }
 ];
 
+function isCartoonKind(kind) {
+  return String(kind || "").startsWith("cartoon_");
+}
+
 function mediaTitle(item, kind) {
   if (kind === "anime") return item.titleEnglish || item.title || "Untitled";
   return item.title || item.name || "Untitled";
@@ -664,7 +668,7 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
 
   const refreshCatalog = useCallback(async () => {
     if (!["home", "movies", "tv", "anime", "cartoons"].includes(view) ||
-        !kidsModeReady || loading || catalogRefreshInFlightRef.current) {
+        !kidsModeReady || loading || loadingMoreRef.current || catalogRefreshInFlightRef.current) {
       return;
     }
 
@@ -893,9 +897,12 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
   }, []);
 
   const mixed = useMemo(() => {
-    const items = mergeCatalogItems([], [...movies.slice(0, 8), ...tv.slice(0, 6), ...anime.slice(0, 6), ...cartoons.slice(0, 8)]);
+    const candidates = kidsMode
+      ? cartoons
+      : [...movies.slice(0, 8), ...tv.slice(0, 6), ...anime.slice(0, 6), ...cartoons.slice(0, 8)];
+    const items = mergeCatalogItems([], candidates);
     return items.sort((a, b) => (Number(b.popularity || b.rank || 0) - Number(a.popularity || a.rank || 0)));
-  }, [movies, tv, anime, cartoons]);
+  }, [movies, tv, anime, cartoons, kidsMode]);
 
   const heroes = useMemo(() => mixed.slice(0, 8), [mixed]);
   const hero = heroes[heroIndex % Math.max(1, heroes.length)];
@@ -916,8 +923,13 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
     return () => window.clearInterval(timer);
   }, [heroes.length, loading, menuOpen, searchOpen, view]);
 
+  const visibleCatalogFeed = kidsMode
+    ? catalogFeed.filter((item) => isCartoonKind(item._kind || item.mediaType))
+    : catalogFeed;
   const catalogPageItems = view === "saved"
-    ? savedItems.map((item) => ({ ...item, _kind: item._kind || item.mediaType || "movie" }))
+    ? savedItems
+        .filter((item) => !kidsMode || isCartoonKind(item._kind || item.mediaType))
+        .map((item) => ({ ...item, _kind: item._kind || item.mediaType || "movie" }))
     : view === "movies"
       ? catalogFeed.filter((item) => ["movie", "cartoon_movie"].includes(item._kind))
       : view === "tv"
@@ -927,7 +939,9 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
           : view === "cartoons"
             ? catalogFeed.filter((item) => item._kind.startsWith("cartoon_"))
             : catalogFeed;
-  const continueItems = useMemo(() => historyItems.slice(0, 10).map((item) => {
+  const continueItems = useMemo(() => (kidsMode
+    ? historyItems.filter((item) => isCartoonKind(item.mediaType || item._kind))
+    : historyItems).slice(0, 10).map((item) => {
     const mediaType = String(item.mediaType || "").toLowerCase();
     const kind = mediaType === "cartoon_tv"
       ? "cartoon_tv"
@@ -939,7 +953,7 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
             ? "anime"
             : "movie";
     return { ...item, _kind: kind };
-  }), [historyItems]);
+  }), [historyItems, kidsMode]);
   const pageTitle = kidsMode && view !== "saved"
     ? "Kids & Family"
     : view === "movies" ? "Movies" : view === "tv" ? "TV Shows" : view === "anime" ? "Anime" : view === "cartoons" ? "Cartoons" : view === "saved" ? "My List" : view === "search" ? "Search" : "Discover";
@@ -1144,11 +1158,11 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
               onPrepareShare={prepareShareItem}
               variant="continue" />
             )}
-            {loading ? <CatalogSkeletonGrid /> : catalogFeed.length ? (
+            {loading ? <CatalogSkeletonGrid /> : visibleCatalogFeed.length ? (
               <Shelf
                 title={kidsMode ? "Family picks" : "Discover all"}
                 eyebrow={kidsMode ? "APPROVED FOR KIDS" : "MOVIES · SERIES · ANIME · CARTOONS"}
-                items={catalogFeed}
+                items={visibleCatalogFeed}
                 kind="movie"
                 saved={saved}
                 onToggleSaved={toggleSaved}
@@ -1160,7 +1174,7 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
               <div className="new-empty"><Film size={30} /><h2>No titles available yet</h2><p>There are no titles to show in this catalogue right now.</p></div>
             ) : null}
             <div className="new-feed-footer" ref={feedSentinelRef}>
-              {catalogLoadingMore ? <span><LoaderCircle size={18} />Loading more titles…</span> : error ? <button type="button" onClick={retryCatalogues}><RefreshCw size={15} />Retry titles</button> : catalogHasMore ? <button type="button" onClick={loadMoreCatalog}>Load more</button> : catalogFeed.length > 0 && <span>You're all caught up.</span>}
+              {catalogLoadingMore ? <span><LoaderCircle size={18} />Loading more titles…</span> : error ? <button type="button" onClick={retryCatalogues}><RefreshCw size={15} />Retry titles</button> : catalogHasMore ? <button type="button" onClick={loadMoreCatalog}>Load more</button> : visibleCatalogFeed.length > 0 && <span>You're all caught up.</span>}
             </div>
           </div>
         </>

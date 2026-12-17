@@ -22,6 +22,10 @@ test("new cinema app has working search, Kids Mode, and resilient poster images"
   assert.match(app, /feedAutoLoadArmedRef/);
   assert.match(app, /refreshSeed: catalogSeedRef\.current/);
   assert.match(app, /batch\.hasMore && !batch\.errors\.length && hasNewItems && nextCatalogPage < MAX_CATALOG_PAGES/);
+  assert.match(app, /const mixed = useMemo\(\(\) => \{/);
+  assert.match(app, /const visibleCatalogFeed = kidsMode[\s\S]*?catalogFeed\.filter\(\(item\) => isCartoonKind/);
+  assert.match(app, /historyItems\.filter\(\(item\) => isCartoonKind/);
+  assert.match(app, /savedItems[\s\S]*?filter\(\(item\) => !kidsMode \|\| isCartoonKind/);
   assert.match(app, /const MAX_CATALOG_PAGES = 40/);
   assert.match(app, /12_000/);
   assert.match(app, /type="search"/);
