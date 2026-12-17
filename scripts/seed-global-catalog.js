@@ -882,13 +882,19 @@ async function readExistingRows() {
 function stageOfflineCatalog(context) {
   const offline = prepareOfflineCatalog();
   for (const record of offline.movie.records) {
-    acceptRecord(context, "movies", record, yearOf(record, "releaseDate"), "releaseDate", "imdbId");
+    if (remaining(context, "movies")) {
+      acceptRecord(context, "movies", record, yearOf(record, "releaseDate"), "releaseDate", "imdbId");
+    }
   }
   for (const record of offline.tv.records) {
-    acceptRecord(context, "tv", record, yearOf(record, "firstAirDate"), "firstAirDate", "tmdbId");
+    if (remaining(context, "tv")) {
+      acceptRecord(context, "tv", record, yearOf(record, "firstAirDate"), "firstAirDate", "tmdbId");
+    }
   }
   for (const record of offline.anime.records) {
-    acceptRecord(context, "anime", record, yearOf(record, "airedFrom"), "airedFrom", "malId");
+    if (remaining(context, "anime")) {
+      acceptRecord(context, "anime", record, yearOf(record, "airedFrom"), "airedFrom", "malId");
+    }
   }
   return {
     offlineMovies: context.records.movies.length,
@@ -995,17 +1001,36 @@ async function insertInBatches(Model, records, label) {
   return { inserted, duplicates, total: await Model.countDocuments() };
 }
 
+function combineWriteSummary(previous, next) {
+  if (!previous) return next;
+  return {
+    inserted: previous.inserted + next.inserted,
+    duplicates: previous.duplicates + next.duplicates,
+    total: next.total
+  };
+}
+
 async function persistMoviePhase(context, summary) {
-  summary.movies = await insertInBatches(Movie, context.records.movies.splice(0), "Movies");
-  summary.cartoonMovies = await insertInBatches(
-    CartoonMovie, context.records.cartoonMovies.splice(0), "Cartoon Movies"
+  summary.movies = combineWriteSummary(
+    summary.movies,
+    await insertInBatches(Movie, context.records.movies.splice(0), "Movies")
+  );
+  summary.cartoonMovies = combineWriteSummary(
+    summary.cartoonMovies,
+    await insertInBatches(CartoonMovie, context.records.cartoonMovies.splice(0), "Cartoon Movies")
   );
 }
 
 async function persistTvPhase(context, summary, existingCartoonSeriesIds) {
-  summary.tv = await insertInBatches(TvSeries, context.records.tv.splice(0), "TV");
+  summary.tv = combineWriteSummary(
+    summary.tv,
+    await insertInBatches(TvSeries, context.records.tv.splice(0), "TV")
+  );
   const series = context.records.cartoonSeries.splice(0);
-  summary.cartoonSeries = await insertInBatches(CartoonSeries, series, "Cartoon TV");
+  summary.cartoonSeries = combineWriteSummary(
+    summary.cartoonSeries,
+    await insertInBatches(CartoonSeries, series, "Cartoon TV")
+  );
   const candidateSeriesIds = series.map((record) => Number(record.tmdbId))
     .filter((id) => !existingCartoonSeriesIds.has(id));
   const savedSeries = candidateSeriesIds.length
@@ -1028,11 +1053,17 @@ async function persistTvPhase(context, summary, existingCartoonSeriesIds) {
     episodeKeys.add(key);
     return true;
   });
-  summary.cartoonEpisodes = await insertInBatches(CartoonEpisode, newEpisodes, "Cartoon Episodes");
+  summary.cartoonEpisodes = combineWriteSummary(
+    summary.cartoonEpisodes,
+    await insertInBatches(CartoonEpisode, newEpisodes, "Cartoon Episodes")
+  );
 }
 
 async function persistAnimePhase(context, summary) {
-  summary.anime = await insertInBatches(AnimeSeries, context.records.anime.splice(0), "Anime");
+  summary.anime = combineWriteSummary(
+    summary.anime,
+    await insertInBatches(AnimeSeries, context.records.anime.splice(0), "Anime")
+  );
 }
 
 async function persistPrepared(context, existingCartoonSeriesIds) {
@@ -1067,6 +1098,13 @@ export async function seedGlobalCatalog() {
 
   const incrementalInserted = {};
   const incrementalWrites = !STRICT && !DRY_RUN;
+  if (incrementalWrites) {
+    // Write validated local packs before potentially slow third-party discovery.
+    await persistMoviePhase(context, incrementalInserted);
+    await persistTvPhase(context, incrementalInserted, existingCartoonSeriesIds);
+    await persistAnimePhase(context, incrementalInserted);
+  }
+
   const movieNeeded = remaining(context, "movies") || remaining(context, "cartoonMovies");
   if (movieNeeded) {
     for (let firstPage = 1; firstPage <= MAX_DISCOVERY_PAGES &&
@@ -1109,7 +1147,7 @@ export async function seedGlobalCatalog() {
     kind,
     required: remaining(context, kind),
     prepared: prepared[kind]
-  })).filter((entry) => entry.prepared < entry.required);
+  })).filter((entry) => entry.required > 0);
 
   console.log("Validated offline contribution:", JSON.stringify(offlineSummary));
   console.log("Prepared new records:", JSON.stringify(prepared));
