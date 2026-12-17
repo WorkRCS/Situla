@@ -1494,7 +1494,7 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
     }).slice(0, 8);
   }, [homeBrowseItems, movies, tvShows, animeShows]);
 
-  const premiumCatalog = accountUser?.planId === "premium";
+  const premiumCatalog = false;
   const homeCollections = useMemo(() => buildHomeCollections({
     spotlightItems: homeHeroItems,
     movies,
@@ -2091,7 +2091,7 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
                       <strong>{demoSignedIn ? accountUser?.name || 'Welcome to Situla' : "Welcome to Situla"}</strong>
                       <small>{demoSignedIn ? accountUser?.email || 'Sign in to access your account' : "Sign in to access your account"}</small>
                     </span>
-                    {demoSignedIn && accountUser?.planId === "premium" && <BadgeCheck size={16} aria-label="Verified Premium member" />}
+                    
                   </div>
                   <div className="header-popover-divider" />
                   <section className="header-kids-mode" aria-label="Kids Mode toggle">
@@ -2750,11 +2750,10 @@ export default function SitulaApp({ view = "home", initialQuery = "" }) {
                   </a>
                 </div>
                 <p className="about-provider-disclaimer">IMDb, TMDB and MyAnimeList are referenced for their respective title identifiers. Situla is an independent product and is not affiliated with or endorsed by these services.</p>
-                <Link href="/plans" className="premium-coming-soon premium-plan-link" aria-label="Explore Situla Premium plans">
-                  <span className="premium-kicker">SITULA PREMIUM</span>
-                  <span className="premium-plan-copy"><strong>Explore Situla Premium</strong><em className="premium-status premium-status-available">AVAILABLE</em><small>Compare plans and discover membership benefits.</small></span>
-                  <span className="premium-plan-action"><MousePointerClick className="premium-plan-pointer" size={18} aria-hidden="true" /><span>VIEW PLANS</span><ArrowUpRight size={14} aria-hidden="true" /></span>
-                </Link>
+                <div className="premium-coming-soon" role="note">
+                  <span className="premium-kicker">SITULA ACCESS</span>
+                  <span className="premium-plan-copy"><strong>Full access for everyone</strong><small>No membership tiers, watch quotas or cooldowns.</small></span>
+                </div>
                 <p className="mt-3 text-[10px] font-bold tracking-[.14em] text-[#73798a]">SITULA · WEB APP</p>
               </div>
             </div>
