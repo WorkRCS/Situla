@@ -994,28 +994,29 @@ async function insertInBatches(Model, records, label) {
   return { inserted, duplicates, total: await Model.countDocuments() };
 }
 
-async function persistPrepared(context, existingCartoonSeriesIds) {
-  const summary = {};
-  summary.movies = await insertInBatches(Movie, context.records.movies, "Movies");
-  summary.tv = await insertInBatches(TvSeries, context.records.tv, "TV");
-  summary.anime = await insertInBatches(AnimeSeries, context.records.anime, "Anime");
-  summary.cartoonMovies = await insertInBatches(CartoonMovie, context.records.cartoonMovies, "Cartoon Movies");
-  summary.cartoonSeries = await insertInBatches(CartoonSeries, context.records.cartoonSeries, "Cartoon TV");
+async function persistMoviePhase(context, summary) {
+  summary.movies = await insertInBatches(Movie, context.records.movies.splice(0), "Movies");
+  summary.cartoonMovies = await insertInBatches(
+    CartoonMovie, context.records.cartoonMovies.splice(0), "Cartoon Movies"
+  );
+}
 
-  const candidateSeriesIds = context.records.cartoonSeries
-    .map((record) => Number(record.tmdbId))
+async function persistTvPhase(context, summary, existingCartoonSeriesIds) {
+  summary.tv = await insertInBatches(TvSeries, context.records.tv.splice(0), "TV");
+  const series = context.records.cartoonSeries.splice(0);
+  summary.cartoonSeries = await insertInBatches(CartoonSeries, series, "Cartoon TV");
+  const candidateSeriesIds = series.map((record) => Number(record.tmdbId))
     .filter((id) => !existingCartoonSeriesIds.has(id));
   const savedSeries = candidateSeriesIds.length
     ? await CartoonSeries.find({ tmdbId: { $in: candidateSeriesIds } }).select("tmdbId").lean()
     : [];
-  const insertedSeriesIds = new Set(savedSeries.map((record) => Number(record.tmdbId)));
-  const episodesForNewSeries = context.records.cartoonEpisodes.filter((episode) =>
-    insertedSeriesIds.has(Number(episode.seriesTmdbId))
+  const savedSeriesIds = new Set(savedSeries.map((record) => Number(record.tmdbId)));
+  const episodesForNewSeries = context.records.cartoonEpisodes.splice(0).filter((episode) =>
+    savedSeriesIds.has(Number(episode.seriesTmdbId))
   );
   const existingEpisodes = episodesForNewSeries.length
-    ? await CartoonEpisode.find({
-        seriesTmdbId: { $in: [...insertedSeriesIds] }
-      }).select("seriesTmdbId seasonNumber episodeNumber").lean()
+    ? await CartoonEpisode.find({ seriesTmdbId: { $in: [...savedSeriesIds] } })
+      .select("seriesTmdbId seasonNumber episodeNumber").lean()
     : [];
   const episodeKeys = new Set(existingEpisodes.map((item) =>
     item.seriesTmdbId + ":" + item.seasonNumber + ":" + item.episodeNumber
@@ -1027,6 +1028,17 @@ async function persistPrepared(context, existingCartoonSeriesIds) {
     return true;
   });
   summary.cartoonEpisodes = await insertInBatches(CartoonEpisode, newEpisodes, "Cartoon Episodes");
+}
+
+async function persistAnimePhase(context, summary) {
+  summary.anime = await insertInBatches(AnimeSeries, context.records.anime.splice(0), "Anime");
+}
+
+async function persistPrepared(context, existingCartoonSeriesIds) {
+  const summary = {};
+  await persistMoviePhase(context, summary);
+  await persistTvPhase(context, summary, existingCartoonSeriesIds);
+  await persistAnimePhase(context, summary);
   return summary;
 }
 
@@ -1052,28 +1064,50 @@ export async function seedGlobalCatalog() {
   console.log("Existing eligible records:", JSON.stringify(existingContext.counts));
   console.log("After validated offline packs:", JSON.stringify(context.counts));
 
-  for (let firstPage = 1; firstPage <= MAX_DISCOVERY_PAGES &&
-      (remaining(context, "movies") || remaining(context, "cartoonMovies")); firstPage += DISCOVERY_PAGES) {
-    const candidates = await discoverTmdb("movie", firstPage);
-    await processMovieCandidates(candidates, context);
+  const incrementalInserted = {};
+  const incrementalWrites = !STRICT && !DRY_RUN;
+  const movieNeeded = remaining(context, "movies") || remaining(context, "cartoonMovies");
+  if (movieNeeded) {
+    for (let firstPage = 1; firstPage <= MAX_DISCOVERY_PAGES &&
+        (remaining(context, "movies") || remaining(context, "cartoonMovies")); firstPage += DISCOVERY_PAGES) {
+      const candidates = await discoverTmdb("movie", firstPage);
+      await processMovieCandidates(candidates, context);
+    }
   }
-  for (let firstPage = 1; firstPage <= MAX_DISCOVERY_PAGES &&
-      (remaining(context, "tv") || remaining(context, "cartoonSeries")); firstPage += DISCOVERY_PAGES) {
-    const candidates = await discoverTmdb("tv", firstPage);
-    await processTvCandidates(candidates, context);
+  if (incrementalWrites) await persistMoviePhase(context, incrementalInserted);
+
+  const tvNeeded = remaining(context, "tv") || remaining(context, "cartoonSeries");
+  if (tvNeeded) {
+    for (let firstPage = 1; firstPage <= MAX_DISCOVERY_PAGES &&
+        (remaining(context, "tv") || remaining(context, "cartoonSeries")); firstPage += DISCOVERY_PAGES) {
+      const candidates = await discoverTmdb("tv", firstPage);
+      await processTvCandidates(candidates, context);
+    }
   }
-  for (let page = 1; page <= MAX_ANILIST_PAGES && remaining(context, "anime"); page += 1) {
-    const candidates = await discoverAnime(page);
-    await processAnimeCandidates(candidates, context);
+  if (incrementalWrites) {
+    await persistTvPhase(context, incrementalInserted, existingCartoonSeriesIds);
   }
 
-  const prepared = Object.fromEntries(
-    Object.keys(context.records).map((key) => [key, context.records[key].length])
-  );
+  if (remaining(context, "anime")) {
+    for (let page = 1; page <= MAX_ANILIST_PAGES && remaining(context, "anime"); page += 1) {
+      const candidates = await discoverAnime(page);
+      await processAnimeCandidates(candidates, context);
+    }
+  }
+  if (incrementalWrites) await persistAnimePhase(context, incrementalInserted);
+
+  const prepared = {
+    movies: context.counts.movies - existingContext.counts.movies,
+    tv: context.counts.tv - existingContext.counts.tv,
+    anime: context.counts.anime - existingContext.counts.anime,
+    cartoonMovies: context.counts.cartoonMovies - existingContext.counts.cartoonMovies,
+    cartoonSeries: context.counts.cartoonSeries - existingContext.counts.cartoonSeries,
+    cartoonEpisodes: 0
+  };
   const shortfalls = Object.keys(GLOBAL_CATALOG_TARGETS).map((kind) => ({
     kind,
     required: remaining(context, kind),
-    prepared: context.records[kind].length
+    prepared: prepared[kind]
   })).filter((entry) => entry.prepared < entry.required);
 
   console.log("Validated offline contribution:", JSON.stringify(offlineSummary));
@@ -1089,7 +1123,9 @@ export async function seedGlobalCatalog() {
     return { dryRun: true, existing: existingContext.counts, prepared, shortfalls };
   }
 
-  const inserted = await persistPrepared(context, existingCartoonSeriesIds);
+  const inserted = incrementalWrites
+    ? incrementalInserted
+    : await persistPrepared(context, existingCartoonSeriesIds);
   const finalContext = createContext(await readExistingRows());
   const qualifiedTotal = Object.values(finalContext.counts).reduce((sum, value) => sum + value, 0);
   const summary = {
