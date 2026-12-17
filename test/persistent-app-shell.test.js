@@ -4,34 +4,39 @@ import { readFile } from "node:fs/promises";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
-test("the /new experience is the only active catalogue shell and legacy pages redirect to it", async () => {
-  const layout = await read("../app/layout.jsx");
-  const wrapper = await read("../app/components/persistent-situla-app.jsx");
-  const rootPage = await read("../app/page.jsx");
-  const oldRoute = await read("../app/old/[[...view]]/page.jsx");
+test("the root URL redirects to the single /new customer experience", async () => {
+  const [root, route, layout] = await Promise.all([
+    read("../app/page.jsx"), read("../app/new/[[...view]]/page.jsx"), read("../app/layout.jsx")
+  ]);
+  assert.match(root, /redirect\("\/new"\)/);
+  assert.match(route, /NewCinemaApp/);
+  assert.match(route, /NewTitleDetail/);
+  assert.match(layout, /new-cinema\.css/);
+  assert.doesNotMatch(layout, /situla-app\.jsx|PersistentSitulaApp/);
+});
 
-  assert.match(rootPage, /redirect\("\/new"\)/);
-  assert.doesNotMatch(layout, /PersistentSitulaApp|situla-app\.jsx/);
-  assert.match(layout, /\{children\}/);
-  assert.doesNotMatch(wrapper, /import .*situla-app|<SitulaApp/);
-  assert.match(wrapper, /return children/);
-  assert.match(oldRoute, /redirect\("\/new/);
+test("the /new route tree supports every catalogue category and shared player", async () => {
+  const route = await read("../app/new/[[...view]]/page.jsx");
+  for (const component of ["MovieMediaPlayer", "SeriesMediaPlayer", "CartoonMediaPlayer"]) assert.ok(route.includes(component));
+  for (const kind of ["movie", "tv", "anime", "cartoon_movie", "cartoon_tv"]) assert.ok(route.includes('"' + kind + '"'));
+});
 
-  const routes = [
-    ["../app/movies/page.jsx", "/new/movies"],
-    ["../app/tv/page.jsx", "/new/tv"],
-    ["../app/anime/page.jsx", "/new/anime"],
-    ["../app/cartoons/page.jsx", "/new/cartoons"],
-    ["../app/saved/page.jsx", "/new/saved"],
-    ["../app/settings/page.jsx", "/new/settings"],
-    ["../app/login/page.jsx", "/new/login"],
-    ["../app/profile/page.jsx", "/new/profile"]
-  ];
-  for (const [path, destination] of routes) {
-    const source = await read(path);
-    assert.ok(source.includes('redirect("' + destination + '")'), path + " must use the new route");
+test("legacy UI source files are absent from the application source tree", async () => {
+  const { access } = await import("node:fs/promises");
+  for (const path of [
+    "../app/components/situla-app.jsx", "../app/components/cartoons-catalog.jsx",
+    "../app/components/site-sidebar.jsx", "../app/components/three-card-hero.jsx",
+    "../app/old/[[...view]]/page.jsx", "../app/watch/[imdbId]/player.jsx"
+  ]) await assert.rejects(access(new URL(path, import.meta.url)));
+});
+
+test("legacy routes redirect to the matching /new views", async () => {
+  const config = await read("../next.config.mjs");
+  for (const source of ["/movies", "/tv", "/anime", "/cartoons", "/search", "/saved", "/profile", "/settings", "/login", "/plans", "/upcoming"]) {
+    assert.ok(config.includes('source: "' + source + '"'), "missing alias " + source);
   }
-  const search = await read("../app/search/page.jsx");
-  assert.match(search, /\/new\/search\?q=/);
-  assert.match(search, /encodeURIComponent\(query\)/);
+  assert.match(config, /destination: "\/new\/movies"/);
+  assert.match(config, /destination: "\/new\/tv"/);
+  assert.match(config, /destination: "\/new\/anime"/);
+  assert.match(config, /destination: "\/new\/cartoons"/);
 });
