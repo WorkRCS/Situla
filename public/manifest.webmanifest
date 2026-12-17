@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Situla",
   "short_name": "Situla",
-  "description": "Discover movies, TV series, and anime on Situla.",
+  "description": "Discover movies, TV series, anime, and cartoons on Situla.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
