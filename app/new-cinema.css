@@ -21,7 +21,8 @@
   position: fixed;
   z-index: 100;
   inset: 0 0 auto;
-  height: 64px;
+  height: calc(64px + env(safe-area-inset-top));
+  padding-top: env(safe-area-inset-top);
   border-bottom: 1px solid rgba(255, 255, 255, .08);
   background: rgba(11, 15, 23, .76);
   -webkit-backdrop-filter: blur(24px) saturate(160%);
@@ -966,7 +967,7 @@
 
 @media (max-width: 767px) {
   .new-header {
-    height: 62px;
+    height: calc(62px + env(safe-area-inset-top));
   }
 
   .new-header-inner {

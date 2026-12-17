@@ -26,7 +26,7 @@ test("the /new catalogue uses optimized lazy poster rendering and stable route s
     read("../app/components/page-skeletons.jsx")
   ]);
   assert.match(app, /SafeImage/);
-  assert.match(app, /loading="lazy"/);
+  assert.match(app, /loading=\{eager \? "eager" : "lazy"\}/);
   assert.match(app, /decoding="async"/);
   assert.match(app, /posterFallbackUrl/);
   assert.match(skeleton, /NewRouteSkeleton/);

@@ -281,7 +281,7 @@ test("the current /new catalogue renders the unified cards, search and Kids Mode
   assert.match(app, /new-media-save/);
   assert.match(app, /new-media-share/);
   assert.match(app, /new-kids-toggle/);
-  assert.ok(app.includes('placeholder={kidsMode ? "Search cartoons…" : "Search movies, TV & anime…"}'));
+  assert.match(app, /placeholder="Search movies, shows, anime\.\.\."/);
   assert.match(app, /new-search-trigger/);
   assert.match(css, /\.new-media-card/);
   assert.match(css, /\.new-search-input:focus-within/);

@@ -2,13 +2,15 @@ const PRIVATE_PAGE_MATCHERS = [
   /^\/admin(?:\/|$)/,
   /^\/(?:profile|saved|settings|upcoming|login|suspended)(?:\/|$)/,
   /^\/watch(?:\/|$)/,
-  /^\/cartoons\/watch(?:\/|$)/
+  /^\/cartoons\/watch(?:\/|$)/,
+  /^\/new\/(?:profile|saved|settings|login|player)(?:\/|$)/
 ];
 
 const DETAIL_PAGE_MATCHERS = [
   /^\/anime\/[0-9]{1,12}$/,
   /^\/tv\/[0-9]{1,12}$/,
-  /^\/cartoons\/tv\/[0-9]{1,12}$/
+  /^\/cartoons\/tv\/[0-9]{1,12}$/,
+  /^\/new\/title\/(?:movie|tv|anime|cartoon_movie|cartoon_tv)\/[A-Za-z0-9_-]+$/
 ];
 
 function matchesAny(pathname, matchers) {
@@ -27,21 +29,25 @@ export function getPageSecurityPolicy(value = "/") {
     pathname = "/";
   }
 
+  const isNewAccount = /^\/new\/(?:profile|saved|settings|login)(?:\/|$)/.test(pathname);
+  const isNewKidsDetail = /^\/new\/title\/cartoon_(?:movie|tv)\/[A-Za-z0-9_-]+$/.test(pathname);
   const isPrivate = matchesAny(pathname, PRIVATE_PAGE_MATCHERS);
   const isDetail = matchesAny(pathname, DETAIL_PAGE_MATCHERS);
   const isPlayback = /^\/watch(?:\/|$)/.test(pathname) ||
-    /^\/cartoons\/watch(?:\/|$)/.test(pathname);
+    /^\/cartoons\/watch(?:\/|$)/.test(pathname) ||
+    /^\/new\/player(?:\/|$)/.test(pathname);
 
   let kind = "public";
   if (pathname === "/browser-check") kind = "browser-check";
   else if (/^\/admin(?:\/|$)/.test(pathname)) kind = "admin";
   else if (isPlayback) kind = "playback";
   else if (/^\/upcoming(?:\/|$)/.test(pathname)) kind = "account-activity";
-  else if (/^\/(?:profile|saved|settings|login|suspended)(?:\/|$)/.test(pathname)) kind = "account";
-  else if (/^\/cartoons\/tv\/[0-9]{1,12}$/.test(pathname)) kind = "kids-detail";
-  else if (/^\/cartoons(?:\/|$)/.test(pathname)) kind = "kids-catalog";
+  else if (isNewAccount || /^\/(?:profile|saved|settings|login|suspended)(?:\/|$)/.test(pathname)) kind = "account";
+  else if (isNewKidsDetail || /^\/cartoons\/tv\/[0-9]{1,12}$/.test(pathname)) kind = "kids-detail";
+  else if (/^\/new\/cartoons(?:\/|$)/.test(pathname) || /^\/cartoons(?:\/|$)/.test(pathname)) kind = "kids-catalog";
   else if (isDetail) kind = "catalog-detail";
-  else if (/^\/(?:movies|tv|anime|search)(?:\/|$)/.test(pathname)) kind = "adult-catalog";
+  else if (/^\/new(?:\/(?:movies|tv|anime|search))?(?:\/|$)/.test(pathname) ||
+      /^\/(?:movies|tv|anime|search)(?:\/|$)/.test(pathname)) kind = "adult-catalog";
 
   return Object.freeze({
     kind,
