@@ -322,3 +322,23 @@ test("Kids Mode hydration applies the confirmed mode before revealing navigation
     "the confirmed mode must be committed before navigation/content becomes visible");
 });
 
+
+
+test("the active responsive app keeps Kids Mode visible and share controls on every poster card", async () => {
+  const [app, css, feed] = await Promise.all([
+    read("../app/components/new-cinema-app.jsx"),
+    read("../app/new-cinema.css"),
+    read("../src/new-catalog-feed.js")
+  ]);
+  assert.ok(app.includes('className={"new-kids-toggle" + (kidsMode ? " is-active" : "")}'));
+  assert.ok(app.includes('aria-label="Kids Mode"'));
+  assert.ok(css.includes(".new-header .new-kids-toggle"));
+  assert.ok(css.includes("display: inline-flex !important"));
+  assert.ok(app.includes('className="new-media-share"'));
+  assert.ok(app.includes("Share2 size={15}"));
+  assert.ok(app.includes("onShare={shareItem}"));
+  assert.ok(app.includes('navigator.share({ title, text: shareText, url })'));
+  assert.ok(app.includes('kind.replaceAll("_", " ").toUpperCase() + " · ID: "'));
+  assert.ok(feed.includes('query.set("sort", "random")'));
+  assert.ok(feed.includes('query.set("random", "true")'));
+});
