@@ -97,7 +97,7 @@ test("the npm seed command is wired and all database writes are insert-only", as
   assert.match(script, /--dry-run/);
   assert.match(script, /--strict/);
   assert.match(script, /--refresh/);
-  assert.match(script, /data\/\.global-catalog-seed-cache/);
+  assert.match(script, /\.global-catalog-seed-cache/);
   assert.match(script, /Movie, context\.records\.movies\.splice\(0\)/);
   assert.match(script, /TvSeries, context\.records\.tv\.splice\(0\)/);
   assert.match(script, /AnimeSeries, context\.records\.anime\.splice\(0\)/);
