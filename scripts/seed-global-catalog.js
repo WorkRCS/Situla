@@ -44,6 +44,14 @@ const MAX_TV_SEASONS = 24;
 const ANILIST_REQUEST_INTERVAL_MS = 2200;
 let nextAniListRequestAt = 0;
 
+export function hasTmdbCredentials(environment = process.env) {
+  return [
+    environment.TMDB_API_KEY,
+    environment.TMDB_READ_ACCESS_TOKEN,
+    environment.TMDB_ACCESS_TOKEN
+  ].some((value) => String(value || "").trim().length > 0);
+}
+
 const INDIAN_LANGUAGES = new Set([
   "hi", "hin", "hindi", "ta", "tam", "tamil", "te", "tel", "telugu",
   "ml", "mal", "malayalam", "kn", "kan", "kannada", "bn", "ben", "bengali",
@@ -1099,8 +1107,10 @@ export async function seedGlobalCatalog() {
   if (!process.env.MONGODB_URI || !process.env.MONGODB_DB_NAME) {
     throw new Error("Set MONGODB_URI and MONGODB_DB_NAME in .env before running this seed.");
   }
-  if (!process.env.TMDB_API_KEY && !process.env.TMDB_READ_ACCESS_TOKEN && !process.env.TMDB_ACCESS_TOKEN) {
-    throw new Error("Set TMDB_API_KEY or TMDB_READ_ACCESS_TOKEN in .env. AniList does not require a key.");
+  const tmdbEnabled = hasTmdbCredentials();
+  if (!tmdbEnabled) {
+    console.warn("TMDB credentials not configured. Continuing in keyless mode.");
+    console.warn("Using bundled Movie/TV/Anime data and keyless AniList discovery; additional TMDB-based Movies, TV and Cartoons will be skipped.");
   }
   await mkdir(CACHE_DIR, { recursive: true });
   await connectDatabase();
@@ -1127,22 +1137,26 @@ export async function seedGlobalCatalog() {
   }
 
   const movieNeeded = remaining(context, "movies") || remaining(context, "cartoonMovies");
-  if (movieNeeded) {
+  if (movieNeeded && tmdbEnabled) {
     for (let firstPage = 1; firstPage <= MAX_DISCOVERY_PAGES &&
         (remaining(context, "movies") || remaining(context, "cartoonMovies")); firstPage += DISCOVERY_PAGES) {
       const candidates = await discoverTmdb("movie", firstPage);
       await processMovieCandidates(candidates, context);
     }
+  } else if (movieNeeded) {
+    console.warn("Movie/Cartoon Movie quotas remain below target because TMDB discovery is disabled in keyless mode.");
   }
   if (incrementalWrites) await persistMoviePhase(context, incrementalInserted);
 
   const tvNeeded = remaining(context, "tv") || remaining(context, "cartoonSeries");
-  if (tvNeeded) {
+  if (tvNeeded && tmdbEnabled) {
     for (let firstPage = 1; firstPage <= MAX_DISCOVERY_PAGES &&
         (remaining(context, "tv") || remaining(context, "cartoonSeries")); firstPage += DISCOVERY_PAGES) {
       const candidates = await discoverTmdb("tv", firstPage);
       await processTvCandidates(candidates, context);
     }
+  } else if (tvNeeded) {
+    console.warn("TV/Cartoon TV quotas remain below target because TMDB discovery is disabled in keyless mode.");
   }
   if (incrementalWrites) {
     await persistTvPhase(context, incrementalInserted, existingCartoonSeriesIds);

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   ANILIST_QUERY, GLOBAL_CATALOG_TARGETS, GLOBAL_CATALOG_UPCOMING_TARGETS,
   GLOBAL_CATALOG_TOTAL_TARGET, GLOBAL_CATALOG_YEAR_START, GLOBAL_CATALOG_YEAR_END,
-  buildTmdbDiscoveryRequests, isAllowedCatalogYear, isIndianOrigin,
+  buildTmdbDiscoveryRequests, hasTmdbCredentials, isAllowedCatalogYear, isIndianOrigin,
   isDisallowedCatalogContent, hasPreferredCatalogGenre, titleYearKey,
   isFutureDate, isUpcomingCatalogRecord, mapAniListAnime, createContext, acceptRecord, remaining
 } from "../scripts/seed-global-catalog.js";
@@ -45,6 +45,15 @@ test("release years are restricted to 2020 through 2027", () => {
   assert.equal(isAllowedCatalogYear(2026), true);
   assert.equal(isAllowedCatalogYear("2027-12-31"), true);
   assert.equal(isAllowedCatalogYear(2028), false);
+});
+
+test("TMDB credentials are optional and detected only when nonblank", () => {
+  assert.equal(hasTmdbCredentials({}), false);
+  assert.equal(hasTmdbCredentials({ TMDB_API_KEY: "" }), false);
+  assert.equal(hasTmdbCredentials({ TMDB_READ_ACCESS_TOKEN: "   " }), false);
+  assert.equal(hasTmdbCredentials({ TMDB_API_KEY: "public-key-configured" }), true);
+  assert.equal(hasTmdbCredentials({ TMDB_READ_ACCESS_TOKEN: "read-token-configured" }), true);
+  assert.equal(hasTmdbCredentials({ TMDB_ACCESS_TOKEN: "legacy-token-configured" }), true);
 });
 
 test("TMDB discovery requests filter by year, genre and requested page", () => {
@@ -123,6 +132,8 @@ test("the npm seed command is wired and all database writes are insert-only", as
   assert.match(script, /--strict/);
   assert.match(script, /--refresh/);
   assert.match(script, /\.global-catalog-seed-cache/);
+  assert.match(script, /Continuing in keyless mode/);
+  assert.doesNotMatch(script, /Set TMDB_API_KEY or TMDB_READ_ACCESS_TOKEN in \.env/);
   assert.match(script, /Movie, context\.records\.movies\.splice\(0\)/);
   assert.match(script, /TvSeries, context\.records\.tv\.splice\(0\)/);
   assert.match(script, /AnimeSeries, context\.records\.anime\.splice\(0\)/);

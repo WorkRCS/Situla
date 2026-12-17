@@ -1,8 +1,8 @@
 # Global 1,000-title catalogue seed
 
-This seed fills Situla's existing Movie, TV, Anime, Cartoon Movie and Cartoon TV collections. It does not introduce a new database collection.
+This seed fills Situla's existing Movie, TV, Anime, Cartoon Movie and Cartoon TV collections. It does not create new database collections.
 
-| Collection | Eligible target |
+| Collection | Target |
 |---|---:|
 | Movies | 350 |
 | TV series | 250 |
@@ -11,25 +11,34 @@ This seed fills Situla's existing Movie, TV, Anime, Cartoon Movie and Cartoon TV
 | Cartoon TV (Kids Mode) | 75 |
 | **Total** | **1,000** |
 
-Existing eligible records count toward these quotas. IDs and normalized title/year keys are checked across categories so repeated entries do not inflate the total.
+The targets are quotas, not a guarantee that every source can supply every category in every run. Existing eligible records count toward the quotas. Duplicate provider IDs and normalized title/year keys are checked across categories so repeated entries do not inflate the total.
 
 ## Content and years
 
-The release/first-air window is 2020–2027. The seed also reserves at least 10 future-dated 2027 records in each of Movies, TV and Anime, plus at least 3 in each Cartoon collection. These are counted within the category quota where space remains; where an existing category is already full with older releases, they are added on top rather than replacing/deleting an existing record. A 2027 title with a future release date is stored as Upcoming where the collection schema supports that state. The filters exclude adult records, Indian-language or India-origin productions, war/war-politics genres, propaganda and military-extremist keywords, and unsupported genres. Preferred genres include romance, horror, science fiction, fantasy, mystery, thriller, comedy, drama, adventure, crime, action, animation and family.
+The release/first-air window is 2020–2027. The seed reserves at least 10 future-dated 2027 records in each of Movies, TV and Anime, plus at least 3 in each Cartoon collection, where the data sources provide suitable entries. Upcoming releases are not invented. The filters exclude adult titles, Indian-language or India-origin productions, war/war-politics genres, propaganda and military/extremist keywords, and unsupported genres. Preferred genres include romance, horror, science fiction, fantasy, mystery, thriller, comedy, drama, adventure, crime, action, animation and family.
 
-Movie, TV and cartoon discovery and detail/artwork use TMDB. Anime discovery uses AniList and its matching MyAnimeList ID. Each stored record includes available titles, synopsis, genres, dates, ratings, source IDs/links and poster/backdrop artwork URLs. Movie cast/directors/writers and trailer URLs are included when supplied; TV and Cartoon TV include season/episode guides and stills when available. Anime uses the existing validated offline packs first, preserving their complete episode guides and stills.
+## API-key-free mode (default)
 
-Image URLs are stored as HTTPS references from the metadata providers. The seed does not download poster files or video streams.
+You do **not** need a TMDB API key to run the seed.
 
-## Configure
+With no TMDB credentials configured, the script:
+- inserts eligible, validated Movie, TV and Anime records already bundled with Situla;
+- uses the public AniList GraphQL endpoint for additional Anime discovery (no API key);
+- skips TMDB-only live discovery for additional Movies, TV and Cartoon titles;
+- prints the remaining category shortfalls in the final report rather than making up TMDB IDs, episode guides, artwork or descriptions.
 
-Copy .env.example to .env and set MongoDB plus one TMDB credential:
+This keyless mode is safe to run and useful for importing the bundled data, but it cannot promise to reach all 1,000 records. The Cartoon collections in particular depend on TMDB discovery unless suitable records already exist in the database.
+
+If TMDB credentials are already configured, the seed also uses TMDB for live Movie/TV/Cartoon discovery and detail enrichment. Credentials are optional; do not add them just to run the keyless seed.
+
+## Required database configuration
+
+Only the database connection is required in `.env`:
 
     MONGODB_URI=your_mongodb_connection_string
     MONGODB_DB_NAME=situla
-    TMDB_API_KEY=your_tmdb_v3_api_key
 
-Alternatively, set TMDB_READ_ACCESS_TOKEN to a TMDB v4 Read Access Token instead of TMDB_API_KEY. AniList does not require a key.
+The script cannot connect to your MongoDB database without those two values. Keep the real `.env` file private and never commit it.
 
 ## Run
 
@@ -44,8 +53,8 @@ Optional modes:
     node scripts/seed-global-catalog.js --strict
     node scripts/seed-global-catalog.js --refresh
 
-The normal run saves validated records category by category, then writes data/global-catalog-seed-report.json. --dry-run never writes records. --strict makes the import all-or-nothing and writes nothing unless every quota is ready. --refresh bypasses previously cached API responses.
+The normal run saves validated records category by category, then writes `data/global-catalog-seed-report.json`. `--dry-run` never writes database records. `--strict` makes the import all-or-nothing and writes nothing unless all quotas are ready. `--refresh` bypasses previously cached API responses.
 
-API responses are cached under data/.global-catalog-seed-cache/. The first discovery run makes many public metadata requests and cannot be promised to finish in seconds. Later runs reuse the cache and seek only categories still below target. The seed uses insert-only database writes; it does not update or delete existing Movie, TV, Anime or Cartoon documents.
+Public API responses are cached under `data/.global-catalog-seed-cache/`. The first AniList discovery run may take longer than a few seconds. Later runs reuse cached responses and seek only categories still below target. Database writes are insert-only: existing Movie, TV, Anime or Cartoon documents are never updated or deleted.
 
-If providers do not return enough qualifying titles, the report shows the category shortfall rather than inventing metadata. Re-run npm run seed:global after the provider catalogue has more entries or to continue using the cache.
+The final report lists inserted rows, totals, upcoming counts and category shortfalls. Re-running is safe and skips records already present.
