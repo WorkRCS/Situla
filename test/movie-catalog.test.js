@@ -17,6 +17,7 @@ function fixture() {
   return {
     id: "tt1234567",
     imdb_id: "tt1234567",
+    moviedb_id: 12345,
     type: "movie",
     name: "Example Film",
     originalTitle: "Example Original Film",
@@ -68,6 +69,7 @@ test("Cinemeta mapper preserves details while using the IMDb ID as the only cata
   const movie = mapCinemetaMovie(fixture());
   assert.ok(movie);
   assert.equal(movie.imdbId, "tt1234567");
+  assert.equal(movie.tmdbId, 12345);
   assert.equal(movie.title, "Example Film");
   assert.equal(movie.originalTitle, "Example Original Film");
   assert.ok(movie.overview.length > 80);
@@ -87,7 +89,14 @@ test("Cinemeta mapper preserves details while using the IMDb ID as the only cata
   assert.equal(movie.sourceUrl, "https://www.imdb.com/title/tt1234567/");
   assert.equal(movie.metadataSource, "Cinemeta API");
   assert.equal(validateMovieRecord(movie), true);
-  assert.equal(Object.hasOwn(movie, "tmdbId"), false);
+  assert.equal(Object.hasOwn(movie, "tmdbId"), true);
+});
+
+test("Movie schema stores an optional indexed TMDB ID while IMDb remains the canonical unique key", async () => {
+  const models = await readFile(new URL("../src/models.js", import.meta.url), "utf8");
+  assert.match(models, /tmdbId: \{ type: Number, min: 1, default: null \}/);
+  assert.match(models, /movieSchema\.index\(\{ tmdbId: 1 \}, \{ sparse: true \}\)/);
+  assert.match(models, /movieSchema\.index\(\{ imdbId: 1 \}, \{ unique: true \}\)/);
 });
 
 test("Cinemeta mapper rejects adult titles and malformed IMDb IDs", () => {
