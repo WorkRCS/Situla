@@ -1,9 +1,8 @@
 import { getCookie, setCookie } from 'hono/cookie';
 import { randomToken, hashToken, keyedHash, getClientIp, SESSION_COOKIE, GUEST_COOKIE, getAuthenticatedSession, getSuspendedSession } from './auth.js';
 import { GuestAccess, GuestSession, PlaybackSession } from './models.js';
-import { getWatchPolicy, getAccessSnapshot } from './membership-policy.js';
+import { getAccessPolicy, getAccessSnapshot } from './access-policy.js';
 
-const HEARTBEAT_MAX_SECONDS = 45;
 const ACTIVE_SESSION_LEASE_MS = 90 * 1000;
 const GUEST_SESSION_AGE_SECONDS = 30 * 24 * 60 * 60;
 
@@ -82,12 +81,7 @@ export async function resolvePlaybackPrincipal(c) {
  * Keep the existing response shape for clients that still display it.
  */
 export async function readAccessStatus(principal, now = new Date()) {
-  return getAccessSnapshot(getWatchPolicy(principal?.user || null, now), {}, now);
-}
-
-async function addWatchedSeconds(principal, seconds, now) {
-  // Playback time is not metered and never creates cooldowns.
-  return readAccessStatus(principal, now);
+  return getAccessSnapshot(getAccessPolicy(), {}, now);
 }
 
 async function applyHeartbeat(session, principal, playing, now) {
@@ -115,17 +109,9 @@ async function applyHeartbeat(session, principal, playing, now) {
     error.code = 'PLAYBACK_HEARTBEAT_CONFLICT';
     throw error;
   }
-  const elapsed = Math.max(0, (now.getTime() - expectedHeartbeat.getTime()) / 1000);
-  const billableSeconds = session.isPlaying ? Math.min(HEARTBEAT_MAX_SECONDS, Math.floor(elapsed)) : 0;
-  const access = await addWatchedSeconds(principal, billableSeconds, now);
-  if (!access.allowed) {
-    await PlaybackSession.updateOne({ _id: session._id, status: 'active' }, {
-      $set: { status: 'locked', isPlaying: false, endedAt: now, expiresAt: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000) }
-    });
-  }
+  const access = await readAccessStatus(principal, now);
   return {
     access,
-    billableSeconds,
     sessionId: String(session._id),
     startedPlaying: Boolean(playing) && !Boolean(session.isPlaying),
     mediaType: session.mediaType,
@@ -135,13 +121,6 @@ async function applyHeartbeat(session, principal, playing, now) {
 
 export async function startPlaybackSession(principal, media, now = new Date()) {
   const access = await readAccessStatus(principal, now);
-  if (!access.allowed) {
-    const error = new Error('Your watch allowance is used. Playback will be available after the cooldown.');
-    error.status = 423;
-    error.code = 'WATCH_COOLDOWN';
-    error.access = access;
-    throw error;
-  }
   await PlaybackSession.updateMany(
     {
       ownerType: principal.ownerType,
