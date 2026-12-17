@@ -99,9 +99,9 @@ Set the resulting `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and the same full 
 
 ### Universal playback access
 
-All visitors and registered accounts use the same playback policy. There are no Guest, Free, Pro or Premium watch quotas, cooldown timers, device-count gates, or membership-specific catalogue feeds. Existing membership fields remain only for compatibility with older account and audit records; they do not grant or remove playback access.
+All visitors and registered accounts use the same playback policy. There are no Guest, Free, Pro or Premium watch quotas, cooldown timers, device-count gates, or membership-specific catalogue feeds. Legacy membership fields that may still exist in older MongoDB documents are ignored; they do not grant or remove playback access.
 
-Kids Mode is independent of membership. When enabled, the server limits catalogue results and playback to approved cartoon movies and episodes. The preference is stored for the current account or guest session.
+Kids Mode applies independently of account state. When enabled, the server limits catalogue results and playback to approved cartoon movies and episodes. The preference is stored for the current account or guest session.
 
 The server still validates every media route before creating a playback session. The player iframe is mounted only after authorization succeeds, and player messages plus 15-second heartbeats keep session state current. Third-party iframe events are not cryptographic proof of playback; session accounting is not tamper-proof DRM.
 
@@ -121,8 +121,8 @@ The native Android app, source project, and Android build workflow have been per
 
 ## Admin management and activity telemetry
 
-Accounts with `User.role === "admin"` can open `/admin`. The admin dashboard exposes guest and registered-user counts, paginated guest/user/payment records, email search, member device/browser details, Premium grants/removals, and timed account suspensions. Admin APIs re-check the database role on every request and apply same-origin checks to state changes.
+Accounts with `User.role === "admin"` can open `/admin`. The admin dashboard exposes guest and registered-user counts, paginated guest/user/payment records, email search, member device/browser details, and timed account suspensions. Admin APIs re-check the database role on every request and apply same-origin checks to state changes.
 
 Activity telemetry starts when the site is visited. It records visit timestamps, foreground/active-time estimates, browser/OS/device user-agent details, and an encrypted IP value for administrative abuse/security review. Raw IP values are decrypted only for admin detail views; IP view actions are audited. Activity session records have a rolling 180-day retention period. Historical guest identities created before telemetry was enabled contain only keyed IP hashes, so their original IP addresses cannot be reconstructed. Active/idle time is an approximate foreground-page measurement, not proof of a person's attention.
 
-Manual Premium assignments are membership grants, not sales. The Admin Sales tab reads transaction records only; online checkout and verified payment-provider callbacks are not currently connected, so paid/failed sales remain empty until a payment integration is implemented.
+The Admin Sales tab reads verified transaction records only; online checkout and payment-provider callbacks are not connected, so paid/failed sales remain empty until a payment integration is implemented.
