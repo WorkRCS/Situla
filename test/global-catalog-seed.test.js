@@ -72,7 +72,9 @@ test("Indian-language and India-origin records are rejected", () => {
 test("war and propaganda metadata is excluded while requested genres are allowed", () => {
   assert.equal(isDisallowedCatalogContent({ genres: ["War"] }), true);
   assert.equal(isDisallowedCatalogContent({ keywords: ["propaganda"] }), true);
+  assert.equal(isDisallowedCatalogContent({ keywords: ["War"] }), true);
   assert.equal(isDisallowedCatalogContent({ overview: "A military propaganda campaign." }), true);
+  assert.equal(isDisallowedCatalogContent({ overview: "A story set during a war." }), true);
   assert.equal(isDisallowedCatalogContent({ genres: ["Romance"], overview: "A romantic comedy." }), false);
   for (const genre of ["Romance", "Horror", "Science Fiction", "Fantasy", "Mystery", "Thriller"]) {
     assert.equal(hasPreferredCatalogGenre([genre]), true);
