@@ -47,9 +47,9 @@ test("playback ownership stays guarded while watch usage is no longer metered", 
   const source = await (await import("node:fs/promises")).readFile(new URL("../src/access-control.js", import.meta.url), "utf8");
   const access = source.slice(source.indexOf("export async function readAccessStatus"), source.indexOf("async function applyHeartbeat"));
   const start = source.slice(source.indexOf("export async function startPlaybackSession"), source.indexOf("export async function heartbeatPlaybackSession"));
-  assert.match(access, /getAccessSnapshot\(getWatchPolicy/);
+  assert.match(access, /getAccessSnapshot\(getAccessPolicy/);
   assert.match(access, /return getAccessSnapshot/);
-  assert.match(access, /Playback time is not metered/);
+  assert.doesNotMatch(access, /metered|billableSeconds|UsageState/);
   assert.doesNotMatch(access, /UsageState|allowanceSeconds|cooldownUntil/);
   assert.doesNotMatch(start, /WATCH_COOLDOWN|allowanceSeconds/);
   assert.match(start, /PlaybackSession\.create\(/);
