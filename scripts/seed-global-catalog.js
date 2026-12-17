@@ -18,6 +18,13 @@ export const GLOBAL_CATALOG_TARGETS = Object.freeze({
   cartoonMovies: 75,
   cartoonSeries: 75
 });
+export const GLOBAL_CATALOG_UPCOMING_TARGETS = Object.freeze({
+  movies: 10,
+  tv: 10,
+  anime: 10,
+  cartoonMovies: 3,
+  cartoonSeries: 3
+});
 export const GLOBAL_CATALOG_TOTAL_TARGET = 1000;
 export const GLOBAL_CATALOG_YEAR_START = 2020;
 export const GLOBAL_CATALOG_YEAR_END = 2027;
@@ -689,6 +696,7 @@ async function discoverAnime(pageNumber = 1) {
     }
   }
   return [...candidates.values()].sort((a, b) =>
+    (Number(b.startDate?.year || b.seasonYear) - Number(a.startDate?.year || a.seasonYear)) ||
     asNumber(b.popularity) - asNumber(a.popularity) ||
     asNumber(b.averageScore) - asNumber(a.averageScore)
   );
@@ -780,6 +788,10 @@ export function isFutureDate(value) {
   return /^\d{4}-\d{2}-\d{2}$/.test(date) && date > new Date().toISOString().slice(0, 10);
 }
 
+export function isUpcomingCatalogRecord(record, year, dateField) {
+  return Number(year) === GLOBAL_CATALOG_YEAR_END && isFutureDate(record?.[dateField]);
+}
+
 function yearOf(record, dateField) {
   const date = String(record?.[dateField] || "").trim();
   if (/^\d{4}(?:-|$)/.test(date)) return Number(date.slice(0, 4));
@@ -799,6 +811,7 @@ export function categoryEligible(record, year, category) {
 export function createContext(rows) {
   const context = {
     counts: { movies: 0, tv: 0, anime: 0, cartoonMovies: 0, cartoonSeries: 0 },
+    upcomingCounts: { movies: 0, tv: 0, anime: 0, cartoonMovies: 0, cartoonSeries: 0 },
     ids: {
       movies: new Set(), tv: new Set(), anime: new Set(),
       cartoonMovies: new Set(), cartoonSeries: new Set()
@@ -819,6 +832,7 @@ export function createContext(rows) {
         .map((title) => titleYearKey(title, year)).filter(Boolean);
       if (keys.some((key) => context.titleKeys.has(key))) continue;
       context.counts[category] += 1;
+      if (isUpcomingCatalogRecord(item, year, dateField)) context.upcomingCounts[category] += 1;
       for (const key of keys) context.titleKeys.add(key);
     }
   };
@@ -844,6 +858,9 @@ export function acceptRecord(context, category, record, year, dateField, idField
   const id = String(record?.[idField] ?? "");
   if (!id || !categoryEligible(record, year, category) ||
       idConflict(context, category, id)) return false;
+  const regularNeed = Math.max(0, GLOBAL_CATALOG_TARGETS[category] - context.counts[category]);
+  const upcomingNeed = Math.max(0, GLOBAL_CATALOG_UPCOMING_TARGETS[category] - context.upcomingCounts[category]);
+  if (!regularNeed && upcomingNeed && !isUpcomingCatalogRecord(record, year, dateField)) return false;
   if (category === "cartoonMovies" && record.imdbId &&
       context.ids.movies.has(String(record.imdbId).toLowerCase())) return false;
   const titleNames = [record.title, record.originalTitle, record.titleEnglish].filter(Boolean);
@@ -860,11 +877,14 @@ export function acceptRecord(context, category, record, year, dateField, idField
   }
   context.records[category].push(record);
   context.counts[category] += 1;
+  if (isUpcomingCatalogRecord(record, year, dateField)) context.upcomingCounts[category] += 1;
   return true;
 }
 
-function remaining(context, category) {
-  return Math.max(0, GLOBAL_CATALOG_TARGETS[category] - context.counts[category]);
+export function remaining(context, category) {
+  const regularNeed = Math.max(0, GLOBAL_CATALOG_TARGETS[category] - context.counts[category]);
+  const upcomingNeed = Math.max(0, GLOBAL_CATALOG_UPCOMING_TARGETS[category] - context.upcomingCounts[category]);
+  return Math.max(regularNeed, upcomingNeed);
 }
 
 async function readExistingRows() {
@@ -1143,11 +1163,19 @@ export async function seedGlobalCatalog() {
     cartoonSeries: context.counts.cartoonSeries - existingContext.counts.cartoonSeries,
     cartoonEpisodes: 0
   };
-  const shortfalls = Object.keys(GLOBAL_CATALOG_TARGETS).map((kind) => ({
-    kind,
-    required: remaining(context, kind),
-    prepared: prepared[kind]
-  })).filter((entry) => entry.required > 0);
+  const shortfalls = Object.keys(GLOBAL_CATALOG_TARGETS).flatMap((kind) => {
+    const totalRequired = Math.max(0, GLOBAL_CATALOG_TARGETS[kind] - context.counts[kind]);
+    const upcomingRequired = Math.max(0,
+      GLOBAL_CATALOG_UPCOMING_TARGETS[kind] - context.upcomingCounts[kind]
+    );
+    return [
+      ...(totalRequired ? [{ kind, requirement: "category-total", required: totalRequired, prepared: prepared[kind] }] : []),
+      ...(upcomingRequired ? [{
+        kind, requirement: "2027-upcoming", required: upcomingRequired,
+        prepared: Math.max(0, context.upcomingCounts[kind] - existingContext.upcomingCounts[kind])
+      }] : [])
+    ];
+  });
 
   console.log("Validated offline contribution:", JSON.stringify(offlineSummary));
   console.log("Prepared new records:", JSON.stringify(prepared));
@@ -1170,6 +1198,8 @@ export async function seedGlobalCatalog() {
   const summary = {
     inserted,
     counts: finalContext.counts,
+    upcomingCounts: finalContext.upcomingCounts,
+    upcomingTargets: GLOBAL_CATALOG_UPCOMING_TARGETS,
     qualifiedTotal,
     target: GLOBAL_CATALOG_TOTAL_TARGET,
     shortfalls
