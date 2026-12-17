@@ -372,8 +372,8 @@ test("Anime embed keeps Situla MAL/episode/audio routes and uses its configured 
   assert.match(page, /normalizeAnimePlayerRoute/);
   assert.match(page, /if \(!route\) notFound\(\)/);
   assert.match(player, /animeSeriesPlaybackUrl\(animeRoute\.malId, animeRoute\.episode, animeRoute\.audio, startAt\)/);
-  assert.match(player, /event\.origin !== SERIES_PLAYBACK_ORIGIN/);
-  assert.match(player, /normalizeSeriesPlaybackEvent\(event\.data\)/);
+  assert.match(player, /event\.origin !== VIDLY_PLAYBACK_ORIGIN/);
+  assert.match(player, /normalizeVidlyPlaybackEvent\(event\.data\)/);
   assert.doesNotMatch(player, /function tryAlternateAnimeAudio/);
   assert.doesNotMatch(player, /Try \{audio === "sub" \? "Dub" : "Sub"\} instead/);
   assert.doesNotMatch(player, /episode-picker|Open episode picker|Next Episode|Episode guide|Next season|selectPickerEpisode/);
@@ -419,8 +419,8 @@ test("Watch pages delegate episode selection to the embedded iframe player", asy
   assert.ok(seriesPlayer.includes("<iframe") && seriesPlayer.includes("src={playerUrl}"));
   assert.ok(seriesPlayer.includes("tvSeriesPlaybackUrl(tvRoute.tmdbId, tvRoute.season, tvRoute.episode, startAt)"));
   assert.ok(seriesPlayer.includes("animeSeriesPlaybackUrl(animeRoute.malId, animeRoute.episode, animeRoute.audio, startAt)"));
-  assert.ok(playerUrls.includes('url.searchParams.set("episodesButton", "true")'));
-  assert.ok(playerUrls.includes('url.searchParams.set("nextEpisodeButton", "true")'));
+  assert.ok(playerUrls.includes('url.searchParams.set("theme", SLATE_THEME)'));
+  assert.ok(playerUrls.includes('url.searchParams.set("nextEpisode", "1")'));
 });
 
 test("Normal Home uses horizontal shelves while Kids mode keeps its dedicated feed", async () => {
