@@ -1,17 +1,40 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  ANILIST_QUERY, GLOBAL_CATALOG_TARGETS, GLOBAL_CATALOG_TOTAL_TARGET,
-  GLOBAL_CATALOG_YEAR_START, GLOBAL_CATALOG_YEAR_END,
+  ANILIST_QUERY, GLOBAL_CATALOG_TARGETS, GLOBAL_CATALOG_UPCOMING_TARGETS,
+  GLOBAL_CATALOG_TOTAL_TARGET, GLOBAL_CATALOG_YEAR_START, GLOBAL_CATALOG_YEAR_END,
   buildTmdbDiscoveryRequests, isAllowedCatalogYear, isIndianOrigin,
   isDisallowedCatalogContent, hasPreferredCatalogGenre, titleYearKey,
-  isFutureDate, mapAniListAnime, createContext, acceptRecord
+  isFutureDate, isUpcomingCatalogRecord, mapAniListAnime, createContext, acceptRecord, remaining
 } from "../scripts/seed-global-catalog.js";
 
 test("the category quotas total 1,000 records", () => {
   assert.equal(Object.values(GLOBAL_CATALOG_TARGETS).reduce((a, b) => a + b, 0), 1000);
   assert.equal(GLOBAL_CATALOG_TOTAL_TARGET, 1000);
   assert.deepEqual(GLOBAL_CATALOG_TARGETS, { movies: 350, tv: 250, anime: 250, cartoonMovies: 75, cartoonSeries: 75 });
+});
+
+test("reserved 2027 records are added even when a category's regular total is already full", () => {
+  assert.deepEqual(GLOBAL_CATALOG_UPCOMING_TARGETS, {
+    movies: 10, tv: 10, anime: 10, cartoonMovies: 3, cartoonSeries: 3
+  });
+  const context = createContext({
+    movies: [], tv: [], anime: [], cartoonMovies: [], cartoonSeries: [], cartoonEpisodes: []
+  });
+  context.counts.movies = GLOBAL_CATALOG_TARGETS.movies;
+  assert.equal(remaining(context, "movies"), GLOBAL_CATALOG_UPCOMING_TARGETS.movies);
+  const oldRecord = {
+    imdbId: "tt1111111", title: "Older Film", genres: ["Romance"], adult: false
+  };
+  assert.equal(acceptRecord(context, "movies", oldRecord, 2026, "releaseDate", "imdbId"), false);
+  const upcoming = {
+    imdbId: "tt1111112", title: "Future Film", genres: ["Romance"], adult: false,
+    releaseDate: "2027-07-01"
+  };
+  assert.equal(isUpcomingCatalogRecord(upcoming, 2027, "releaseDate"), true);
+  assert.equal(acceptRecord(context, "movies", upcoming, 2027, "releaseDate", "imdbId"), true);
+  assert.equal(context.upcomingCounts.movies, 1);
+  assert.equal(remaining(context, "movies"), GLOBAL_CATALOG_UPCOMING_TARGETS.movies - 1);
 });
 
 test("release years are restricted to 2020 through 2027", () => {
