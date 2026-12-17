@@ -1064,7 +1064,7 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
         <div className="new-search-overlay" role="dialog" aria-modal="true" aria-label="Search Situla" onMouseDown={(event) => event.target === event.currentTarget && setSearchOpen(false)}>
           <div className="new-search-panel">
             <header>
-              <div><span>EXPLORE SITULA</span><h2>Search</h2></div>
+              <div><h2>Search</h2></div>
               <button type="button" onClick={() => setSearchOpen(false)} aria-label="Close search"><X size={20} /></button>
             </header>
             <label className="new-search-input">
@@ -1271,10 +1271,6 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
 
       {!["home", "login", "profile", "settings", "detail"].includes(view) && (
         <div className="new-catalog-page">
-          <header className="new-catalog-heading">
-            <span>{view === "saved" ? "PERSONAL COLLECTION" : "EXPLORE SITULA"}</span>
-            <h1>{pageTitle}</h1>
-          </header>
           {view !== "saved" && <CatalogNotice message={catalogueNotice} onRetry={retryCatalogues} />}
           {loading ? <CatalogSkeletonGrid /> : catalogPageItems.length > 0 ? (
             <Shelf

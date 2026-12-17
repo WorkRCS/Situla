@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import {
   cartoonMoviePlaybackUrl,
   cartoonTvPlaybackUrl,
-  normalizeSeriesPlaybackEvent,
-  SERIES_PLAYBACK_ORIGIN
+  normalizeVidlyPlaybackEvent,
+  VIDLY_PLAYBACK_ORIGIN
 } from "../../src/player-urls.js";
 import IframeConnectionHints from "./iframe-connection-hints.jsx";
 import { attachFullscreenLandscapeLock } from "../../src/player-fullscreen.js";
@@ -186,9 +186,12 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
 
   useEffect(() => {
     const onMessage = (event) => {
-      if (event.source !== iframeRef.current?.contentWindow || event.origin !== SERIES_PLAYBACK_ORIGIN) return;
-      const data = normalizeSeriesPlaybackEvent(event.data);
+      if (event.source !== iframeRef.current?.contentWindow || event.origin !== VIDLY_PLAYBACK_ORIGIN) return;
+      const data = normalizeVidlyPlaybackEvent(event.data);
       if (!data) return;
+      const expectedMediaType = isMovie ? "movie" : "tv";
+      if (data.mediaType !== expectedMediaType || data.tmdbId !== String(tmdbId)) return;
+      if (!isMovie && (data.season !== Number(seasonNumber) || data.episode !== Number(episodeNumber))) return;
       const eventName = data.event;
       const nextDuration = Number(data.duration);
       const nextTime = Number(data.currentTime);
@@ -260,7 +263,7 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
   }
 
   return (
-    <main className={"watch-screen" + (isMovie ? "" : " series-watch-screen")}>
+    <main className={"watch-screen cartoon-watch-screen" + (isMovie ? "" : " series-watch-screen")}>
       <IframeConnectionHints src={iframeUrl} />
       {playerUrl ? (
         <>
@@ -278,7 +281,7 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
       ) : (
         <div className="player-message">
           <div className="player-message-card">
-            <div className="player-message-mark">SITULA</div>
+            <div className="player-message-mark cartoon-player-message-brand"><img src="/icon.svg" alt="" width="26" height="26" /><span>SITULA</span></div>
             <h1>{loading ? "Preparing playback" : error ? "Playback unavailable" : "Checking watch access"}</h1>
             <p>{error || (loading
               ? "Loading approved cartoon details…"
@@ -307,22 +310,22 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
         </div>
       )}
       {isMovie ? (
-        <header className="watch-topbar">
+        <header className="watch-topbar cartoon-watch-topbar">
           <button type="button" onClick={backToDetail} className="watch-control" aria-label="Back to Cartoon Movies">
             <i className="bi bi-arrow-left" aria-hidden="true" />
           </button>
           <div className="watch-title">
-            <p className="text-[9px] font-extrabold tracking-[.2em] text-[#00f5a0]">SITULA PLAYER · CARTOON MOVIE</p>
+            <div className="cartoon-player-brand"><img src="/icon.svg" alt="" width="24" height="24" /><p className="cartoon-player-kicker">SITULA PLAYER · CARTOON MOVIE</p></div>
             <h1 className="truncate text-sm font-bold">{title}</h1>
           </div>
         </header>
       ) : (
-        <div className="series-watch-context" role="group" aria-label="Cartoon episode player information">
+        <div className="series-watch-context cartoon-watch-context" role="group" aria-label="Cartoon episode player information">
           <button type="button" onClick={backToDetail} className="watch-control" aria-label="Back to Cartoon Series">
             <i className="bi bi-arrow-left" aria-hidden="true" />
           </button>
           <div className="watch-title">
-            <p className="text-[9px] font-extrabold tracking-[.2em] text-[#00f5a0]">SITULA · CARTOON TV PLAYER</p>
+            <div className="cartoon-player-brand"><img src="/icon.svg" alt="" width="24" height="24" /><p className="cartoon-player-kicker">SITULA · CARTOON TV PLAYER</p></div>
             <h1 className="truncate text-sm font-bold">{title}{episodeLabel}</h1>
           </div>
         </div>

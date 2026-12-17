@@ -2036,3 +2036,87 @@
   .new-route-skeleton-title,.new-route-skeleton-copy,.new-route-skeleton-section-title,
   .new-route-skeleton-feed > div > span,.new-route-skeleton-dock > i { animation: none; }
 }
+
+
+/* Cartoon playback uses the Vidly slate embed; the rest of Situla keeps its current players. */
+.cartoon-watch-screen {
+  background: #0f172a;
+}
+.cartoon-watch-screen .watch-frame {
+  background: #0b1220;
+}
+.cartoon-watch-screen .watch-topbar,
+.cartoon-watch-screen .series-watch-context {
+  background: linear-gradient(180deg, rgba(15, 23, 42, .94), rgba(15, 23, 42, .3) 72%, transparent);
+}
+.cartoon-watch-screen .watch-control {
+  border-color: rgba(148, 163, 184, .3);
+  color: #f8fafc;
+  background: rgba(30, 41, 59, .9);
+  box-shadow: 0 8px 22px rgba(2, 6, 23, .2);
+}
+.cartoon-player-brand {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+}
+.cartoon-player-brand img {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  border: 1px solid rgba(148, 163, 184, .28);
+  border-radius: 7px;
+  background: #0b1220;
+}
+.cartoon-player-kicker {
+  margin: 0;
+  color: #7dd3fc;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: .2em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+.cartoon-watch-screen .watch-title h1 {
+  color: #f8fafc;
+}
+.cartoon-watch-screen .player-message {
+  background: radial-gradient(ellipse at 50% 42%, #263449 0%, #0b1220 70%);
+}
+.cartoon-watch-screen .player-message-card {
+  border-color: rgba(148, 163, 184, .28);
+  background: rgba(15, 23, 42, .96);
+  box-shadow: 0 24px 80px rgba(2, 6, 23, .5);
+}
+.cartoon-watch-screen .player-message-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #e2e8f0;
+}
+.cartoon-watch-screen .player-message-mark img {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+}
+.cartoon-watch-screen .player-message-card h1 {
+  color: #f8fafc;
+}
+.cartoon-watch-screen .player-message-card p {
+  color: #b6c3d6;
+}
+.cartoon-watch-screen .gold-button {
+  border: 1px solid rgba(148, 163, 184, .38);
+  color: #f8fafc;
+  background: linear-gradient(180deg, #475569, #334155);
+}
+.cartoon-watch-screen .ghost-button {
+  border-color: rgba(148, 163, 184, .3);
+  color: #e2e8f0;
+  background: rgba(51, 65, 85, .55);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cartoon-watch-screen .watch-control { transition: none; }
+}

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { hindiMoviePlaybackUrl, normalizeAnimePlayerRoute, normalizeSeriesPlaybackEvent, normalizeTvPlayerRoute, animeSeriesPlaybackUrl, tvSeriesPlaybackUrl, moviePlaybackUrl } from "../src/player-urls.js";
+import { hindiMoviePlaybackUrl, normalizeAnimePlayerRoute, normalizeSeriesPlaybackEvent, normalizeTvPlayerRoute, normalizeVidlyPlaybackEvent, animeSeriesPlaybackUrl, tvSeriesPlaybackUrl, moviePlaybackUrl } from "../src/player-urls.js";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
@@ -39,6 +39,33 @@ test("Series playback ready, time, duration and ended events normalize for Situl
     { event: "ready", currentTime: NaN, duration: NaN });
   assert.equal(normalizeSeriesPlaybackEvent({ type: "unknown" }), null);
   assert.equal(normalizeSeriesPlaybackEvent("not-json"), null);
+});
+
+test("Vidly cartoon events normalize the documented envelope for watch history", () => {
+  const payload = {
+    type: "VIDLY_PLAYER_EVENT",
+    data: {
+      event: "timeupdate",
+      currentTime: 42.5,
+      duration: 1800,
+      tmdbId: "23456",
+      mediaType: "tv",
+      season: 2,
+      episode: 7
+    }
+  };
+  assert.deepEqual(normalizeVidlyPlaybackEvent(payload), {
+    event: "timeupdate",
+    currentTime: 42.5,
+    duration: 1800,
+    tmdbId: "23456",
+    mediaType: "tv",
+    season: 2,
+    episode: 7
+  });
+  assert.equal(normalizeVidlyPlaybackEvent(JSON.stringify(payload)).event, "timeupdate");
+  assert.equal(normalizeVidlyPlaybackEvent({ type: "PLAYER_EVENT", data: payload.data }), null);
+  assert.equal(normalizeVidlyPlaybackEvent({ type: "VIDLY_PLAYER_EVENT", data: { event: "buffering" } }), null);
 });
 
 test("TV episode routes normalize numeric TMDB IDs and reject unsafe season or episode params", () => {
@@ -515,14 +542,20 @@ test("catalog load-more failures remain visible and can be retried without losin
 });
 
 
-test("Cartoon Movie and TV embeds use the configured VidBolt TMDB routes", async () => {
+test("Cartoon Movie and TV embeds use Vidly slate TMDB URLs with resume and episode routing", async () => {
   const { cartoonMoviePlaybackUrl, cartoonTvPlaybackUrl } = await import("../src/player-urls.js");
-  const movie = new URL(cartoonMoviePlaybackUrl("12345"));
-  const episode = new URL(cartoonTvPlaybackUrl("23456", 2, 7));
-  assert.equal(movie.origin + movie.pathname, "https://vidbolt.pro/movie/12345");
-  assert.equal(movie.searchParams.get("theme"), "00f5a0");
-  assert.equal(episode.origin + episode.pathname, "https://vidbolt.pro/tv/23456/2/7");
-  assert.equal(episode.searchParams.get("nextEpisodeButton"), "true");
+  const movie = new URL(cartoonMoviePlaybackUrl("12345", 42));
+  const episode = new URL(cartoonTvPlaybackUrl("23456", 2, 7, 95));
+  assert.equal(movie.origin + movie.pathname, "https://vidly.pro/movie/12345");
+  assert.equal(movie.searchParams.get("theme"), "slate");
+  assert.equal(movie.searchParams.get("color"), "00f5a0");
+  assert.equal(movie.searchParams.get("t"), "42");
+  assert.equal(episode.origin + episode.pathname, "https://vidly.pro/tv/23456/2/7");
+  assert.equal(episode.searchParams.get("theme"), "slate");
+  assert.equal(episode.searchParams.get("color"), "00f5a0");
+  assert.equal(episode.searchParams.get("nextEpisode"), "1");
+  assert.equal(episode.searchParams.get("t"), "95");
+  assert.equal(cartoonTvPlaybackUrl("23456", "bad", 7), null);
 });
 
 test("Cartoon playback APIs retain same-origin credentials and never call account logout", async () => {
@@ -535,4 +568,8 @@ test("Cartoon playback APIs retain same-origin credentials and never call accoun
   }
   assert.equal(cartoonPlayer.includes("/api/auth/logout"), false);
   assert.doesNotMatch(cartoonPlayer, /revokeCurrentSession|clearAuthCookies/);
+  assert.match(cartoonPlayer, /event\.origin !== VIDLY_PLAYBACK_ORIGIN/);
+  assert.match(cartoonPlayer, /normalizeVidlyPlaybackEvent\(event\.data\)/);
+  assert.match(cartoonPlayer, /cartoon-watch-screen/);
+  assert.match(cartoonPlayer, /\/icon\.svg/);
 });

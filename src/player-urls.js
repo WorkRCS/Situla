@@ -3,6 +3,7 @@ export { normalizeAnimePlayerRoute };
 
 export const MOVIE_PLAYBACK_ORIGIN = "https://vidlink.pro";
 export const SERIES_PLAYBACK_ORIGIN = "https://vidbolt.pro";
+export const VIDLY_PLAYBACK_ORIGIN = "https://vidly.pro";
 const SERIES_THEME_COLOR = "00f5a0";
 const IMDB_TITLE_ID = /^tt\d{5,12}$/i;
 const TMDB_TV_ID = /^[0-9]{1,12}$/;
@@ -10,6 +11,7 @@ export const HINDI_PLAYBACK_ORIGIN = "https://slast430did.com";
 export const IFRAME_PLAYER_ORIGINS = Object.freeze([
   MOVIE_PLAYBACK_ORIGIN,
   SERIES_PLAYBACK_ORIGIN,
+  VIDLY_PLAYBACK_ORIGIN,
   HINDI_PLAYBACK_ORIGIN
 ]);
 const HINDI_PLAYBACK_BASE_URL = HINDI_PLAYBACK_ORIGIN + "/play/";
@@ -50,8 +52,25 @@ export function tvSeriesPlaybackUrl(tmdbId, season, episode, startAt = 0) {
   return withSeriesPlaybackTheme(url, startAt);
 }
 
+function withCartoonVidlyTheme(url, startAt = 0, isSeries = false) {
+  url.searchParams.set("theme", "slate");
+  url.searchParams.set("color", "00f5a0");
+  if (isSeries) url.searchParams.set("nextEpisode", "1");
+  const resumeAt = Number(startAt);
+  if (Number.isFinite(resumeAt) && resumeAt > 0) {
+    url.searchParams.set("t", String(Math.floor(resumeAt)));
+  }
+  return url.toString();
+}
+
 export function cartoonTvPlaybackUrl(tmdbId, season, episode, startAt = 0) {
-  return tvSeriesPlaybackUrl(tmdbId, season, episode, startAt);
+  const route = normalizeTvPlayerRoute(tmdbId, season, episode);
+  if (!route) return null;
+  const url = new URL(
+    "/tv/" + route.tmdbId + "/" + route.season + "/" + route.episode,
+    VIDLY_PLAYBACK_ORIGIN
+  );
+  return withCartoonVidlyTheme(url, startAt, true);
 }
 
 export function cartoonMoviePlaybackUrl(tmdbId, startAt = 0) {
@@ -59,8 +78,8 @@ export function cartoonMoviePlaybackUrl(tmdbId, startAt = 0) {
   if (!TMDB_TV_ID.test(id)) return null;
   const numericId = Number(id);
   if (!Number.isSafeInteger(numericId) || numericId < 1) return null;
-  const url = new URL("/movie/" + numericId, SERIES_PLAYBACK_ORIGIN);
-  return withSeriesPlaybackTheme(url, startAt);
+  const url = new URL("/movie/" + numericId, VIDLY_PLAYBACK_ORIGIN);
+  return withCartoonVidlyTheme(url, startAt);
 }
 
 export function animeSeriesPlaybackUrl(malId, episode, audio, startAt = 0) {
@@ -92,6 +111,38 @@ export function normalizeSeriesPlaybackEvent(payload) {
     event,
     currentTime: Number(data.time ?? data.currentTime),
     duration: Number(data.duration)
+  };
+}
+
+const VIDLY_PLAYER_EVENTS = new Set(["play", "pause", "timeupdate", "ended"]);
+
+// Normalize the documented Vidly postMessage envelope before writing cartoon progress.
+export function normalizeVidlyPlaybackEvent(payload) {
+  let message = payload;
+  if (typeof message === "string") {
+    try { message = JSON.parse(message); } catch { return null; }
+  }
+  if (!message || typeof message !== "object" || Array.isArray(message) ||
+      message.type !== "VIDLY_PLAYER_EVENT" ||
+      !message.data || typeof message.data !== "object" || Array.isArray(message.data)) {
+    return null;
+  }
+  const data = message.data;
+  const event = String(data.event || "").toLowerCase();
+  if (!VIDLY_PLAYER_EVENTS.has(event)) return null;
+  const optionalNumber = (value) => {
+    if (value === null || value === undefined || value === "") return null;
+    const number = Number(value);
+    return Number.isFinite(number) ? number : null;
+  };
+  return {
+    event,
+    currentTime: Number(data.currentTime),
+    duration: Number(data.duration),
+    tmdbId: data.tmdbId === null || data.tmdbId === undefined ? null : String(data.tmdbId),
+    mediaType: String(data.mediaType || "").toLowerCase(),
+    season: optionalNumber(data.season),
+    episode: optionalNumber(data.episode)
   };
 }
 
