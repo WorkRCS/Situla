@@ -12,9 +12,9 @@ test("the root document preconnects every configured playback host", async () =>
     read("../src/player-urls.js")
   ]);
   assert.match(urls, /IFRAME_PLAYER_ORIGINS = Object\.freeze\(/);
-  for (const host of ["vidlink.pro", "vidbolt.pro", "vidly.pro", "slast430did.com"]) {
-    assert.ok(urls.includes("https://" + host), "missing playback host: " + host);
-  }
+  assert.match(urls, /VIDLY_PLAYBACK_ORIGIN = "https:\/\/vidly\.pro"/);
+  assert.match(urls, /IFRAME_PLAYER_ORIGINS = Object\.freeze\(\[VIDLY_PLAYBACK_ORIGIN\]\)/);
+  assert.doesNotMatch(urls, /https:\/\/vidlink\.pro|https:\/\/vidbolt\.pro|https:\/\/slast430did\.com/);
   assert.match(layout, /rel="dns-prefetch"/);
   assert.match(layout, /rel="preconnect"/);
   assert.match(layout, /IFRAME_PLAYER_ORIGINS\.map/);
