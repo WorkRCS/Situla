@@ -38,17 +38,12 @@ test('catalog cache allowlist covers landing, movie, TV, anime, A-to-Z search an
   assert.equal(getCatalogCachePolicy('POST', 'https://situla.example/api/movies'), null);
 });
 
-test('cache policy varies TTL and premium scope by route and query', () => {
-  assert.equal(getCatalogCachePolicy('GET', 'https://situla.example/api/movies/discover').premiumAware, true);
-  assert.equal(getCatalogCachePolicy('GET', 'https://situla.example/api/movies?page=1').premiumAware, true);
-  assert.equal(getCatalogCachePolicy('GET', 'https://situla.example/api/movies?q=matrix').premiumAware, false);
-  assert.equal(getCatalogCachePolicy('GET', 'https://situla.example/api/tv?q=lost').premiumAware, false);
+test('cache policy uses shared TTLs for every account and route', () => {
   assert.equal(getCatalogCachePolicy('GET', 'https://situla.example/api/tv?random=true').ttl, 25);
   assert.equal(getCatalogCachePolicy('GET', 'https://situla.example/api/movies/tt0133093').ttl, 300);
   assert.equal(getCatalogCachePolicy('GET', 'https://situla.example/api/cartoons/home').ttl, 60);
   assert.equal(getCatalogCachePolicy('GET', 'https://situla.example/api/cartoons/search?q=spider').ttl, 15);
   assert.equal(getCatalogCachePolicy('GET', 'https://situla.example/api/search/filters?type=all').ttl, 300);
-  assert.equal(getCatalogCachePolicy('GET', 'https://situla.example/api/search/filters?type=all').premiumAware, false);
   assert.equal(getCatalogCachePolicy('GET', 'https://situla.example/api/cartoons/search/filters').ttl, 300);
   assert.equal(getCatalogCachePolicy('GET', 'https://situla.example/api/cartoons/movies/123').ttl, 300);
   assert.equal(getCatalogCachePolicy('GET', 'https://situla.example/api/cartoons/series/123/seasons/1').ttl, 300);
@@ -56,24 +51,20 @@ test('cache policy varies TTL and premium scope by route and query', () => {
   assert.equal(getCatalogCachePolicy('GET', 'https://situla.example/api/announcements'), null);
 });
 
-test('canonical cache key ignores parameter order but preserves filters and premium variant', () => {
-  const first = buildCatalogCacheKey('https://situla.example/api/movies?page=1&limit=10', 'standard');
-  const reordered = buildCatalogCacheKey('https://situla.example/api/movies?limit=10&page=1', 'standard');
-  const premium = buildCatalogCacheKey('https://situla.example/api/movies?page=1&limit=10', 'premium');
-  const pageTwo = buildCatalogCacheKey('https://situla.example/api/movies?page=2&limit=10', 'standard');
+test('canonical cache key ignores parameter order and preserves filters for all visitors', () => {
+  const first = buildCatalogCacheKey('https://situla.example/api/movies?page=1&limit=10');
+  const reordered = buildCatalogCacheKey('https://situla.example/api/movies?limit=10&page=1');
+  const pageTwo = buildCatalogCacheKey('https://situla.example/api/movies?page=2&limit=10');
   assert.equal(first, reordered);
-  assert.notEqual(first, premium);
   assert.notEqual(first, pageTwo);
 });
 
-test('premium catalog cache ignores random/exclude while preserving page and premium isolation', () => {
-  const first = buildCatalogCacheKey('https://situla.example/api/tv?page=1&limit=10&random=true&exclude=1,2,3', 'premium');
-  const refreshed = buildCatalogCacheKey('https://situla.example/api/tv?exclude=88,99&limit=10&page=1&random=false', 'premium');
-  const nextPage = buildCatalogCacheKey('https://situla.example/api/tv?page=2&limit=10&random=true&exclude=1,2,3', 'premium');
-  const standard = buildCatalogCacheKey('https://situla.example/api/tv?page=1&limit=10&random=true&exclude=1,2,3', 'standard');
+test('random refresh query and page identity are preserved by shared cache keys', () => {
+  const first = buildCatalogCacheKey('https://situla.example/api/tv?page=1&limit=10&random=true&exclude=1,2,3');
+  const refreshed = buildCatalogCacheKey('https://situla.example/api/tv?exclude=88,99&limit=10&page=1&random=false');
+  const nextPage = buildCatalogCacheKey('https://situla.example/api/tv?page=2&limit=10&random=true&exclude=1,2,3');
   assert.equal(first, refreshed);
   assert.notEqual(first, nextPage);
-  assert.notEqual(first, standard);
 });
 
 test('Redis cache serves hits and writes successful JSON misses', async () => {
@@ -101,28 +92,25 @@ test('Redis cache serves hits and writes successful JSON misses', async () => {
   assert.equal(calls, 1);
 });
 
-test('Premium and standard catalog responses are cached separately', async () => {
+test('all visitors share one cache entry for the same public catalogue response', async () => {
   const store = new Map();
   const redis = {
     get: async (key) => store.get(key) ?? null,
     set: async (key, value) => { store.set(key, value); }
   };
   const app = new Hono();
-  let variant = 'standard';
+  let visitor = 'guest';
   let calls = 0;
-  app.use('/api/*', createCatalogResponseCache({ getRedis: () => redis, getVariant: async () => variant }));
-  app.get('/api/movies', (c) => c.json({ variant: (calls += 1, variant) }));
+  app.use('/api/*', createCatalogResponseCache({ getRedis: () => redis }));
+  app.get('/api/movies', (c) => c.json({ viewer: (calls += 1, visitor), items: ['shared'] }));
 
-  const standard = await app.request('/api/movies');
-  assert.equal((await standard.json()).variant, 'standard');
-  variant = 'premium';
-  const premium = await app.request('/api/movies');
-  assert.equal((await premium.json()).variant, 'premium');
-  variant = 'standard';
-  const cachedStandard = await app.request('/api/movies');
-  assert.equal(cachedStandard.headers.get('x-situla-cache'), 'HIT');
-  assert.equal((await cachedStandard.json()).variant, 'standard');
-  assert.equal(calls, 2);
+  const guest = await app.request('/api/movies');
+  assert.equal((await guest.json()).viewer, 'guest');
+  visitor = 'registered';
+  const registered = await app.request('/api/movies');
+  assert.equal(registered.headers.get('x-situla-cache'), 'HIT');
+  assert.equal((await registered.json()).items[0], 'shared');
+  assert.equal(calls, 1);
 });
 
 test('Redis failures do not break public catalog APIs', async () => {
@@ -159,7 +147,7 @@ test('process memory cache serves repeated catalog reads without another Redis r
 
 test('stale public catalog responses are served when a database read fails', async () => {
   const requestUrl = 'http://localhost/api/search?q=naruto';
-  const key = buildCatalogCacheKey(requestUrl, 'public');
+  const key = buildCatalogCacheKey(requestUrl);
   const body = JSON.stringify({ items: [{ mediaType: 'anime', malId: 5114 }] });
   const staleUntil = Date.now() + 60_000;
   const store = new Map([[key, {
@@ -232,12 +220,12 @@ test('simultaneous identical cache misses share one downstream catalogue request
 
 
 test('Kids random refreshes share a short-lived catalogue pool while later pages keep their seed', () => {
-  const homeA = buildCatalogCacheKey('https://situla.example/api/cartoons/home?seed=refresh-a', 'public');
-  const homeB = buildCatalogCacheKey('https://situla.example/api/cartoons/home?seed=refresh-b', 'public');
-  const pageOneA = buildCatalogCacheKey('https://situla.example/api/cartoons/catalog?page=1&limit=48&sort=random&seed=refresh-a', 'public');
-  const pageOneB = buildCatalogCacheKey('https://situla.example/api/cartoons/catalog?page=1&limit=48&sort=random&seed=refresh-b', 'public');
-  const pageTwoA = buildCatalogCacheKey('https://situla.example/api/cartoons/catalog?page=2&limit=48&sort=random&seed=refresh-a', 'public');
-  const pageTwoB = buildCatalogCacheKey('https://situla.example/api/cartoons/catalog?page=2&limit=48&sort=random&seed=refresh-b', 'public');
+  const homeA = buildCatalogCacheKey('https://situla.example/api/cartoons/home?seed=refresh-a');
+  const homeB = buildCatalogCacheKey('https://situla.example/api/cartoons/home?seed=refresh-b');
+  const pageOneA = buildCatalogCacheKey('https://situla.example/api/cartoons/catalog?page=1&limit=48&sort=random&seed=refresh-a');
+  const pageOneB = buildCatalogCacheKey('https://situla.example/api/cartoons/catalog?page=1&limit=48&sort=random&seed=refresh-b');
+  const pageTwoA = buildCatalogCacheKey('https://situla.example/api/cartoons/catalog?page=2&limit=48&sort=random&seed=refresh-a');
+  const pageTwoB = buildCatalogCacheKey('https://situla.example/api/cartoons/catalog?page=2&limit=48&sort=random&seed=refresh-b');
   assert.equal(homeA, homeB);
   assert.equal(pageOneA, pageOneB);
   assert.notEqual(pageTwoA, pageTwoB);
