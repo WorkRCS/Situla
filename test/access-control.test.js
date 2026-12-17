@@ -43,15 +43,16 @@ test("an invalid login cookie is rejected instead of silently creating a guest p
 });
 
 
-test("guest access activity writes are throttled and playback ownership uses its unique active index", async () => {
+test("playback ownership stays guarded while watch usage is no longer metered", async () => {
   const source = await (await import("node:fs/promises")).readFile(new URL("../src/access-control.js", import.meta.url), "utf8");
-  const principal = source.slice(source.indexOf("export async function resolvePlaybackPrincipal"), source.indexOf("async function ensureUsageState"));
+  const access = source.slice(source.indexOf("export async function readAccessStatus"), source.indexOf("async function applyHeartbeat"));
   const start = source.slice(source.indexOf("export async function startPlaybackSession"), source.indexOf("export async function heartbeatPlaybackSession"));
-  const usage = source.slice(source.indexOf("async function ensureUsageState"), source.indexOf("export async function readAccessStatus"));
-  assert.match(principal, /now\.getTime\(\) - lastSeenAt >= 60_000/);
-  assert.match(usage, /findOneAndUpdate\([\s\S]*upsert: true/);
-  assert.doesNotMatch(usage, /UsageState\.create/);
-  assert.doesNotMatch(start, /PlaybackSession\.findOne\(/);
+  assert.match(access, /getAccessSnapshot\(getWatchPolicy/);
+  assert.match(access, /return getAccessSnapshot/);
+  assert.match(access, /Playback time is not metered/);
+  assert.doesNotMatch(access, /UsageState|allowanceSeconds|cooldownUntil/);
+  assert.doesNotMatch(start, /WATCH_COOLDOWN|allowanceSeconds/);
   assert.match(start, /PlaybackSession\.create\(/);
   assert.match(start, /error\?\.code === 11000/);
+  assert.doesNotMatch(source, /UsageState/);
 });
