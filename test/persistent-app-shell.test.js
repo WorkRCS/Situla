@@ -32,6 +32,6 @@ test("the /new experience is the only active catalogue shell and legacy pages re
     assert.ok(source.includes('redirect("' + destination + '")'), path + " must use the new route");
   }
   const search = await read("../app/search/page.jsx");
-  assert.match(search, /\/new\/search\?=/);
+  assert.match(search, /\/new\/search\?q=/);
   assert.match(search, /encodeURIComponent\(query\)/);
 });

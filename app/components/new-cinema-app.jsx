@@ -34,6 +34,7 @@ import { fetchNewCatalogBatch, mergeFreshCatalogItems } from "../../src/new-cata
 
 const SHARE_POSTER_CACHE_LIMIT = 8;
 const SHARE_POSTER_MAX_BYTES = 8 * 1024 * 1024;
+const MAX_CATALOG_PAGES = 40;
 const sharePosterBlobs = new Map();
 const sharePosterRequests = new Map();
 
@@ -792,11 +793,11 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
       setCartoons((current) => mergeCatalogItems(current, batch.items.filter((item) => item._kind.startsWith("cartoon_"))));
 
       if (!batch.errors.length && hasNewItems) setNextCatalogPage((page) => page + 1);
-      setCatalogHasMore(Boolean(batch.hasMore && !batch.errors.length && hasNewItems));
+      setCatalogHasMore(Boolean(
+        batch.hasMore && !batch.errors.length && hasNewItems && nextCatalogPage < MAX_CATALOG_PAGES
+      ));
       if (batch.errors.length) {
         setError("More titles could not be checked in every catalogue. " + batch.errors.join(" · "));
-      } else if (!hasNewItems && batch.items.length) {
-        setError("You've reached the end of the available catalogue.");
       }
     } catch {
       if (!controller.signal.aborted || timedOut) {
