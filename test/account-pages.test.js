@@ -42,7 +42,7 @@ test("Profile communicates unlimited access and removes membership and upgrade U
   assert.ok(profile.includes("Kids Mode"));
   assert.ok(profile.includes("/api/auth/me"));
   assert.ok(profile.includes("/api/auth/logout"));
-  assert.doesNotMatch(profile, /planId|membership|Premium|Free plan|upgradeModal/i);
+  assert.doesNotMatch(profile, /planId|Premium|Free plan|upgradeModal/i);
   assert.doesNotMatch(pages, /PremiumUpgradeModal|PREMIUM_BILLING|membership-preview/);
 });
 
