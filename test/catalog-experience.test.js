@@ -129,22 +129,21 @@ test("global search uses shared type/year filters and direct media navigation", 
   assert.doesNotMatch(api, /activeGroups.*Math\.random\(\)/s);
 });
 
-test("premium and standard plans share the same horizontal mixed Home discovery shelves", async () => {
+test("all visitors share one horizontal mixed Home discovery shelf order", async () => {
   const app = await read("../app/components/situla-app.jsx");
   const homeDiscovery = await read("../src/home-discovery.js");
   const homeStart = app.indexOf('className="home-mode-panel"');
   const homeEnd = app.indexOf('<div className="kids-mode-panel"', homeStart);
   const normalHome = app.slice(homeStart, homeEnd);
 
-  assert.match(homeDiscovery, /const topTvShows = takeUniqueHomeItems\([\s\S]*?premiumCatalog\s*\?\s*\(a, b\) => homeReleaseDate\(b\) - homeReleaseDate\(a\)/);
-  assert.match(homeDiscovery, /const topAnimeShows = takeUniqueHomeItems\([\s\S]*?premiumCatalog\s*\?\s*\(a, b\) => homeReleaseDate\(b\) - homeReleaseDate\(a\)/);
+  assert.match(homeDiscovery, /const topTvShows = takeUniqueHomeItems\([\s\S]*?homeReleaseDate\(b\)/);
+  assert.match(homeDiscovery, /const topAnimeShows = takeUniqueHomeItems\([\s\S]*?homeRating\(b, "anime"\)/);
+  assert.doesNotMatch(homeDiscovery, /premiumCatalog|planId|membership/);
+  assert.match(app, /const homeCollections = useMemo\(\(\) => buildHomeCollections\(/);
   assert.match(normalHome, /homeEditorialShelves\.filter/);
   assert.match(normalHome, /title="Continue watching"/);
-  assert.match(app, /title: "Trending now"/);
-  assert.doesNotMatch(normalHome, /home-scroll-feed|catalog-grid/);
-  assert.doesNotMatch(normalHome, /<SeriesShelf|<MovieShelf|<MixedSeriesShelf|home-mixed-shelf|home-genre-row/);
+  assert.doesNotMatch(normalHome, /home-scroll-feed|catalog-grid|<SeriesShelf|<MovieShelf/);
 });
-
 test("catalog loading is bounded and off-screen image/grid work is deferred", async () => {
   const app = await read("../app/components/situla-app.jsx");
   const css = await read("../app/globals.css");
@@ -368,7 +367,7 @@ test("Settings history cards resume the exact saved movie, TV, or Anime route", 
   assert.match(utility, /"\/watch\/anime\/" \+ malId \+ "\/" \+ episode \+ "\/" \+ audio/);
 });
 
-test("Settings About credits media identifier sources and links the Premium entry to plans", async () => {
+test("Settings About credits identify media sources and explain universal access", async () => {
   const app = await read("../app/components/situla-app.jsx");
   const css = await read("../app/globals.css");
   const about = app.slice(app.indexOf('<div className="about-situla-card'), app.indexOf("SITULA · WEB APP"));
@@ -380,16 +379,12 @@ test("Settings About credits media identifier sources and links the Premium entr
   assert.match(about, /src="https:\/\/cdn\.simpleicons\.org\/imdb\/F5C518"/);
   assert.match(about, /src="https:\/\/cdn\.simpleicons\.org\/themoviedatabase\/01B4E4"/);
   assert.match(about, /src="https:\/\/cdn\.simpleicons\.org\/myanimelist\/2E51A2"/);
-  assert.match(about, /href="\/plans" className="premium-coming-soon premium-plan-link"/);
-  assert.match(about, /MousePointerClick/);
-  assert.match(about, /VIEW PLANS/);
-  assert.match(about, /premium-status premium-status-available">AVAILABLE/);
+  assert.match(about, /Full access for everyone/);
+  assert.match(about, /No membership tiers, watch quotas or cooldowns/);
+  assert.doesNotMatch(about, /Premium|VIEW PLANS|href="\/plans"/);
   assert.doesNotMatch(about, /TMDB API|COMING SOON/);
-  assert.match(css, /@keyframes premium-pointer-tap/);
   assert.match(css, /\.premium-plan-link:active/);
-  assert.match(css, /\.premium-plan-pointer \{ animation:none; \}/);
 });
-
 test("TV and Anime cards expose the same Save control as Movie cards and feed one My List", async () => {
   const app = await read("../app/components/situla-app.jsx");
   const seriesCard = app.slice(app.indexOf("function SeriesCard"), app.indexOf("function SeriesShelf"));
