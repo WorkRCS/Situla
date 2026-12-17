@@ -1,14 +1,15 @@
 # Situla
 
-Situla is a mobile-first Movie, TV and Anime catalogue built with Next.js and MongoDB. The single `npm run seed` command validates the curated data packs, imports public Cinemeta Movie metadata, matches TVmaze series/episode data, and refreshes public rating, popularity, trend and tag signals from Cinemeta, TVmaze and AniList. It preserves IMDb, TMDB and MAL as the canonical IDs, skips existing catalogue records, and never deletes or replaces saved titles. The complete source/validation rules are documented in [CATALOG_CRAWLING_POLICY.md](CATALOG_CRAWLING_POLICY.md).
+Situla is a mobile-first Movies, TV, Anime and Cartoons catalogue built with Next.js and MongoDB. The single customer-facing experience is `/new`, and the root URL `/` redirects there. The retired normal/legacy catalogue UI and its page components have been removed. Old bookmarks redirect into the matching `/new` view.
 
-## Identifiers and playback
+## The unified /new experience
 
-- Movies: IMDb title ID (`tt...`) is the required unique Situla route and catalog key. Playback opens through Situla's canonical Watch Page.
-- TV series: numeric TMDB TV ID is the required unique Situla catalog key. The detail route is `/tv/{tmdbId}`, and the Watch Page route is `/watch/tv/{tmdbId}/{season}/{episode}`.
-- Anime: MAL ID is the required catalog and playback key. `sub` and `dub` audio preferences are validated; alternate audio selection is supported in the Situla Watch experience.
+- Home, Movies, TV, Anime, Cartoons, My List, Search, Profile, Settings and Sign in are rendered by the `/new` route tree.
+- Movie, TV, Anime, Cartoon Movie and Cartoon TV playback all use the Vidly Slate player.
+- Movie routes use the IMDb catalogue ID to load the stored TMDB playback ID. TV and Cartoon routes preserve the TMDB series, season and episode IDs. Anime routes preserve the MAL ID, episode and Sub/Dub selection.
+- Watch history opens the corresponding `/new/player/...` route and keeps the resume position.
 
-Playback configuration is managed internally and is not identified in the public interface. Video availability, resolution and audio options depend on the selected title and supported viewing options. Situla does not download or store copyrighted video files.
+The embedded Vidly player controls stream availability, resolution and audio options for each supported title. Situla does not download or store video files.
 
 ## Local setup
 

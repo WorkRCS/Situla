@@ -1,6 +1,6 @@
 import NewCinemaApp from "../../components/new-cinema-app";
 import NewTitleDetail from "../../components/new-title-detail";
-import PlayerExperience from "../../watch/[imdbId]/player";
+import MovieMediaPlayer from "../../components/movie-media-player";
 import SeriesMediaPlayer from "../../components/media-player";
 import CartoonMediaPlayer from "../../components/cartoon-media-player";
 
@@ -20,7 +20,7 @@ export default async function NewRoutePage({ params, searchParams }) {
   }
   if (parts[0] === "player") {
     const [, kind, id, first, second] = parts;
-    if (kind === "movie" && id) return <PlayerExperience imdbId={id} newExperience />;
+    if (kind === "movie" && id) return <MovieMediaPlayer imdbId={id} />;
     if (kind === "tv" && id && first && second) {
       return <SeriesMediaPlayer kind="tv" tmdbId={id} season={first} episode={second} newExperience />;
     }

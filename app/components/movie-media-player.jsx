@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { moviePlaybackUrl, normalizeVidlyPlaybackEvent, VIDLY_PLAYBACK_ORIGIN } from "../../../src/player-urls.js";
-import { attachFullscreenLandscapeLock } from "../../../src/player-fullscreen.js";
-import IframeConnectionHints from "../../components/iframe-connection-hints.jsx";
-import WatchPlayerChrome from "../../components/watch-player-chrome.jsx";
+import { moviePlaybackUrl, normalizeVidlyPlaybackEvent, VIDLY_PLAYBACK_ORIGIN } from "../../src/player-urls.js";
+import { attachFullscreenLandscapeLock } from "../../src/player-fullscreen.js";
+import IframeConnectionHints from "./iframe-connection-hints.jsx";
+import WatchPlayerChrome from "./watch-player-chrome.jsx";
 
 
-export default function PlayerExperience({ imdbId, newExperience = false }) {
+export default function MovieMediaPlayer({ imdbId }) {
   const [movie, setMovie] = useState(null);
   const [loading, setLoading] = useState(true);
   const [catalogVerified, setCatalogVerified] = useState(false);
@@ -62,9 +62,7 @@ export default function PlayerExperience({ imdbId, newExperience = false }) {
 
   useEffect(() => {
     // Keep the browser address canonical: IMDb route only, no legacy provider query.
-    const canonicalPath = newExperience
-      ? "/new/player/movie/" + encodeURIComponent(imdbId)
-      : "/watch/" + encodeURIComponent(imdbId);
+    const canonicalPath = "/new/player/movie/" + encodeURIComponent(imdbId);
     if (window.location.pathname + window.location.search !== canonicalPath) {
       window.history.replaceState(window.history.state, "", canonicalPath);
     }
@@ -256,7 +254,7 @@ export default function PlayerExperience({ imdbId, newExperience = false }) {
         <WatchPlayerChrome
           onBack={() => {
             if (window.history.length > 1) router.back();
-            else router.replace(newExperience ? "/new" : "/");
+            else router.replace("/new");
           }}
           brightness={brightness}
           onBrightnessChange={setBrightness}

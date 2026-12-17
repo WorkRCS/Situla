@@ -30,7 +30,7 @@ export function createHistoryResumeTarget(item) {
     const imdbId = String(item.imdbId || item.mediaId || key.slice(6)).trim().toLowerCase();
     if (!/^tt\d{5,12}$/.test(imdbId)) return null;
     return {
-      href: "/watch/" + encodeURIComponent(imdbId),
+      href: "/new/player/movie/" + encodeURIComponent(imdbId),
       storageKey: "situla:progress:v1",
       limit: 20,
       progressEntry: { ...common, imdbId },
@@ -45,7 +45,7 @@ export function createHistoryResumeTarget(item) {
     const episode = finiteWholeNumber(item.episode ?? keyParts[3]?.replace(/^e/, ""), 1);
     if (!tmdbId || season === null || episode === null) return null;
     return {
-      href: "/watch/tv/" + tmdbId + "/" + season + "/" + episode,
+      href: "/new/player/tv/" + tmdbId + "/" + season + "/" + episode,
       storageKey: "situla:tv-progress:v1",
       limit: 100,
       progressEntry: { ...common, tmdbId, season, episode },
@@ -61,7 +61,7 @@ export function createHistoryResumeTarget(item) {
     const audio = String(item.audio || keyParts[3] || "sub").toLowerCase();
     if (!malId || episode === null || !["sub", "dub"].includes(audio)) return null;
     return {
-      href: "/watch/anime/" + malId + "/" + episode + "/" + audio,
+      href: "/new/player/anime/" + malId + "/" + episode + "/" + audio,
       storageKey: "situla:anime-progress:v1",
       limit: 100,
       progressEntry: { ...common, malId, episode, audio },
