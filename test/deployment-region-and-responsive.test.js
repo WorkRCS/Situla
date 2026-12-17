@@ -16,7 +16,8 @@ test("the unified /new experience includes responsive navigation and catalogue l
     read("../app/layout.jsx")
   ]);
   assert.match(app, /new-desktop-nav/);
-  assert.match(app, /new-mobile-menu/);
+  assert.match(app, /NAV_ITEMS\.map/);
+  assert.doesNotMatch(app, /new-mobile-menu|new-menu|<Menu/);
   assert.match(app, /new-bottom-dock/);
   assert.match(app, /new-catalog-grid/);
   assert.match(css, /@media \(max-width: 767px\)/);

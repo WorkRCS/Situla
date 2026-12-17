@@ -9,7 +9,8 @@ test("the single app owns desktop, mobile and Kids Mode navigation", async () =>
     read("../app/components/new-cinema-app.jsx"), read("../app/new-cinema.css")
   ]);
   assert.match(app, /new-desktop-nav/);
-  assert.match(app, /new-mobile-menu/);
+  assert.match(app, /NAV_ITEMS\.map/);
+  assert.doesNotMatch(app, /new-mobile-menu|new-menu|<Menu/);
   assert.match(app, /new-bottom-dock/);
   assert.match(app, /new-kids-toggle/);
   assert.match(app, /\/new\/settings/);

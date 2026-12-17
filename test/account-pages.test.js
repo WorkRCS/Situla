@@ -34,7 +34,9 @@ test("the single app exposes responsive navigation, search, Kids Mode and accoun
   assert.match(app, /new-kids-toggle/);
   assert.match(app, /aria-label="Kids Mode"/);
   assert.match(app, /new-account-link/);
-  assert.match(app, /new-mobile-menu/);
+  assert.match(app, /new-bottom-dock/);
+  assert.match(app, /NAV_ITEMS\.map/);
+  assert.doesNotMatch(app, /new-mobile-menu|new-menu|<Menu/);
   assert.match(css, /\.new-header \.new-kids-toggle/);
   assert.match(css, /\.new-search-input:focus-within/);
   assert.match(route, /NewCinemaApp/);

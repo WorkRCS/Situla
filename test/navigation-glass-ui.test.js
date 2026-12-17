@@ -9,7 +9,9 @@ test("the single application header and navigation are rendered by /new", async 
   const css = await read("../app/new-cinema.css");
   assert.match(app, /new-header/);
   assert.match(app, /new-desktop-nav/);
-  assert.match(app, /new-mobile-menu/);
+  assert.match(app, /NAV_ITEMS\.map/);
+  assert.match(app, /src="\/icon\.svg"/);
+  assert.doesNotMatch(app, /new-mobile-menu|new-menu|<Menu/);
   assert.match(app, /new-bottom-dock/);
   assert.match(app, /SITULA/);
   assert.match(css, /\.new-header/);
