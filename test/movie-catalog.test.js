@@ -133,7 +133,8 @@ test("Movie importer uses public Cinemeta, validates before insert, and is orche
   const workflow = await readFile(new URL("../.github/workflows/catalogue-seed.yml", import.meta.url), "utf8");
   assert.equal(pkg.scripts.seed, "node scripts/seed.js");
   assert.equal(pkg.scripts["seed:cartoons"], "node scripts/seed-cartoons.js");
-  assert.equal(Object.keys(pkg.scripts).filter((key) => key.startsWith("seed:")).length, 1);
+  assert.equal(Object.keys(pkg.scripts).filter((key) => key.startsWith("seed:")).length, 2);
+  assert.equal(pkg.scripts["seed:global"], "node scripts/seed-global-catalog.js");
   assert.equal(pkg.scripts["check:movies"], "node --test test/movie-catalog.test.js");
   assert.match(runner, /seedMovieAdditions/);
   assert.match(script, /https:\/\/v3-cinemeta\.strem\.io/);
