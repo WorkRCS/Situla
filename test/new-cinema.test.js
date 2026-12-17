@@ -48,4 +48,16 @@ test("new cinema app has working search, Kids Mode, and resilient poster images"
   assert.match(css, /\.new-bottom-dock a\.is-active/);
   assert.match(css, /\.new-media-share/);
   assert.match(css, /min-height: 44px/);
+  assert.match(app, /src="\/icon\.svg"/);
+  assert.doesNotMatch(app, /menuOpen|setMenuOpen|new-mobile-menu|<Menu/);
+  assert.match(app, /NAV_ITEMS\.map\(\(item\) => \(/);
+  assert.match(app, /new-media-art is-" \+ artShape/);
+  assert.match(app, /preferred=\{artShape === "landscape" \? "backdrop" : "poster"\}/);
+  assert.match(css, /\.new-catalog-grid\s*\{[^}]*column-count:\s*5/);
+  assert.match(css, /break-inside:\s*avoid/);
+  assert.match(css, /\.new-catalog-grid\s*\.new-media-card/);
+  assert.match(css, /\.new-media-save,\s*\.new-media-share\s*\{[^}]*border:\s*0 !important/);
+  assert.match(css, /grid-template-columns:\s*repeat\(7, minmax\(0, 1fr\)\)/);
+  assert.match(css, /@media \(max-width: 1100px\)/);
+  assert.match(css, /\.new-brand-mark/);
 });

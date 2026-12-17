@@ -18,7 +18,6 @@ import {
   LogOut,
   LockKeyhole,
   Mail,
-  Menu,
   Play,
   Search,
   Settings,
@@ -270,14 +269,16 @@ function Shelf({ title, eyebrow, items, kind, onOpen, saved, onToggleSaved, onSh
           const itemKind = item._kind || item.mediaType || kind;
           const key = getSavedKey(item, itemKind);
           const poster = mediaPoster(item);
+          const hasBackdrop = Boolean(item.backdropUrl || item.bannerUrl);
+          const artShape = hasBackdrop && index % 4 === 0 ? "landscape" : index % 5 === 0 ? "square" : "portrait";
           const route = variant === "continue" ? playerRoute(item, itemKind) : mediaRoute(item, itemKind);
           return (
             <article className={"new-media-card" + (variant === "ranked" ? " is-ranked" : "")} key={key + ":" + index}>
               {variant === "ranked" && <span className="new-media-rank" aria-hidden="true">{index + 1}</span>}
               {route ? (
                 <Link className="new-media-open" href={route} onClick={() => onOpen?.(item, itemKind)}>
-                  <span className="new-media-art">
-                    {poster ? <SafeImage item={item} size="w342" /> : <span className="new-media-fallback"><Film size={22} /></span>}
+                  <span className={"new-media-art is-" + artShape}>
+                    {poster ? <SafeImage item={item} size={artShape === "landscape" ? "w780" : "w342"} preferred={artShape === "landscape" ? "backdrop" : "poster"} /> : <span className="new-media-fallback"><Film size={22} /></span>}
                     <span className="new-media-play"><Play size={16} fill="currentColor" /></span>
                   </span>
                   <strong>{mediaTitle(item, itemKind)}</strong>
@@ -296,7 +297,7 @@ function Shelf({ title, eyebrow, items, kind, onOpen, saved, onToggleSaved, onSh
                 aria-label={(saved.has(key) ? "Remove " : "Add ") + mediaTitle(item, itemKind) + (saved.has(key) ? " from My List" : " to My List")}
                 aria-pressed={saved.has(key)}
               >
-                {saved.has(key) ? <Check size={15} /> : <Bookmark size={15} />}
+                {saved.has(key) ? <Check size={19} /> : <Bookmark size={19} />}
               </button>
               <button
                 type="button"
@@ -307,7 +308,7 @@ function Shelf({ title, eyebrow, items, kind, onOpen, saved, onToggleSaved, onSh
                 aria-label={"Share " + mediaTitle(item, itemKind)}
                 title="Share title, poster and direct link"
               >
-                <Share2 size={15} />
+                <Share2 size={19} />
               </button>
             </article>
           );
@@ -382,7 +383,6 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
   const [searchLoading, setSearchLoading] = useState(false);
   const [savedItems, setSavedItems] = useState(() => loadSaved());
   const [historyItems, setHistoryItems] = useState(() => loadHistory());
-  const [menuOpen, setMenuOpen] = useState(false);
   const feedSentinelRef = useRef(null);
   const feedAutoLoadArmedRef = useRef(true);
   const loadingMoreRef = useRef(false);
@@ -889,7 +889,6 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
       }
       if (event.key === "Escape") {
         setSearchOpen(false);
-        setMenuOpen(false);
       }
     }
     window.addEventListener("keydown", onKeyDown);
@@ -914,14 +913,14 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
   }, [kidsMode, view]);
 
   useEffect(() => {
-    if (view !== "home" || loading || heroes.length < 2 || searchOpen || menuOpen) return undefined;
+    if (view !== "home" || loading || heroes.length < 2 || searchOpen) return undefined;
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") {
         setHeroIndex((index) => (index + 1) % heroes.length);
       }
     }, 3000);
     return () => window.clearInterval(timer);
-  }, [heroes.length, loading, menuOpen, searchOpen, view]);
+  }, [heroes.length, loading, searchOpen, view]);
 
   const visibleCatalogFeed = kidsMode
     ? catalogFeed.filter((item) => isCartoonKind(item._kind || item.mediaType))
@@ -1013,6 +1012,7 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
       <header className="new-header">
         <div className="new-header-inner">
           <Link href="/new" className="new-brand" aria-label="Situla home">
+            <img className="new-brand-mark" src="/icon.svg" width="28" height="28" alt="" aria-hidden="true" />
             <span className="new-brand-wordmark">SITULA</span>
           </Link>
           <nav className="new-desktop-nav" aria-label="Primary navigation">
@@ -1023,8 +1023,8 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
             ))}
           </nav>
           <div className="new-header-actions">
-            <button type="button" className="new-search-trigger" onClick={() => setSearchOpen(true)} aria-label="Search Situla">
-              <Search size={18} /><span>Search</span><kbd>⌘ K</kbd>
+            <button type="button" className="new-search-trigger" onClick={() => setSearchOpen(true)} aria-label="Search Situla" title="Search">
+              <Search size={20} />
             </button>
             <button
               type="button"
@@ -1036,29 +1036,14 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
               title="Toggle Kids Mode"
               aria-busy={kidsModeBusy}
             >
-              <span className="new-kids-switch-track" aria-hidden="true"><i /></span>
-              <span className="new-kids-switch-label">Kids</span>
+              <Sparkles size={20} aria-hidden="true" />
             </button>
-            <Link href={accountUser ? "/new/profile" : "/new/login"} className="new-account-link" aria-label={accountUser ? "Open your account" : "Sign in"}>
-              {accountUser ? <><UserRound size={17} /><span>{accountUser.name || accountUser.displayName || accountUser.email || "Account"}</span></> : <><LogIn size={17} /><span>{accountReady ? "Sign in" : "Account"}</span></>}
+            <Link href={accountUser ? "/new/profile" : "/new/login"} className="new-account-link" aria-label={accountUser ? "Open your account" : "Sign in"} title={accountUser ? "Account" : "Sign in"}>
+              <UserRound size={20} aria-hidden="true" />
             </Link>
-            <button type="button" className="new-menu" onClick={() => setMenuOpen((open) => !open)} aria-label="Open menu"><Menu size={20} /></button>
           </div>
         </div>
       </header>
-
-      {menuOpen && (
-        <nav className="new-mobile-menu" aria-label="Mobile navigation">
-          {NAV_ITEMS.map((item) => (
-            <Link key={item.id} href={item.href} onClick={() => setMenuOpen(false)}><item.icon size={17} />{item.label}</Link>
-          ))}
-          <button type="button" className={"new-mobile-kids" + (kidsMode ? " is-active" : "")} onClick={toggleKidsMode} disabled={!kidsModeReady || kidsModeBusy} aria-pressed={kidsMode} aria-busy={kidsModeBusy}>
-            <Sparkles size={17} />Kids Mode
-          </button>
-          <Link href="/new/profile" onClick={() => setMenuOpen(false)}><UserRound size={17} />Account</Link>
-          <Link href="/new/settings" onClick={() => setMenuOpen(false)}><Settings size={17} />Settings</Link>
-        </nav>
-      )}
 
       {searchOpen && (
         <div className="new-search-overlay" role="dialog" aria-modal="true" aria-label="Search Situla" onMouseDown={(event) => event.target === event.currentTarget && setSearchOpen(false)}>
@@ -1297,9 +1282,14 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
       )}
 
       <nav className="new-bottom-dock" aria-label="Main navigation">
-        {NAV_ITEMS.filter((item) => ["home", "movies", "tv", "saved"].includes(item.id)).map((item) => (
-          <Link key={item.id} href={item.href} className={((view === "home" && item.id === "home") || view === item.id) ? "is-active" : ""}>
-            <item.icon size={20} /><span>{item.label === "TV Shows" ? "TV" : item.label}</span>
+        {NAV_ITEMS.map((item) => (
+          <Link
+            key={item.id}
+            href={item.href}
+            className={((view === "home" && item.id === "home") || view === item.id) ? "is-active" : ""}
+            aria-current={((view === "home" && item.id === "home") || view === item.id) ? "page" : undefined}
+          >
+            <item.icon size={19} /><span>{item.label === "TV Shows" ? "TV" : item.label === "My List" ? "Saved" : item.label}</span>
           </Link>
         ))}
         <Link href={accountUser ? "/new/profile" : "/new/login"} className={view === "profile" ? "is-active" : ""} aria-label={accountUser ? "Profile" : "Sign in"}>
