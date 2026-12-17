@@ -124,3 +124,46 @@ test("a browser verification redirect is surfaced instead of parsed as an empty 
   assert.equal(batch.blockedByBrowser, true);
   assert.match(batch.errors[0], /Browser verification is required/);
 });
+
+
+test("every fresh page-one request uses an unpredictable seed and random ordering", async () => {
+  for (const view of ["home", "movies", "tv", "anime"]) {
+    const batchUrls = [];
+    await fetchNewCatalogBatch({
+      view,
+      kidsMode: false,
+      page: 1,
+      fetchImpl: async (path) => {
+        batchUrls.push(new URL(path, "http://localhost"));
+        return new Response(JSON.stringify({ items: [], pagination: { page: 1, totalPages: 1 } }));
+      }
+    });
+    assert.ok(batchUrls.length > 0);
+    for (const url of batchUrls) {
+      assert.ok(url.searchParams.get("seed"), view + " refresh should have a unique cache seed");
+      if (url.pathname.includes("/api/cartoons/")) {
+        assert.equal(url.searchParams.get("sort"), "random");
+      } else {
+        assert.equal(url.searchParams.get("random"), "true");
+      }
+    }
+  }
+});
+
+test("Kids Mode home and cartoons routes get a new random seed on each refresh", async () => {
+  for (const view of ["home", "cartoons"]) {
+    const urls = [];
+    await fetchNewCatalogBatch({
+      view,
+      kidsMode: true,
+      page: 1,
+      fetchImpl: async (path) => {
+        urls.push(new URL(path, "http://localhost"));
+        return new Response(JSON.stringify({ items: [], pagination: { page: 1, totalPages: 1 } }));
+      }
+    });
+    assert.ok(urls.length > 0);
+    assert.ok(urls.every((url) => url.searchParams.get("sort") === "random"));
+    assert.ok(urls.every((url) => url.searchParams.get("seed")));
+  }
+});
