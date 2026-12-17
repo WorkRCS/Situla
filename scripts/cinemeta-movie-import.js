@@ -191,6 +191,8 @@ export function mapCinemetaMovie(details, candidate = {}) {
 
   return {
     imdbId,
+    tmdbId: Number(details.moviedb_id || details.tmdbId || details.tmdb_id) > 0
+      ? Number(details.moviedb_id || details.tmdbId || details.tmdb_id) : null,
     title,
     originalTitle,
     overview,
