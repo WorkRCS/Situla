@@ -1,153 +1,166 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { hindiMoviePlaybackUrl, normalizeAnimePlayerRoute, normalizeSeriesPlaybackEvent, normalizeTvPlayerRoute, normalizeVidlyPlaybackEvent, animeSeriesPlaybackUrl, tvSeriesPlaybackUrl, moviePlaybackUrl } from "../src/player-urls.js";
+import {
+  normalizeAnimePlayerRoute,
+  normalizeTvPlayerRoute,
+  normalizeVidlyPlaybackEvent,
+  animeSeriesPlaybackUrl,
+  tvSeriesPlaybackUrl,
+  moviePlaybackUrl,
+  cartoonMoviePlaybackUrl,
+  cartoonTvPlaybackUrl,
+  VIDLY_PLAYBACK_ORIGIN
+} from "../src/player-urls.js";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
-test("Anime routes keep MAL ID and episode routing while series playback receives Sub/Dub preferences", () => {
+test("all media use Vidly Slate with canonical media IDs and resume positions", () => {
+  const movie = new URL(moviePlaybackUrl(603));
+  assert.equal(movie.origin + movie.pathname, "https://vidly.pro/movie/603");
+  assert.equal(movie.searchParams.get("theme"), "slate");
+  assert.equal(movie.searchParams.get("color"), "00f5a0");
+  assert.equal(movie.searchParams.get("autoplay"), "0");
+  assert.equal(new URL(moviePlaybackUrl(603, 90)).searchParams.get("t"), "90");
+  assert.equal(moviePlaybackUrl("tt0133093"), null);
+  assert.equal(moviePlaybackUrl(0), null);
+
+  const tv = new URL(tvSeriesPlaybackUrl(1399, 2, 8));
+  assert.equal(tv.origin + tv.pathname, "https://vidly.pro/tv/1399/2/8");
+  assert.equal(tv.searchParams.get("theme"), "slate");
+  assert.equal(tv.searchParams.get("color"), "00f5a0");
+  assert.equal(tv.searchParams.get("nextEpisode"), "1");
+  assert.equal(tv.searchParams.get("autoplay"), "0");
+  assert.equal(new URL(tvSeriesPlaybackUrl(1399, 2, 8, 128)).searchParams.get("t"), "128");
+
+  const animeSub = new URL(animeSeriesPlaybackUrl(40748, 1, "sub", 95));
+  assert.equal(animeSub.origin + animeSub.pathname, "https://vidly.pro/anime/mal/40748/1");
+  assert.equal(animeSub.searchParams.get("audio"), "sub");
+  assert.equal(animeSub.searchParams.get("theme"), "slate");
+  assert.equal(animeSub.searchParams.get("nextEpisode"), "1");
+  assert.equal(animeSub.searchParams.get("t"), "95");
+
+  const animeDub = new URL(animeSeriesPlaybackUrl(5114, 64, "dub"));
+  assert.equal(animeDub.origin + animeDub.pathname, "https://vidly.pro/anime/mal/5114/64");
+  assert.equal(animeDub.searchParams.get("audio"), "dub");
+  assert.equal(animeDub.searchParams.get("theme"), "slate");
+
+  const cartoonMovie = new URL(cartoonMoviePlaybackUrl(23456, 12));
+  assert.equal(cartoonMovie.origin + cartoonMovie.pathname, "https://vidly.pro/movie/23456");
+  assert.equal(cartoonMovie.searchParams.get("theme"), "slate");
+  assert.equal(cartoonMovie.searchParams.get("t"), "12");
+  const cartoonEpisode = new URL(cartoonTvPlaybackUrl(23456, 2, 7));
+  assert.equal(cartoonEpisode.origin + cartoonEpisode.pathname, "https://vidly.pro/tv/23456/2/7");
+  assert.equal(cartoonEpisode.searchParams.get("theme"), "slate");
+  assert.equal(cartoonEpisode.searchParams.get("nextEpisode"), "1");
+  assert.equal(VIDLY_PLAYBACK_ORIGIN, "https://vidly.pro");
+});
+
+test("Anime and TV route validation preserves canonical IDs, seasons, episodes and audio choices", () => {
   assert.deepEqual(normalizeAnimePlayerRoute("40748", "1", "sub"), { malId: 40748, episode: 1, audio: "sub" });
+  assert.deepEqual(normalizeAnimePlayerRoute("40748", "3", "dub"), { malId: 40748, episode: 3, audio: "dub" });
   assert.equal(normalizeAnimePlayerRoute("tt1234567", "1", "sub"), null);
   assert.equal(normalizeAnimePlayerRoute("40748", "0", "sub"), null);
   assert.equal(normalizeAnimePlayerRoute("40748", "1.5", "sub"), null);
   assert.equal(normalizeAnimePlayerRoute("40748", "1", "unknown"), null);
-  const sub = new URL(animeSeriesPlaybackUrl("40748", "1", "sub"));
-  assert.equal(sub.origin + sub.pathname, "https://vidbolt.pro/anime/mal/40748/1");
-  assert.equal(sub.searchParams.get("audio"), "Japanese");
-  assert.equal(sub.searchParams.get("theme"), "00f5a0");
-  assert.equal(sub.searchParams.get("episodesButton"), "true");
-  assert.equal(sub.searchParams.get("nextEpisodeButton"), "true");
-  const resumedSub = new URL(animeSeriesPlaybackUrl("40748", "1", "sub", 95));
-  assert.equal(resumedSub.searchParams.get("startAt"), "95");
-  const dub = new URL(animeSeriesPlaybackUrl("5114", "64", "dub"));
-  assert.equal(dub.origin + dub.pathname, "https://vidbolt.pro/anime/mal/5114/64");
-  assert.equal(dub.searchParams.get("audio"), "en");
-  assert.equal(dub.searchParams.get("theme"), "00f5a0");
-  assert.equal(dub.searchParams.get("nextEpisodeButton"), "true");
-  assert.equal(animeSeriesPlaybackUrl(5, 0, "sub"), null);
-  assert.equal(animeSeriesPlaybackUrl(5, 1, "unknown"), null);
-});
 
-test("Series playback ready, time, duration and ended events normalize for Situla watch history", () => {
-  assert.deepEqual(normalizeSeriesPlaybackEvent({ type: "timeupdate", time: 85 }),
-    { event: "timeupdate", currentTime: 85, duration: NaN });
-  assert.deepEqual(normalizeSeriesPlaybackEvent({ type: "durationchange", duration: 1440 }),
-    { event: "durationchange", currentTime: NaN, duration: 1440 });
-  assert.deepEqual(normalizeSeriesPlaybackEvent(JSON.stringify({ type: "ended", time: 1440, duration: 1440 })),
-    { event: "ended", currentTime: 1440, duration: 1440 });
-  assert.deepEqual(normalizeSeriesPlaybackEvent({ type: "ready" }),
-    { event: "ready", currentTime: NaN, duration: NaN });
-  assert.equal(normalizeSeriesPlaybackEvent({ type: "unknown" }), null);
-  assert.equal(normalizeSeriesPlaybackEvent("not-json"), null);
-});
-
-test("Vidly cartoon events normalize the documented envelope for watch history", () => {
-  const payload = {
-    type: "VIDLY_PLAYER_EVENT",
-    data: {
-      event: "timeupdate",
-      currentTime: 42.5,
-      duration: 1800,
-      tmdbId: "23456",
-      mediaType: "tv",
-      season: 2,
-      episode: 7
-    }
-  };
-  assert.deepEqual(normalizeVidlyPlaybackEvent(payload), {
-    event: "timeupdate",
-    currentTime: 42.5,
-    duration: 1800,
-    tmdbId: "23456",
-    mediaType: "tv",
-    season: 2,
-    episode: 7
-  });
-  assert.equal(normalizeVidlyPlaybackEvent(JSON.stringify(payload)).event, "timeupdate");
-  assert.equal(normalizeVidlyPlaybackEvent({ type: "PLAYER_EVENT", data: payload.data }), null);
-  assert.equal(normalizeVidlyPlaybackEvent({ type: "VIDLY_PLAYER_EVENT", data: { event: "buffering" } }), null);
-});
-
-test("TV episode routes normalize numeric TMDB IDs and reject unsafe season or episode params", () => {
-  assert.deepEqual(normalizeTvPlayerRoute("1399", "2", "8"), {
-    tmdbId: 1399,
-    season: 2,
-    episode: 8
-  });
+  assert.deepEqual(normalizeTvPlayerRoute("1399", "2", "8"), { tmdbId: 1399, season: 2, episode: 8 });
   assert.equal(normalizeTvPlayerRoute("tt1234567", "2", "8"), null);
   assert.equal(normalizeTvPlayerRoute("0", "2", "8"), null);
   assert.equal(normalizeTvPlayerRoute("1399", "-1", "8"), null);
   assert.equal(normalizeTvPlayerRoute("1399", "2", "0"), null);
   assert.equal(normalizeTvPlayerRoute("1399", "1.5", "2"), null);
   assert.equal(normalizeTvPlayerRoute("999999999999999999", "2", "2"), null);
-  const tv = new URL(tvSeriesPlaybackUrl("1399", "2", "8"));
-  assert.equal(tv.origin + tv.pathname, "https://vidbolt.pro/tv/1399/2/8");
-  assert.equal(tv.searchParams.get("theme"), "00f5a0");
-  assert.equal(tv.searchParams.get("title"), "false");
-  assert.equal(tv.searchParams.get("nextEpisodeButton"), "true");
-  assert.equal(tv.searchParams.get("episodesButton"), "true");
-  const resumedTv = new URL(tvSeriesPlaybackUrl("1399", "2", "8", 128));
-  assert.equal(resumedTv.searchParams.get("startAt"), "128");
-  assert.equal(tvSeriesPlaybackUrl("tt1234567", "2", "8"), null);
 });
 
-test("TV episode server route validates params and the player has a route-level recovery boundary", async () => {
-  const page = await read("../app/watch/tv/[tmdbId]/[season]/[episode]/page.jsx");
-  const errorBoundary = await read("../app/watch/tv/[tmdbId]/[season]/[episode]/error.jsx");
-  const player = await read("../app/components/media-player.jsx");
-
-  assert.match(page, /normalizeTvPlayerRoute/);
-  assert.match(page, /if \(!route\) notFound\(\)/);
-  assert.match(errorBoundary, /export default function TvEpisodeError/);
-  assert.match(errorBoundary, /onClick=\{\(\) => reset\(\)\}/);
-  assert.match(player, /String\(item\.imdbId \|\| ""\)\.toLowerCase\(\)/);
-  assert.match(player, /event\.origin !== SERIES_PLAYBACK_ORIGIN/);
-  assert.match(player, /normalizeSeriesPlaybackEvent\(event\.data\)/);
-});
-
-test("Hindi movie iframe blocks popups and top-level redirects while retaining playback scripts", async () => {
-  const moviePlayer = await read("../app/watch/[imdbId]/player.jsx");
-  const seriesPlayer = await read("../app/components/media-player.jsx");
-
-  assert.match(moviePlayer, /<iframe[\s\S]*?src=\{playerUrl\}/);
-  assert.match(moviePlayer, /attachFullscreenLandscapeLock\(frame\)/);
-  assert.match(moviePlayer, /sandbox=\{playerLanguage === "hi" \? "allow-scripts allow-same-origin allow-forms allow-presentation allow-orientation-lock" : undefined\}/);
-  assert.doesNotMatch(moviePlayer, /allow-popups|allow-top-navigation/i);
-  assert.match(seriesPlayer, /<iframe[\s\S]*?src=\{playerUrl\}/);
-  assert.doesNotMatch(seriesPlayer, /\bsandbox\s*=/i);
-});
-
-test("Hindi/English player switch is restricted to the Movie watch page", async () => {
-  const moviePlayer = await read("../app/watch/[imdbId]/player.jsx");
-  const seriesPlayer = await read("../app/components/media-player.jsx");
-
-  assert.match(moviePlayer, /hindiMoviePlaybackUrl/);
-  assert.match(moviePlayer, /playerLanguage === "hi"/);
-  assert.match(moviePlayer, /Switch to /);
-  assert.match(moviePlayer, /situla:movie-player-language:v1/);
-  assert.doesNotMatch(seriesPlayer, /slast430did|hindiMoviePlaybackUrl/);
-});
-
-test("both Movie providers use Situla emerald controls without a mute override", () => {
-  const english = new URL(moviePlaybackUrl("tt0133093"));
-  const hindi = new URL(hindiMoviePlaybackUrl("tt0133093"));
-
-  for (const url of [english, hindi]) {
-    assert.equal(url.searchParams.get("primaryColor"), "00f5a0");
-    assert.equal(url.searchParams.get("secondaryColor"), "171a23");
-    assert.equal(url.searchParams.get("iconColor"), "ffffff");
-    assert.equal(url.searchParams.get("autoplay"), "false");
-    assert.equal(url.searchParams.get("muted"), null);
-    assert.equal(url.searchParams.get("mute"), null);
+test("Vidly events normalize one secure envelope for Movies, TV, Anime and Cartoons", () => {
+  const samples = [
+    {
+      mediaType: "movie", tmdbId: "603", season: null, episode: null,
+      expected: { mediaType: "movie", tmdbId: "603", season: null, episode: null }
+    },
+    {
+      mediaType: "tv", tmdbId: "1399", season: 2, episode: 8,
+      expected: { mediaType: "tv", tmdbId: "1399", season: 2, episode: 8 }
+    },
+    {
+      mediaType: "anime", tmdbId: null, season: null, episode: 12,
+      expected: { mediaType: "anime", tmdbId: null, season: null, episode: 12 }
+    }
+  ];
+  for (const sample of samples) {
+    const payload = {
+      type: "VIDLY_PLAYER_EVENT",
+      data: {
+        event: "timeupdate",
+        currentTime: 42.5,
+        duration: 1800,
+        tmdbId: sample.tmdbId,
+        mediaType: sample.mediaType,
+        season: sample.season,
+        episode: sample.episode
+      }
+    };
+    assert.deepEqual(normalizeVidlyPlaybackEvent(payload), {
+      event: "timeupdate",
+      currentTime: 42.5,
+      duration: 1800,
+      ...sample.expected
+    });
+    assert.equal(normalizeVidlyPlaybackEvent(JSON.stringify(payload)).event, "timeupdate");
   }
-  assert.equal(english.pathname, "/movie/tt0133093");
-  assert.equal(hindi.pathname, "/play/tt0133093");
-  assert.equal(hindi.searchParams.get("id"), null);
-  assert.equal(hindi.searchParams.get("muted"), null);
-  assert.equal(hindi.searchParams.get("mute"), null);
-  assert.equal(hindi.searchParams.get("audio"), null);
-  assert.equal(new URL(moviePlaybackUrl("tt0133093", 345)).searchParams.get("startAt"), "345");
-  assert.equal(new URL(hindiMoviePlaybackUrl("tt0133093", 345)).searchParams.get("startAt"), "345");
+  assert.equal(normalizeVidlyPlaybackEvent({ type: "PLAYER_EVENT", data: {} }), null);
+  assert.equal(normalizeVidlyPlaybackEvent({ type: "VIDLY_PLAYER_EVENT", data: { event: "buffering", mediaType: "movie" } }), null);
+  assert.equal(normalizeVidlyPlaybackEvent({ type: "VIDLY_PLAYER_EVENT", data: { event: "play", mediaType: "other" } }), null);
+  assert.equal(normalizeVidlyPlaybackEvent("not-json"), null);
+});
+
+test("all watch pages use Vidly events and hide title bars behind floating controls", async () => {
+  const movie = await read("../app/watch/[imdbId]/player.jsx");
+  const series = await read("../app/components/media-player.jsx");
+  const cartoons = await read("../app/components/cartoon-media-player.jsx");
+  const chrome = await read("../app/components/watch-player-chrome.jsx");
+  const urls = await read("../src/player-urls.js");
+  const globalCss = await read("../app/globals.css");
+  const rootLayout = await read("../app/layout.jsx");
+  const manifest = JSON.parse(await read("../public/manifest.webmanifest"));
+
+  for (const player of [movie, series, cartoons]) {
+    assert.match(player, /VIDLY_PLAYBACK_ORIGIN/);
+    assert.match(player, /normalizeVidlyPlaybackEvent/);
+    assert.match(player, /WatchPlayerChrome/);
+    assert.match(player, /brightness\(" \+ brightness \+ "\)/);
+    assert.doesNotMatch(player, /<header className="watch-topbar"/);
+    assert.doesNotMatch(player, /className="series-watch-context"/);
+  }
+  assert.match(movie, /Number\(movie\?\.tmdbId\) > 0/);
+  assert.match(series, /tvRoute\?\.tmdbId/);
+  assert.match(series, /animeRoute\?\.malId/);
+  assert.match(chrome, /aria-label="Back to Situla"/);
+  assert.match(chrome, /Screen brightness/);
+  assert.match(chrome, /onBrightnessChange/);
+  assert.match(globalCss, /\.watch-player-chrome/);
+  assert.match(globalCss, /env\(safe-area-inset-top\)/);
+  assert.match(urls, /theme", SLATE_THEME/);
+  assert.match(rootLayout, /IFRAME_PLAYER_ORIGINS/);
+  assert.equal(manifest.display, "standalone");
+  assert.equal(manifest.orientation, "any");
+});
+
+test("TV and Anime route aliases preserve their episode parameters when redirecting to the shared player", async () => {
+  const tvPage = await read("../app/watch/tv/[tmdbId]/[season]/[episode]/page.jsx");
+  const animePage = await read("../app/watch/anime/[malId]/[episode]/[audio]/page.jsx");
+  const seriesPlayer = await read("../app/components/media-player.jsx");
+
+  assert.match(tvPage, /normalizeTvPlayerRoute/);
+  assert.match(tvPage, /route\.season/);
+  assert.match(tvPage, /route\.episode/);
+  assert.match(animePage, /normalizeAnimePlayerRoute/);
+  assert.match(animePage, /route\.malId/);
+  assert.match(animePage, /route\.episode/);
+  assert.match(animePage, /route\.audio/);
+  assert.match(seriesPlayer, /tvSeriesPlaybackUrl\(tvRoute\.tmdbId, tvRoute\.season, tvRoute\.episode, startAt\)/);
+  assert.match(seriesPlayer, /animeSeriesPlaybackUrl\(animeRoute\.malId, animeRoute\.episode, animeRoute\.audio, startAt\)/);
 });
 
 
