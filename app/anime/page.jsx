@@ -1,7 +1,7 @@
-import SitulaApp from "../components/situla-app";
+import { redirect } from "next/navigation";
 
 export const metadata = { title: "Anime" };
 
 export default function AnimeCatalogPage() {
-  return <SitulaApp key="anime" view="anime" />;
+  redirect("/new/anime");
 }

@@ -1,7 +1,7 @@
-import SitulaApp from "../../components/situla-app";
+import { redirect } from "next/navigation";
 
 export const metadata = { title: "Cartoon Movies" };
 
 export default function CartoonMoviesPage() {
-  return <SitulaApp key="cartoon-movies" view="cartoonMovies" />;
+  redirect("/new/cartoons");
 }

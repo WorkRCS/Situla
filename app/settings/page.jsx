@@ -1,7 +1,7 @@
-import SitulaApp from "../components/situla-app";
+import { redirect } from "next/navigation";
 
 export const metadata = { title: "Settings" };
 
 export default function SettingsPage() {
-  return <SitulaApp key="settings" view="settings" />;
+  redirect("/new/settings");
 }

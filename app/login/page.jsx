@@ -1,10 +1,7 @@
-import { LoginPage } from "../components/account-pages.jsx";
+import { redirect } from "next/navigation";
 
-export const metadata = {
-  title: "Sign in",
-  description: "Sign in to your Situla account."
-};
+export const metadata = { title: "Sign in" };
 
 export default function LoginRoute() {
-  return <LoginPage />;
+  redirect("/new/login");
 }

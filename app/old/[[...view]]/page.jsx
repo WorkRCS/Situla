@@ -1,29 +1,25 @@
-import SitulaApp from "../../components/situla-app";
 import { redirect } from "next/navigation";
 
-const OLD_VIEWS = new Set([
-  "movies",
-  "tv",
-  "anime",
-  "upcoming",
-  "search",
-  "saved",
-  "settings",
-  "cartoons",
-  "profile",
-  "login"
-]);
-
-export default async function OldRoutePage({ params }) {
+export default async function OldRoutePage({ params, searchParams }) {
   const resolved = await params;
+  const queryParams = await searchParams;
   const parts = Array.isArray(resolved?.view) ? resolved.view : [];
-  const view = OLD_VIEWS.has(parts[0]) ? parts[0] : "home";
-  if (view === "cartoons") {
-    if (parts[1] === "movies") return <SitulaApp key="old-cartoons-movies" view="cartoonMovies" />;
-    if (parts[1] === "tv") return <SitulaApp key="old-cartoons-tv" view="cartoonTv" />;
+  const view = String(parts[0] || "");
+  const subview = String(parts[1] || "");
+
+  if (view === "profile") redirect("/new/profile");
+  if (view === "login") redirect("/new/login");
+  if (view === "cartoons") redirect("/new/cartoons");
+  if (["movies", "tv", "anime", "saved", "settings"].includes(view)) {
+    redirect("/new/" + view);
   }
-  if (view === "profile" || view === "login") {
-    redirect(view === "profile" ? "/profile" : "/login");
+  if (view === "search") {
+    const query = typeof queryParams?.q === "string" ? queryParams.q.slice(0, 120) : "";
+    redirect(query ? "/new/search?q=" + encodeURIComponent(query) : "/new/search");
   }
-  return <SitulaApp key={"old-" + view} view={view} />;
+  if (view === "upcoming" || view === "plans") redirect("/new");
+
+  // Legacy nested paths no longer render the retired interface.
+  if (subview) redirect("/new");
+  redirect("/new");
 }

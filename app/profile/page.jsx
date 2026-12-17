@@ -1,11 +1,7 @@
-import { ProfilePage } from "../components/account-pages.jsx";
-import { SiteWorkspace } from "../components/site-sidebar.jsx";
+import { redirect } from "next/navigation";
 
-export const metadata = {
-  title: "Your profile",
-  description: "View your Situla account status, membership and Premium benefits."
-};
+export const metadata = { title: "Your profile" };
 
 export default function ProfileRoute() {
-  return <SiteWorkspace><ProfilePage /></SiteWorkspace>;
+  redirect("/new/profile");
 }

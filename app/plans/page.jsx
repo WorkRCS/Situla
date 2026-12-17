@@ -1,10 +1,7 @@
-import PlansPage from "./plans-page.jsx";
+import { redirect } from "next/navigation";
 
-export const metadata = {
-  title: "Plans & Access",
-  description: "Compare Situla Guest, Free, and Premium access plans."
-};
+export const metadata = { title: "Situla" };
 
 export default function PlansRoute() {
-  return <PlansPage />;
+  redirect("/new");
 }

@@ -4,13 +4,11 @@ import "./situla-design-system.css";
 import "./situla-layout-system.css";
 import "./situla-cinema.css";
 import "./new-cinema.css";
-import PresenceTracker from "./components/presence-tracker.jsx";
 import RouteProgress from "./components/route-progress.jsx";
 import NetworkStatus from "./components/network-status.jsx";
 import PwaRegister from "./components/pwa-register.jsx";
-import PersistentSitulaApp from "./components/persistent-situla-app.jsx";
+import PresenceTracker from "./components/presence-tracker.jsx";
 import { IFRAME_PLAYER_ORIGINS } from "../src/player-urls.js";
-
 
 export const metadata = {
   metadataBase: new URL("https://situla.vercel.app"),
@@ -21,10 +19,7 @@ export const metadata = {
   description: "Discover movies, TV series, and anime on Situla.",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Situla" },
-  icons: {
-    icon: "/icon.svg",
-    shortcut: "/icon.svg"
-  },
+  icons: { icon: "/icon.svg", shortcut: "/icon.svg" },
   formatDetection: { telephone: false }
 };
 
@@ -48,7 +43,7 @@ export default function RootLayout({ children }) {
       </head>
       <body suppressHydrationWarning>
         <RouteProgress />
-        <PersistentSitulaApp>{children}</PersistentSitulaApp>
+        {children}
         <NetworkStatus />
         <PwaRegister />
         <PresenceTracker />

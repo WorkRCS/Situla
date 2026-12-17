@@ -1,7 +1,7 @@
-import SitulaApp from "../components/situla-app";
+import { redirect } from "next/navigation";
 
 export const metadata = { title: "TV Shows" };
 
 export default function TvCatalogPage() {
-  return <SitulaApp key="tv" view="tv" />;
+  redirect("/new/tv");
 }
