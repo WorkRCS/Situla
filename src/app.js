@@ -18,7 +18,6 @@ import {
   createLoginSession, getAuthenticatedSession, revokeCurrentSession, safeUser,
   getGoogleOAuthClient, randomToken, safeEqual, clearOAuthCookies
 } from './auth.js';
-import { addCalendarMonths } from './membership-policy.js';
 import { buildSearchYearFilter, escapeSearchRegex, rankSearchResults } from './search-ranking.js';
 import adminRouter from './admin.js';
 import upcomingRouter from './upcoming.js';
@@ -68,8 +67,7 @@ app.use('*', async (c, next) => {
     (status >= 500 ? console.error : console.warn)(JSON.stringify(event));
   }
 });
-const catalogResponseCache = createCatalogResponseCache({
-});
+const catalogResponseCache = createCatalogResponseCache();
 
 app.use('/api/*', async (c, next) => {
   c.header('Cache-Control', 'no-store');
@@ -697,8 +695,6 @@ app.post('/api/auth/email', async (c) => {
           hasPassword: true,
           emailVerified: false,
           role: 'user',
-          planId: 'free',
-          membership: { status: 'inactive', billingCycle: null, startedAt: null, expiresAt: null },
           status: 'active'
         });
         created = true;
@@ -798,8 +794,6 @@ app.get('/api/auth/google/callback', async (c) => {
             emailVerified: true,
             role: 'user',
             status: 'active',
-            planId: 'free',
-            membership: { status: 'inactive', billingCycle: null, startedAt: null, expiresAt: null }
           });
         } catch (error) {
           if (error?.code !== 11000) throw error;
