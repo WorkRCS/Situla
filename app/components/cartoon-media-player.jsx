@@ -9,7 +9,6 @@ import {
 } from "../../src/player-urls.js";
 import IframeConnectionHints from "./iframe-connection-hints.jsx";
 import { attachFullscreenLandscapeLock } from "../../src/player-fullscreen.js";
-import WatchPlayerNavigation from "./watch-player-navigation.jsx";
 
 function readResume(key) {
   try {
@@ -46,7 +45,7 @@ async function stopSession(sessionId) {
   } catch {}
 }
 
-export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episodeNumber, newExperience = false }) {
+export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episodeNumber }) {
   const iframeRef = useRef(null);
   const sessionRef = useRef("");
   const playingRef = useRef(false);
@@ -239,12 +238,6 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
   }, [sendHeartbeat, historyKey, mediaType, tmdbId, item, isMovie, seasonNumber, episodeNumber, duration, currentTime]);
 
   const title = item?.title || "Cartoon";
-  const detailHref = newExperience
-    ? isMovie ? "/new/title/cartoon_movie/" + tmdbId : "/new/title/cartoon_tv/" + tmdbId
-    : isMovie ? "/cartoons/movies" : "/cartoons/tv/" + tmdbId;
-  const episodeLabel = !isMovie && episode
-    ? " · S" + seasonNumber + " E" + episodeNumber + " — " + episode.name
-    : "";
   const playerUrl = iframeUrl && sessionId && !error ? iframeUrl : null;
 
   useEffect(() => {
@@ -255,51 +248,18 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
 
   return (
     <main className={"watch-screen" + (isMovie ? "" : " series-watch-screen")}>
-      <WatchPlayerNavigation fallbackHref={detailHref} />
       <IframeConnectionHints src={iframeUrl} />
-      {playerUrl ? (
-        <>
-        <iframe
-          ref={iframeRef}
-          key={playerUrl}
-          className={"watch-frame" + (isMovie ? "" : " series-watch-frame")}
-          src={playerUrl}
-          title={title + (isMovie ? " cartoon movie player" : " · S" + seasonNumber + " E" + episodeNumber) + " · Vidly Slate"}
-          allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
-          allowFullScreen
-          referrerPolicy="strict-origin-when-cross-origin"
-        />
-        </>
-      ) : (
-        <div className="player-message">
-          <div className="player-message-card">
-            <div className="player-message-mark cartoon-player-message-brand"><img src="/icon.svg" alt="" width="26" height="26" /><span>SITULA</span></div>
-            <h1>{loading ? "Preparing playback" : error ? "Playback unavailable" : "Checking watch access"}</h1>
-            <p>{error || (loading
-              ? "Loading approved cartoon details…"
-              : "Verifying your watch allowance before opening the player…")}</p>
-            <div className="player-message-actions">
-              {error && !loading && (
-                <button
-                  type="button"
-                  className="ghost-button"
-                  onClick={() => {
-                    setError("");
-                    if (playbackReady) {
-                      setPlaybackRetryVersion((version) => version + 1);
-                    } else {
-                      setLoading(true);
-                      setRetryVersion((version) => version + 1);
-                    }
-                  }}
-                >
-                  Try again
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      <iframe
+        ref={iframeRef}
+        key={playerUrl || "pending"}
+        className={"watch-frame" + (isMovie ? "" : " series-watch-frame")}
+        src={playerUrl || "about:blank"}
+        title={(error || (loading ? "Preparing cartoon playback" : title)) +
+          (isMovie ? " cartoon movie player" : " · S" + seasonNumber + " E" + episodeNumber) + " · Vidly Slate"}
+        allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+        allowFullScreen
+        referrerPolicy="strict-origin-when-cross-origin"
+      />
     </main>
   );
 }

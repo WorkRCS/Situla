@@ -44,23 +44,19 @@ test("responsive layouts and image shelves support phones, tablets, reduced moti
 });
 
 test("shared playback routes leave every player control inside the responsive Vidly iframe", async () => {
-  const [movie, series, cartoon, navigation, urls] = await Promise.all([
+  const [movie, series, cartoon, urls] = await Promise.all([
     read("../app/components/movie-media-player.jsx"),
     read("../app/components/media-player.jsx"),
     read("../app/components/cartoon-media-player.jsx"),
-    read("../app/components/watch-player-navigation.jsx"),
     read("../src/player-urls.js")
   ]);
   for (const player of [movie, series, cartoon]) {
     assert.match(player, /IframeConnectionHints/);
-    assert.match(player, /WatchPlayerNavigation/);
+    assert.match(player, /src=\{playerUrl \|\| "about:blank"\}/);
     assert.match(player, /allowFullScreen/);
-    assert.doesNotMatch(player, /WatchPlayerChrome|brightness|watch-player-display/);
+    assert.doesNotMatch(player, /WatchPlayerNavigation|WatchPlayerChrome|brightness|watch-player-display|player-message|<nav|<button/);
   }
-  assert.match(navigation, /router\.replace/);
-  assert.match(navigation, /document\.referrer/);
-  assert.match(urls, /SLATE_THEME = "slate"/);
-  assert.doesNotMatch(urls, /SLATE_ACCENT|autoplay|nextEpisode|searchParams\.set\("color"/);
+  assert.match(urls, /SLATE_THEME = "slate"/);  assert.doesNotMatch(urls, /SLATE_ACCENT|autoplay|nextEpisode|searchParams\.set\("color"/);
 });
 
 test("PWA metadata and offline recovery remain connected to the unified app", async () => {

@@ -11,7 +11,6 @@ import {
 } from "../../src/player-urls.js";
 import { attachFullscreenLandscapeLock } from "../../src/player-fullscreen.js";
 import IframeConnectionHints from "./iframe-connection-hints.jsx";
-import WatchPlayerNavigation from "./watch-player-navigation.jsx";
 
 export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode, audio }) {
   const tvRoute = kind === "tv" ? normalizeTvPlayerRoute(tmdbId, season, episode) : null;
@@ -326,60 +325,21 @@ export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode
 
   return (
     <main className="watch-screen series-watch-screen">
-      <WatchPlayerNavigation
-        fallbackHref={kind === "tv" && tvRoute
-          ? "/new/title/tv/" + encodeURIComponent(tvRoute.tmdbId)
-          : kind === "anime" && animeRoute
-            ? "/new/title/anime/" + encodeURIComponent(animeRoute.malId)
-            : "/new"}
-      />
       <IframeConnectionHints src={connectionHintUrl} />
-      {playerUrl ? (
-        <>
-        <iframe
-          id="situla-series-player"
-          ref={iframeRef}
-          key={playerUrl}
-          className="watch-frame series-watch-frame"
-          src={playerUrl}
-          title={title + (kind === "tv" ? " · S" + tvRoute.season + " E" + tvRoute.episode : " · Episode " + episode) + " · Vidly Slate player"}
-          allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
-          allowFullScreen
-          referrerPolicy="strict-origin-when-cross-origin"
-        />
-        </>
-      ) : (
-        <div className="player-message">
-          <div className="player-message-card">
-            <div className="player-message-mark">SITULA</div>
-            <h1>{loading ? "Preparing playback" : metadataError ? "Playback unavailable" : verifiedMediaKey === mediaKey ? "Checking watch access" : "Playback unavailable"}</h1>
-            <p>{metadataError || (loading
-              ? "Loading saved media details…"
-              : verifiedMediaKey === mediaKey
-                ? "Verifying your watch allowance before loading the player…"
-                : kind === "tv" ? "This episode is not available in the Situla catalog yet." : "This episode could not be loaded.")}</p>
-            <div className="player-message-actions">
-                  {metadataError && mediaKey && !loading && (
-                <button
-                  type="button"
-                  className="ghost-button"
-                  onClick={() => {
-                    setMetadataError("");
-                    if (verifiedMediaKey === mediaKey) {
-                      setPlaybackRetryVersion((version) => version + 1);
-                    } else {
-                      setLoading(true);
-                      setRetryVersion((version) => version + 1);
-                    }
-                  }}
-                >
-                  Try again
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      <iframe
+        id="situla-series-player"
+        ref={iframeRef}
+        key={playerUrl || "pending"}
+        className="watch-frame series-watch-frame"
+        src={playerUrl || "about:blank"}
+        title={(metadataError || (loading ? "Preparing playback" : title)) +
+          (kind === "tv" && tvRoute
+            ? " · S" + tvRoute.season + " E" + tvRoute.episode
+            : kind === "anime" ? " · Episode " + episode : "") + " · Vidly Slate player"}
+        allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+        allowFullScreen
+        referrerPolicy="strict-origin-when-cross-origin"
+      />
     </main>
   );
 }

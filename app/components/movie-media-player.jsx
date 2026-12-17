@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { moviePlaybackUrl, normalizeVidlyPlaybackEvent, VIDLY_PLAYBACK_ORIGIN } from "../../src/player-urls.js";
 import { attachFullscreenLandscapeLock } from "../../src/player-fullscreen.js";
 import IframeConnectionHints from "./iframe-connection-hints.jsx";
-import WatchPlayerNavigation from "./watch-player-navigation.jsx";
 
 
 export default function MovieMediaPlayer({ imdbId }) {
@@ -234,34 +233,17 @@ export default function MovieMediaPlayer({ imdbId }) {
 
   return (
     <main className="watch-screen">
-      <WatchPlayerNavigation fallbackHref={"/new/title/movie/" + encodeURIComponent(imdbId)} />
       <IframeConnectionHints src={connectionHintUrl} />
-      {playerUrl ? (
-        <>
-        <iframe
-          ref={iframeRef}
-          key={playerUrl}
-          className="watch-frame"
-          src={playerUrl}
-          title={(movie?.title || "Situla movie") + " · Vidly Slate player"}
-          allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
-          allowFullScreen
-          referrerPolicy="strict-origin-when-cross-origin"
-        />
-        </>
-      ) : (
-        <div className="player-message">
-          <div className="player-message-card">
-            <div className="player-message-mark">SITULA</div>
-            <h1>{loading ? "Preparing your movie" : playbackError ? "Playback unavailable" : catalogVerified ? "Checking watch access" : "Playback unavailable"}</h1>
-            <p>{playbackError || movie?.playerError || (loading
-              ? "Loading saved movie details…"
-              : catalogVerified ? "Verifying your watch allowance before loading the player…"
-              : "This title is not available in the Situla catalog yet.")}</p>
-          </div>
-        </div>
-      )}
-
+      <iframe
+        ref={iframeRef}
+        key={playerUrl || "pending"}
+        className="watch-frame"
+        src={playerUrl || "about:blank"}
+        title={(playbackError || movie?.playerError || (loading ? "Preparing movie playback" : movie?.title || "Movie")) + " · Vidly Slate player"}
+        allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+        allowFullScreen
+        referrerPolicy="strict-origin-when-cross-origin"
+      />
     </main>
   );
 }

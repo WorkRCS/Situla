@@ -11435,13 +11435,6 @@ option { color: #f7f7fa; background: #111620; }
 .site-route-skeleton .page-skeleton-shelf { margin-top:25px; }
 .site-server-page-loading.site-route-upcoming { display:block; min-height:100dvh; padding:24px clamp(12px,3vw,40px); background:#090b11; }
 .site-server-page-loading.site-route-upcoming .upcoming-page { width:min(1500px,100%); margin:0 auto; }
-.watch-screen-skeleton { background:#030407; }
-.watch-frame-skeleton { position:absolute; inset:0; display:grid; place-items:center; background:linear-gradient(140deg,#080a10,#000 52%,#080a10); }
-.skeleton-player-center { width:56px; height:56px; border:1px solid rgba(255,255,255,.1); border-radius:50%; background:#252c39; }
-.watch-topbar-skeleton { display:flex; align-items:center; gap:12px; }
-.skeleton-watch-back,.skeleton-watch-action { width:42px; height:42px; border-radius:10px; }
-.skeleton-watch-eyebrow { width:115px; height:7px; }
-.skeleton-watch-title { width:190px; height:13px; margin-top:8px; }
 .skeleton-login-panel { display:grid; gap:13px; }
 .skeleton-login-panel span { height:45px; border-radius:9px; }
 .skeleton-login-panel span:first-child { height:28px; width:66%; }
@@ -11497,87 +11490,32 @@ option { color: #f7f7fa; background: #111620; }
 }
 
 
-/* Vidly owns playback UI. Situla provides only a separate navigation strip. */
+/* The external Vidly iframe is the only visible watch-page UI. */
 .watch-screen {
-  display: flex;
-  flex-direction: column;
   position: fixed;
   inset: 0;
   z-index: 100;
+  display: block;
   width: 100vw;
   max-width: 100vw;
-  min-height: 100dvh;
+  height: 100vh;
   height: 100dvh;
+  min-height: 100dvh;
   overflow: hidden;
   background: #000;
   isolation: isolate;
 }
-.watch-page-navigation {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  flex: 0 0 calc(52px + env(safe-area-inset-top));
-  height: calc(52px + env(safe-area-inset-top));
-  align-items: center;
-  padding: env(safe-area-inset-top) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
-  border-bottom: 1px solid rgba(255, 255, 255, .08);
-  background: #080b12;
-}
-.watch-page-back {
-  display: inline-flex;
-  min-width: 44px;
-  min-height: 44px;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  padding: 0 12px;
-  border: 1px solid rgba(255, 255, 255, .14);
-  border-radius: 10px;
-  color: #f8fafc;
-  background: rgba(255, 255, 255, .06);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-}
-.watch-page-back i { font-size: 17px; line-height: 1; }
-.watch-page-back:focus-visible {
-  outline: 2px solid #cbd5e1;
-  outline-offset: 3px;
-}
 .watch-frame {
-  position: relative;
-  inset: auto;
+  position: absolute;
+  inset: 0;
   display: block;
-  flex: 1 1 auto;
   width: 100%;
-  height: auto;
-  min-height: 0;
+  max-width: 100%;
+  height: 100%;
+  min-height: 100%;
   border: 0;
   background: #000;
   transform: translateZ(0);
   touch-action: auto;
   overscroll-behavior: contain;
-}
-.watch-screen > .player-message {
-  position: relative;
-  inset: auto;
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: auto;
-}
-@media (hover: hover) and (pointer: fine) {
-  .watch-page-back:hover { background: rgba(255, 255, 255, .11); }
-}
-@media (max-width: 600px) {
-  .watch-page-navigation {
-    flex-basis: calc(50px + env(safe-area-inset-top));
-    height: calc(50px + env(safe-area-inset-top));
-  }
-  .watch-page-back { min-width: 44px; min-height: 44px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .watch-page-back { transition: none; }
 }

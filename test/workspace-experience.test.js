@@ -35,16 +35,16 @@ test("legacy catalogue and watch bookmarks are redirected to /new", async () => 
   assert.match(config, /destination: "\/new\/player\/anime\/:malId\/:episode\/:audio"/);
 });
 
-test("Movie, series and cartoon players use Vidly native controls with separate Situla navigation", async () => {
-  const [movie, series, cartoons, navigation] = await Promise.all([
-    read("../app/components/movie-media-player.jsx"), read("../app/components/media-player.jsx"),
-    read("../app/components/cartoon-media-player.jsx"), read("../app/components/watch-player-navigation.jsx")
+test("Movie, TV, anime and cartoon watch pages render only the Vidly iframe", async () => {
+  const players = await Promise.all([
+    read("../app/components/movie-media-player.jsx"),
+    read("../app/components/media-player.jsx"),
+    read("../app/components/cartoon-media-player.jsx")
   ]);
-  for (const player of [movie, series, cartoons]) {
-    assert.match(player, /WatchPlayerNavigation/);
-    assert.doesNotMatch(player, /WatchPlayerChrome|brightness/);
+  for (const player of players) {
+    assert.match(player, /src=\{playerUrl \|\| "about:blank"\}/);
+    assert.match(player, /IframeConnectionHints/);
     assert.match(player, /allowFullScreen/);
+    assert.doesNotMatch(player, /WatchPlayerNavigation|<nav|<header|<button|player-message|WatchPlayerChrome/);
   }
-  assert.match(navigation, /Back to Situla/);
-  assert.match(navigation, /document\.referrer/);
 });

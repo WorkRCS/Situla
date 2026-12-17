@@ -13,7 +13,7 @@ test("the /new catalogue has dedicated loading skeletons for route startup", asy
   assert.match(loading, /RouteLoadingSkeleton/);
   assert.match(skeleton, /function NewRouteSkeleton/);
   assert.match(skeleton, /new-route-skeleton/);
-  assert.match(skeleton, /function WatchPageSkeleton/);
+  assert.match(skeleton, /function WatchPageSkeleton/);\n  assert.match(skeleton, /<iframe[\\s\\S]*?src="about:blank"/);\n  assert.doesNotMatch(skeleton, /watch-topbar|skeleton-watch-back|watch-frame-skeleton/);
   assert.match(app, /new-hero-loading/);
   assert.match(app, /CatalogSkeletonGrid/);
 });

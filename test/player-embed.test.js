@@ -64,27 +64,21 @@ test("Vidly event messages normalize validated player event data", () => {
   assert.equal(normalizeVidlyPlaybackEvent({ type: "VIDLY_PLAYER_EVENT", data: { event: "buffering", mediaType: "movie" } }), null);
 });
 
-test("all shared players delegate controls to Vidly and keep trusted event handling", async () => {
-  const [movie, series, cartoons, navigation] = await Promise.all([
+test("all media players render only Vidly's iframe and keep trusted event handling", async () => {
+  const [movie, series, cartoons] = await Promise.all([
     read("../app/components/movie-media-player.jsx"),
     read("../app/components/media-player.jsx"),
-    read("../app/components/cartoon-media-player.jsx"),
-    read("../app/components/watch-player-navigation.jsx")
+    read("../app/components/cartoon-media-player.jsx")
   ]);
   for (const player of [movie, series, cartoons]) {
     assert.match(player, /VIDLY_PLAYBACK_ORIGIN/);
     assert.match(player, /normalizeVidlyPlaybackEvent/);
-    assert.match(player, /WatchPlayerNavigation/);
+    assert.match(player, /src=\{playerUrl \|\| "about:blank"\}/);
     assert.match(player, /allowFullScreen/);
-    assert.doesNotMatch(player, /WatchPlayerChrome|brightness|watch-player-display/);
-  }
-  for (const player of [movie, series, cartoons]) {
+    assert.doesNotMatch(player, /WatchPlayerNavigation|WatchPlayerChrome|brightness|watch-player-display|player-message|<nav|<button/);
     assert.match(player, /event\.origin !== VIDLY_PLAYBACK_ORIGIN/);
   }
-  assert.match(navigation, /document\.referrer/);
-  assert.match(navigation, /router\.back\(\)/);
-  assert.match(navigation, /router\.replace/);
-  assert.match(navigation, /aria-label="Back to Situla"/);
+  await assert.rejects(read("../app/components/watch-player-navigation.jsx"));
   await assert.rejects(read("../app/components/watch-player-chrome.jsx"));
 });
 

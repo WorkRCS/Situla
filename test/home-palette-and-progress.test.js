@@ -18,22 +18,18 @@ test("the /new Home uses its active featured artwork and does not mount the reti
 });
 
 test("movie, TV, Anime and Cartoon players use the Vidly-native iframe without custom controls", async () => {
-  const [movie, series, cartoons, navigation, urls] = await Promise.all([
+  const [movie, series, cartoons, urls] = await Promise.all([
     read("../app/components/movie-media-player.jsx"),
     read("../app/components/media-player.jsx"),
     read("../app/components/cartoon-media-player.jsx"),
-    read("../app/components/watch-player-navigation.jsx"),
     read("../src/player-urls.js")
   ]);
   for (const player of [movie, series, cartoons]) {
-    assert.match(player, /WatchPlayerNavigation/);
+    assert.match(player, /src=\{playerUrl \|\| "about:blank"\}/);
     assert.match(player, /VIDLY_PLAYBACK_ORIGIN/);
-    assert.doesNotMatch(player, /WatchPlayerChrome|brightness|watch-player-display/);
+    assert.doesNotMatch(player, /WatchPlayerNavigation|<nav|<header|<button|player-message|WatchPlayerChrome|brightness|watch-player-display/);
   }
-  assert.match(navigation, /Back to Situla/);
-  assert.match(navigation, /document\.referrer/);
-  assert.match(urls, /SLATE_THEME = "slate"/);
-  await assert.rejects(read("../app/components/watch-player-chrome.jsx"));
+  assert.match(urls, /SLATE_THEME = "slate"/);  await assert.rejects(read("../app/components/watch-player-chrome.jsx"));
 });
 
 test("Vidly's native player owns volume, quality, subtitles and touch controls", async () => {
@@ -48,7 +44,7 @@ test("Vidly's native player owns volume, quality, subtitles and touch controls",
     assert.doesNotMatch(player, /brightness|volumeControl|qualityControl|subtitleControl/);
   }
   assert.match(css, /touch-action: auto/);
-  assert.match(css, /\.watch-page-navigation/);
+  assert.doesNotMatch(css, /\.watch-page-navigation|\.watch-page-back/);\n  assert.match(css, /\.watch-frame\\s*\\{[\\s\\S]*?position:\\s*absolute[\\s\\S]*?inset:\\s*0/);
   assert.match(css, /\.watch-frame/);
 });
 

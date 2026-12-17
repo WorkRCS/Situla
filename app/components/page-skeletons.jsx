@@ -232,13 +232,13 @@ export function AdminDashboardSkeleton() {
 
 function WatchPageSkeleton() {
   return (
-    <main className="watch-screen watch-screen-skeleton" role="status" aria-label="Preparing video player" aria-busy="true">
-      <div className="watch-frame-skeleton"><SkeletonShape className="skeleton-player-center" /></div>
-      <header className="watch-topbar watch-topbar-skeleton">
-        <SkeletonShape className="skeleton-watch-back" />
-        <div className="watch-title"><SkeletonShape className="skeleton-watch-eyebrow" /><SkeletonShape className="skeleton-watch-title" /></div>
-        <SkeletonShape className="skeleton-watch-action" />
-      </header>
+    <main className="watch-screen" aria-label="Preparing video player" aria-busy="true">
+      <iframe
+        className="watch-frame"
+        src="about:blank"
+        title="Vidly video player"
+        allowFullScreen
+      />
     </main>
   );
 }
