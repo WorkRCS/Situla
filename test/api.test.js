@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import app, { movieDto, movieDetailsDto, tvSeriesDto, tvSeasonDto, animeSeriesDto, pageOptions } from '../src/app.js';
 import { Movie, TvSeries, AnimeSeries } from '../src/models.js';
-import { hindiMoviePlaybackUrl, normalizeTvPlayerRoute, tvSeriesPlaybackUrl, moviePlaybackUrl } from '../src/player-urls.js';
+import { normalizeTvPlayerRoute, tvSeriesPlaybackUrl, moviePlaybackUrl } from '../src/player-urls.js';
 
 
 test('Auth and playback mutation endpoints reject requests without a same-origin Origin header', async () => {
@@ -135,10 +135,10 @@ test('health route requires only MongoDB settings and does not connect if absent
   const body = await response.json();
   assert.equal(body.status, 'needs_configuration');
   assert.deepEqual(new Set(body.missing), new Set(names));
-  assert.match(response.headers.get('permissions-policy') || '', /picture-in-picture=\(\)/);
+  assert.match(response.headers.get('permissions-policy') || '', /picture-in-picture=\(self "https:\/\/vidly\.pro"\)/);
 });
 
-test('movie DTO exposes only IMDb catalog identity, not a fixed provider mapping', () => {
+test('movie DTO exposes IMDb identity and a canonical TMDB playback ID without provider-specific fields', () => {
   const dto = movieDto({
     _id: '507f1f77bcf86cd799439011',
     imdbId: 'TT1375666',
@@ -169,17 +169,19 @@ test('movie DTO exposes only IMDb catalog identity, not a fixed provider mapping
   assert.equal(dto.title, 'Inception');
   assert.equal(dto.posterUrl, 'https://images.example/inception.jpg');
   assert.equal(dto.backdropUrl, 'https://images.example/inception-backdrop.jpg');
+  assert.equal(dto.tmdbId, 27205);
   assert.equal(dto.playerAvailable, undefined);
   assert.equal(Object.hasOwn(dto, 'vidlinkId'), false);
-  for (const forbidden of ['tmdbId', 'tmdbUrl', 'playbackUrl', 'playerUrl', 'embedUrl', 'iframeHtml']) {
+  for (const forbidden of ['tmdbUrl', 'playbackUrl', 'playerUrl', 'embedUrl', 'iframeHtml']) {
     assert.equal(Object.hasOwn(dto, forbidden), false, forbidden + ' must never be returned');
   }
 });
 
-test('Movie detail DTO exposes the complete enriched metadata while keeping IMDb as its only catalog ID', () => {
+test('Movie detail DTO exposes the complete enriched metadata and canonical TMDB playback ID', () => {
   const dto = movieDetailsDto({
     _id: '507f1f77bcf86cd799439014',
     imdbId: 'tt0133093',
+    tmdbId: 603,
     title: 'The Matrix',
     originalTitle: 'The Matrix',
     overview: 'A sufficiently long synopsis for a complete movie detail API response.',
@@ -207,6 +209,7 @@ test('Movie detail DTO exposes the complete enriched metadata while keeping IMDb
     status: 'Released'
   });
   assert.equal(dto.imdbId, 'tt0133093');
+  assert.equal(dto.tmdbId, 603);
   assert.equal(dto.title, 'The Matrix');
   assert.ok(dto.overview.length > 40);
   assert.equal(dto.posterUrl, 'https://images.example/matrix-poster.jpg');
@@ -216,7 +219,7 @@ test('Movie detail DTO exposes the complete enriched metadata while keeping IMDb
   assert.deepEqual(dto.productionCompanies, ['Warner Bros.']);
   assert.equal(dto.trailerUrl, 'https://www.youtube.com/watch?v=vKQi3bBA1y8');
   assert.equal(dto.sourceUrl, 'https://www.themoviedb.org/movie/603');
-  for (const forbidden of ['tmdbId', 'tmdbUrl', 'vidlinkId', 'playerUrl']) {
+  for (const forbidden of ['tmdbUrl', 'vidlinkId', 'playerUrl']) {
     assert.equal(Object.hasOwn(dto, forbidden), false, forbidden + ' must not become a Movie catalog key or player URL');
   }
 });
@@ -280,14 +283,15 @@ test('Anime DTO uses MAL ID and no TMDB field', () => {
   assert.equal(Object.hasOwn(dto, 'tmdbId'), false);
 });
 
-test('Movie schema remains IMDb-keyed while TV schema requires a unique TMDB ID', () => {
+test('Movie keeps IMDb as unique catalog key and also stores optional TMDB ID for Vidly; TV remains TMDB-keyed', () => {
   const movieError = new Movie({ title: 'Movie without IMDb ID' }).validateSync();
   const tvError = new TvSeries({ title: 'TV without TMDB ID' }).validateSync();
   const animeError = new AnimeSeries({ title: 'Anime without MAL ID' }).validateSync();
   assert.ok(movieError.errors.imdbId);
   assert.ok(tvError.errors.tmdbId);
   assert.ok(animeError.errors.malId);
-  assert.equal(Movie.schema.path('tmdbId'), undefined);
+  assert.ok(Movie.schema.path('tmdbId'));
+  assert.ok(Movie.schema.indexes().some(([keys, options]) => keys.tmdbId === 1 && options.sparse === true));
   assert.equal(Movie.schema.path('vidlinkId'), undefined);
   assert.equal(TvSeries.schema.path('imdbId'), undefined);
   assert.equal(TvSeries.schema.path('vidlinkId'), undefined);
@@ -309,32 +313,27 @@ test('public Movie and TV APIs validate their distinct identifier formats', asyn
 });
 
 
-test('VidLink movie URLs retain their route while TV URLs use VidBolt and the emerald theme', () => {
-  const movieUrl = new URL(moviePlaybackUrl('tt0848228'));
-  assert.equal(movieUrl.origin + movieUrl.pathname, 'https://vidlink.pro/movie/tt0848228');
-  assert.equal(movieUrl.searchParams.get('primaryColor'), '00f5a0');
-  assert.equal(movieUrl.searchParams.get('secondaryColor'), '171a23');
+test('Vidly Slate movie and TV URLs use TMDB IDs, preserve routes and support resume', () => {
+  const movieUrl = new URL(moviePlaybackUrl(603));
+  assert.equal(movieUrl.origin + movieUrl.pathname, 'https://vidly.pro/movie/603');
+  assert.equal(movieUrl.searchParams.get('theme'), 'slate');
+  assert.equal(movieUrl.searchParams.get('color'), '00f5a0');
+  assert.equal(movieUrl.searchParams.get('autoplay'), '0');
+  assert.equal(new URL(moviePlaybackUrl(603, 120)).searchParams.get('t'), '120');
+  assert.equal(moviePlaybackUrl('tt0848228'), null);
   const tvUrl = new URL(tvSeriesPlaybackUrl(1399, 1, 1));
-  assert.equal(tvUrl.origin + tvUrl.pathname, 'https://vidbolt.pro/tv/1399/1/1');
-  assert.equal(tvUrl.searchParams.get('theme'), '00f5a0');
+  assert.equal(tvUrl.origin + tvUrl.pathname, 'https://vidly.pro/tv/1399/1/1');
+  assert.equal(tvUrl.searchParams.get('theme'), 'slate');
+  assert.equal(tvUrl.searchParams.get('color'), '00f5a0');
+  assert.equal(tvUrl.searchParams.get('nextEpisode'), '1');
+  assert.equal(new URL(tvSeriesPlaybackUrl(1399, 1, 1, 95)).searchParams.get('t'), '95');
   const tvSpecialUrl = new URL(tvSeriesPlaybackUrl('1399', 0, 1));
   assert.equal(tvSpecialUrl.pathname, '/tv/1399/0/1');
-  assert.equal(moviePlaybackUrl('24428'), null);
   assert.equal(tvSeriesPlaybackUrl('tt0944947', 1, 1), null);
   assert.equal(tvSeriesPlaybackUrl('1399', -1, 1), null);
   assert.equal(tvSeriesPlaybackUrl('1399', 1, 0), null);
   assert.deepEqual(normalizeTvPlayerRoute('1399', '1', '1'), { tmdbId: 1399, season: 1, episode: 1 });
   assert.equal(normalizeTvPlayerRoute('tt0944947', '1', '1'), null);
-});
-
-test('Hindi movie player URL receives the same validated IMDb ID and emerald theme', () => {
-  const hindiUrl = new URL(hindiMoviePlaybackUrl('tt4154796'));
-  assert.equal(hindiUrl.origin + hindiUrl.pathname, 'https://slast430did.com/play/tt4154796');
-  assert.equal(hindiUrl.searchParams.get('id'), null);
-  assert.equal(hindiUrl.searchParams.get('primaryColor'), '00f5a0');
-  assert.equal(hindiUrl.searchParams.get('secondaryColor'), '171a23');
-  assert.equal(hindiMoviePlaybackUrl('24428'), null);
-  assert.equal(hindiMoviePlaybackUrl('javascript:alert(1)'), null);
 });
 
 
