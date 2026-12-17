@@ -2,15 +2,39 @@ import { createHash } from 'node:crypto';
 import { Redis } from '@upstash/redis';
 import { shuffleCartoonCatalog } from './cartoon-catalog.js';
 
-const CACHE_NAMESPACE = 'situla:catalog:v1';
+const CACHE_NAMESPACE = 'situla:catalog:v2';
 const DEFAULT_MAX_CACHE_BYTES = 1_500_000;
-const MEMORY_CACHE_MAX_ENTRIES = 100;
-const MEMORY_CACHE_MAX_BYTES = 8 * 1024 * 1024;
-const REDIS_REQUEST_TIMEOUT_MS = 200;
-const STALE_WINDOW_SECONDS = 300;
+const MEMORY_CACHE_MAX_ENTRIES = 200;
+const MEMORY_CACHE_MAX_BYTES = 16 * 1024 * 1024;
+const REDIS_REQUEST_TIMEOUT_MS = 400;
+const REDIS_FAILURE_THRESHOLD = 3;
+const REDIS_COOLDOWN_MS = 12_000;
+const STALE_WINDOW_SECONDS = 900;
 
 let redisClient;
 let redisCredentials = '';
+let redisFailureCount = 0;
+let redisRetryAfter = 0;
+
+function noteRedisSuccess() {
+  redisFailureCount = 0;
+  redisRetryAfter = 0;
+}
+
+function noteRedisFailure() {
+  redisFailureCount += 1;
+  if (redisFailureCount >= REDIS_FAILURE_THRESHOLD) {
+    redisRetryAfter = Date.now() + REDIS_COOLDOWN_MS;
+  }
+}
+
+export function getRedisCacheHealth() {
+  return {
+    circuitOpen: redisRetryAfter > Date.now(),
+    consecutiveFailures: redisFailureCount,
+    retryAfter: redisRetryAfter || null
+  };
+}
 
 export function getRedisClient() {
   if (process.env.NODE_ENV === 'test' && process.env.SITULA_REDIS_CACHE_IN_TESTS !== 'true') return null;
@@ -210,7 +234,14 @@ export function createCatalogResponseCache({
     }
 
     let redis = null;
-    try { redis = await getRedis(); } catch {}
+    if (Date.now() >= redisRetryAfter) {
+      try {
+        redis = await getRedis();
+        if (redis) noteRedisSuccess();
+      } catch {
+        noteRedisFailure();
+      }
+    }
 
     let variant = 'public';
     if (policy.premiumAware) {
@@ -233,7 +264,8 @@ export function createCatalogResponseCache({
 
     if (redis) {
       try {
-        const cachedValue = await withinTimeout(redis.get(key), REDIS_REQUEST_TIMEOUT_MS + 40);
+        const cachedValue = await withinTimeout(redis.get(key), REDIS_REQUEST_TIMEOUT_MS + 80);
+        noteRedisSuccess();
         const cached = normalizeCacheEntry(cachedValue, Date.now());
         if (cached) {
           if (!staleCandidate || cached.staleUntil > staleCandidate.staleUntil) staleCandidate = cached;
@@ -243,6 +275,7 @@ export function createCatalogResponseCache({
           }
         }
       } catch {
+        noteRedisFailure();
         // Redis is a best-effort accelerator, not a hard dependency for catalog reads.
       }
     }
@@ -286,9 +319,9 @@ export function createCatalogResponseCache({
           resolveFlight(entry);
           if (redis) {
             // Cache writes never delay successful API responses.
-            void redis.set(key, entry, {
+            void Promise.resolve().then(() => redis.set(key, entry, {
               ex: cacheTtlSeconds + STALE_WINDOW_SECONDS
-            }).catch(() => {});
+            })).then(noteRedisSuccess, noteRedisFailure);
           }
         } else {
           resolveFlight(null);
