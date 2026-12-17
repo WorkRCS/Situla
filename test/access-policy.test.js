@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { UNLIMITED_WATCH_POLICY, getAccessPolicy, getAccessSnapshot } from "../src/access-policy.js";
+import { UNLIMITED_ACCESS_POLICY, getAccessPolicy, getAccessSnapshot } from "../src/access-policy.js";
 
 test("Guest, Free and legacy Premium accounts all receive the same unlimited playback policy", () => {
   const now = new Date("2026-12-17T00:00:00.000Z");
