@@ -274,25 +274,15 @@ test("existing catalog badges use cached public data while Upcoming keeps its ow
   assert.match(workflow, /node scripts\/refresh-catalog-market-data\.js/);
 });
 
-test("catalog cards render differentiated automatic badges and search asks for a title only", async () => {
-  const app = await read("../app/components/situla-app.jsx");
-  const css = await read("../app/globals.css");
-  assert.match(app, /resolveCatalogBadge\(movie\.catalogBadge\)/);
-  assert.match(app, /resolveCatalogBadge\(item\.catalogBadge\)/);
-  assert.doesNotMatch(app, /movie\.catalogBadge &&/);
-  assert.doesNotMatch(app, /item\.catalogBadge &&/);
-  assert.doesNotMatch(app, /catalogBadge\.icon/);
-  assert.doesNotMatch(app, /popular-pill|isPopularCatalogItem/);
+test("the current /new catalogue renders the unified cards, search and Kids Mode entry point", async () => {
+  const app = await read("../app/components/new-cinema-app.jsx");
+  const css = await read("../app/new-cinema.css");
+  assert.match(app, /new-media-card/);
+  assert.match(app, /new-media-save/);
+  assert.match(app, /new-media-share/);
+  assert.match(app, /new-kids-toggle/);
   assert.ok(app.includes('placeholder={kidsMode ? "Search cartoons…" : "Search movies, TV & anime…"}'));
-  assert.doesNotMatch(app, /Search a title or IMDb \/ TMDB \/ MAL ID/);
-  assert.doesNotMatch(app, /SMART CATALOG SEARCH|Recent searches|search-keyboard-hint/);
-  assert.match(css, /\.catalog-badge-hot/);
-  assert.match(css, /\.catalog-badge-popular/);
-  assert.match(css, /\.catalog-badge-featured/);
-  assert.ok(css.includes("rgba(20, 83, 45"));
-  assert.ok(css.includes("rgba(22, 163, 74"));
-  assert.ok(css.includes("rgba(127, 29, 29"));
-  assert.ok(css.includes("rgba(220, 38, 38"));
-  assert.ok(css.includes("rgba(133, 77, 14"));
-  assert.ok(css.includes("rgba(234, 179, 8"));
+  assert.match(app, /new-search-trigger/);
+  assert.match(css, /\.new-media-card/);
+  assert.match(css, /\.new-search-input:focus-within/);
 });

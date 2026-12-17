@@ -117,21 +117,23 @@ test("movie validator rejects missing core fields and invalid artwork", () => {
   assert.equal(validateMovieRecord({ ...movie, productionCompanies: [], productionCountries: [] }), true);
 });
 
-test("Movies grid refreshes with random discovery and paginates by IMDb ID without duplicate results", async () => {
-  const app = await readFile(new URL("../app/components/situla-app.jsx", import.meta.url), "utf8");
-  const api = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
-  assert.match(app, /const isDiscover = \(tab === "home" && genre === "All"\) \|\| tab === "movies"/);
-  assert.doesNotMatch(app, /chooseFreshSpotlight\(uniqueHeroMovies, "situla:spotlight:movies"\)/);
-  assert.doesNotMatch(app, /CatalogSpotlight|catalogSpotlight/);
-  assert.match(app, /setHeroMovies\(homeMoviePicks\)/);
-  assert.match(app, /params\.set\("random", "true"\)/);
-  assert.match(app, /params\.set\("exclude", movies\.map\(\(item\) => item\.imdbId\)/);
-  assert.match(app, /current\.map\(\(item\) => String\(item\.imdbId/);
-  assert.doesNotMatch(app, /current\.map\(\(item\) => item\.tmdbId\)/);
-  assert.match(app, /function MoviePosterImage/);
-  assert.match(app, /AbortSignal\.timeout\(30_000\)/);
+test("the unified Movies view refreshes random batches and paginates by unique IMDb IDs", async () => {
+  const [app, api, feed] = await Promise.all([
+    readFile(new URL("../app/components/new-cinema-app.jsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/app.js", import.meta.url), "utf8"),
+    readFile(new URL("../src/new-catalog-feed.js", import.meta.url), "utf8")
+  ]);
+  const { getNewCatalogSources } = await import("../src/new-catalog-feed.js");
+  const [source] = getNewCatalogSources("movies", false, 1, "movie-refresh");
+  assert.equal(source.kind, "movie");
+  assert.match(source.path, /random=true/);
+  assert.match(source.path, /seed=movie-refresh/);
+  assert.match(app, /fetchNewCatalogBatch/);
+  assert.match(app, /mergeFreshCatalogItems/);
+  assert.match(app, /loadMoreCatalog/);
+  assert.match(feed, /catalogItemKey/);
+  assert.match(feed, /currentKeys\.has\(key\)/);
   assert.match(api, /Movie\.aggregate\(\[\{ \$match: randomFilter \}, \{ \$sample: \{ size: limit \} \}\]\)/);
-  assert.doesNotMatch(api, /getPremiumCatalogAccess|findNewestFeedPage|premiumAware/);
   assert.match(api, /randomFilter\.imdbId = \{ \$nin: excludedIds, \$regex: IMDB_ID \}/);
 });
 

@@ -105,13 +105,13 @@ test("Kids Movie and TV player shares landscape lock and watch permission policy
   assert.match(cartoon, /<IframeConnectionHints src=\{iframeUrl\} \/>/);
   assert.match(cartoon, /\/api\/cartoons\/series\/[\s\S]*?\/seasons\//);
   assert.doesNotMatch(cartoon, /\?episode=/);
-  assert.match(policy, /source: "\/cartoons\/watch\/:path\*"/);
+  assert.match(policy, /source: "\/new\/player\/:path\*"/);
   assert.match(policy, /fullscreen=\(self "https:\/\/vidly\.pro"/);
 });
 
 test("all watch page families preconnect before playback authorization finishes", async () => {
   const [movie, series, cartoon] = await Promise.all([
-    read("../app/watch/[imdbId]/player.jsx"),
+    read("../app/components/movie-media-player.jsx"),
     read("../app/components/media-player.jsx"),
     read("../app/components/cartoon-media-player.jsx")
   ]);

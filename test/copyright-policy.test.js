@@ -4,18 +4,13 @@ import { readFile } from "node:fs/promises";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
-test("the global Site footer is owned by Plans rather than the root layout", async () => {
+test("the retired Plans and footer pages are absent while legacy Plans redirects into /new", async () => {
+  const config = await read("../next.config.mjs");
+  assert.match(config, /source: "\/plans", destination: "\/new"/);
+  await assert.rejects(read("../app/plans/plans-page.jsx"));
+  await assert.rejects(read("../app/components/site-footer.jsx"));
   const layout = await read("../app/layout.jsx");
-  const plans = await read("../app/plans/plans-page.jsx");
-  const footer = await read("../app/components/site-footer.jsx");
-
   assert.doesNotMatch(layout, /SiteFooter/);
-  assert.match(plans, /import SiteFooter from "\.\.\/components\/site-footer\.jsx"/);
-  assert.match(plans, /<SiteFooter \/>/);
-  assert.match(footer, /href="\/copyright"/);
-  assert.match(footer, /Copyright &amp; Content Policy/);
-  assert.match(footer, /an0-my1@proton\.me/);
-  assert.match(footer, /normalizedPath\.startsWith\("\/watch\/"\)/);
 });
 
 test("copyright policy explains third-party video embeds without claiming blanket legal immunity", async () => {
