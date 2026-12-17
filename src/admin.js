@@ -701,7 +701,6 @@ router.get('/sales', async (c) => {
       id: String(item._id), userId: item.userId ? String(item.userId) : null,
       email: item.email, provider: item.provider, transactionRef: item.transactionRef,
       status: item.status, amountMinor: item.amountMinor, currency: item.currency,
-      planId: item.planId, billingCycle: item.billingCycle,
       paidAt: item.paidAt, createdAt: item.createdAt, failureCode: item.failureCode || ''
     })),
     summary: grouped.reduce((result, item) => {
