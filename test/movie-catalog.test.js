@@ -122,8 +122,7 @@ test("Movies grid refreshes with random discovery and paginates by IMDb ID witho
   assert.match(app, /function MoviePosterImage/);
   assert.match(app, /AbortSignal\.timeout\(30_000\)/);
   assert.match(api, /Movie\.aggregate\(\[\{ \$match: randomFilter \}, \{ \$sample: \{ size: limit \} \}\]\)/);
-  const premiumFeed = await readFile(new URL("../src/premium-feed.js", import.meta.url), "utf8");
-  assert.match(premiumFeed, /PREMIUM_FEED_LIMIT = 10/);
+  assert.doesNotMatch(api, /getPremiumCatalogAccess|findNewestFeedPage|premiumAware/);
   assert.match(api, /randomFilter\.imdbId = \{ \$nin: excludedIds, \$regex: IMDB_ID \}/);
 });
 
