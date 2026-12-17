@@ -1,53 +1,31 @@
-export const WATCH_POLICIES = Object.freeze({
-  guest: Object.freeze({ allowanceSeconds: 3600, cooldownSeconds: 7200 }),
-  free: Object.freeze({ allowanceSeconds: 10800, cooldownSeconds: 3600 }),
-  premium: Object.freeze({
-    monthly: Object.freeze({ allowanceSeconds: 18000, cooldownSeconds: 2400 }),
-    'six-months': Object.freeze({ allowanceSeconds: 36000, cooldownSeconds: 1200 }),
-    yearly: Object.freeze({ allowanceSeconds: null, cooldownSeconds: 0 })
-  })
+/**
+ * Situla no longer gates playback by membership tier. Guests and registered
+ * accounts receive the same unlimited playback access.
+ *
+ * Membership documents remain available for legacy account/audit records only;
+ * they do not influence playback authorization or catalogue visibility.
+ */
+export const UNLIMITED_WATCH_POLICY = Object.freeze({
+  planId: 'unlimited',
+  billingCycle: null,
+  allowanceSeconds: null,
+  cooldownSeconds: 0
 });
 
-export function getWatchPolicy(user = null, now = new Date()) {
-  if (!user) return { planId: 'guest', billingCycle: null, ...WATCH_POLICIES.guest };
-  const membership = user.membership || {};
-  const premiumActive = user.planId === 'premium' &&
-    membership.status === 'active' &&
-    (!membership.expiresAt || new Date(membership.expiresAt) > now);
-  if (!premiumActive) return { planId: 'free', billingCycle: null, ...WATCH_POLICIES.free };
-  const billingCycle = WATCH_POLICIES.premium[membership.billingCycle] || membership.billingCycle === 'custom'
-    ? membership.billingCycle : 'monthly';
-  const policyCycle = WATCH_POLICIES.premium[billingCycle] || WATCH_POLICIES.premium.monthly;
-  return { planId: 'premium', billingCycle, ...policyCycle };
+export function getWatchPolicy() {
+  return UNLIMITED_WATCH_POLICY;
 }
 
-export function getAccessSnapshot(policy, state = {}, now = new Date()) {
-  const unlimited = policy.allowanceSeconds === null;
-  const usedSeconds = unlimited ? 0 : Math.max(0, Number(state.usedSeconds) || 0);
-  const cooldownUntil = !unlimited && state.cooldownUntil ? new Date(state.cooldownUntil) : null;
-  const cooldownRemainingSeconds = cooldownUntil && cooldownUntil > now
-    ? Math.ceil((cooldownUntil.getTime() - now.getTime()) / 1000) : 0;
-  const remainingSeconds = unlimited
-    ? null : Math.max(0, policy.allowanceSeconds - usedSeconds);
+export function getAccessSnapshot(policy = UNLIMITED_WATCH_POLICY, state = {}, now = new Date()) {
   return {
-    allowed: cooldownRemainingSeconds === 0 && (remainingSeconds === null || remainingSeconds > 0),
-    planId: policy.planId,
-    billingCycle: policy.billingCycle,
-    allowanceSeconds: policy.allowanceSeconds,
-    cooldownSeconds: policy.cooldownSeconds,
-    usedSeconds,
-    remainingSeconds,
-    cooldownUntil,
-    cooldownRemainingSeconds
+    allowed: true,
+    planId: 'unlimited',
+    billingCycle: null,
+    allowanceSeconds: null,
+    cooldownSeconds: 0,
+    usedSeconds: 0,
+    remainingSeconds: null,
+    cooldownUntil: null,
+    cooldownRemainingSeconds: 0
   };
-}
-
-export function addCalendarMonths(date, months) {
-  const next = new Date(date);
-  const day = next.getDate();
-  next.setDate(1);
-  next.setMonth(next.getMonth() + months);
-  const lastDay = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate();
-  next.setDate(Math.min(day, lastDay));
-  return next;
 }
