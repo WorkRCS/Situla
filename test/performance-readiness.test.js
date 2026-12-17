@@ -56,7 +56,8 @@ test("shared playback routes leave every player control inside the responsive Vi
     assert.match(player, /allowFullScreen/);
     assert.doesNotMatch(player, /WatchPlayerNavigation|WatchPlayerChrome|brightness|watch-player-display|player-message|<nav|<button/);
   }
-  assert.match(urls, /SLATE_THEME = "slate"/);\n  assert.doesNotMatch(urls, /SLATE_ACCENT|autoplay|nextEpisode|searchParams\.set\("color"/);
+  assert.match(urls, /SLATE_THEME = "slate"/);
+  assert.doesNotMatch(urls, /SLATE_ACCENT|autoplay|nextEpisode|searchParams\.set\("color"/);
 });
 
 test("PWA metadata and offline recovery remain connected to the unified app", async () => {
