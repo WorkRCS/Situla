@@ -67,7 +67,7 @@ const ANILIST_GENRES = [
   "Comedy", "Drama", "Adventure", "Action", "Supernatural", "Suspense", "Slice of Life"
 ];
 const ANILIST_FORMATS = ["TV", "TV_SHORT", "MOVIE", "OVA", "ONA", "SPECIAL"];
-const ANILIST_QUERY = [
+export const ANILIST_QUERY = [
   "query($page:Int!,$year:Int!,$genres:[String!],$formats:[MediaFormat!]){",
   "Page(page:$page,perPage:50){",
   "media(type:ANIME,seasonYear:$year,format_in:$formats,genre_in:$genres,",
@@ -79,7 +79,7 @@ const ANILIST_QUERY = [
   "coverImage{large extraLarge} bannerImage genres",
   "tags{name rank isAdult} studios{nodes{name}} trailer{site id} siteUrl",
   "nextAiringEpisode{episode airingAt}",
-  "}}}}"
+  "}}}"
 ].join(" ");
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -655,7 +655,7 @@ function mapTvSeries(details, candidate, seasons) {
       sourceUrl: "https://www.themoviedb.org/tv/" + Number(details.id),
       referenceUrl: "",
       network: networks[0] || "",
-      country: origin.join(","),
+      country: origin.join(", "),
       creators,
       voteAverage: Math.min(10, Math.max(0, asNumber(details.vote_average))),
       voteCount: Math.max(0, asNumber(details.vote_count)),
@@ -693,7 +693,7 @@ async function discoverAnime(pageNumber = 1) {
   );
 }
 
-function mapAniListAnime(media) {
+export function mapAniListAnime(media) {
   if (!media || media.isAdult === true ||
       String(media.countryOfOrigin || "").toUpperCase() === "IN") return null;
   const year = Number(media.startDate?.year || media.seasonYear);
@@ -774,17 +774,18 @@ function mapAniListAnime(media) {
   };
 }
 
-function isFutureDate(value) {
+export function isFutureDate(value) {
   const date = String(value || "").slice(0, 10);
   return /^\d{4}-\d{2}-\d{2}$/.test(date) && date > new Date().toISOString().slice(0, 10);
 }
 
 function yearOf(record, dateField) {
-  const dateYear = Number(String(record?.[dateField] || "").slice(0, 4));
-  return Number.isInteger(dateYear) && dateYear ? dateYear : Number(record?.releaseYear);
+  const date = String(record?.[dateField] || "").trim();
+  if (/^\d{4}(?:-|$)/.test(date)) return Number(date.slice(0, 4));
+  return Number(record?.releaseYear);
 }
 
-function categoryEligible(record, year, category) {
+export function categoryEligible(record, year, category) {
   if (!isAllowedCatalogYear(year) || record?.adult === true ||
       isIndianOrigin(record) || isDisallowedCatalogContent(record) ||
       !hasPreferredCatalogGenre(record?.genres)) return false;
@@ -794,7 +795,7 @@ function categoryEligible(record, year, category) {
   return true;
 }
 
-function createContext(rows) {
+export function createContext(rows) {
   const context = {
     counts: { movies: 0, tv: 0, anime: 0, cartoonMovies: 0, cartoonSeries: 0 },
     ids: {
@@ -838,10 +839,12 @@ function idConflict(context, category, id) {
   return context.ids[category].has(id);
 }
 
-function acceptRecord(context, category, record, year, dateField, idField) {
+export function acceptRecord(context, category, record, year, dateField, idField) {
   const id = String(record?.[idField] ?? "");
   if (!id || !categoryEligible(record, year, category) ||
       idConflict(context, category, id)) return false;
+  if (category === "cartoonMovies" && record.imdbId &&
+      context.ids.movies.has(String(record.imdbId).toLowerCase())) return false;
   const titleNames = [record.title, record.originalTitle, record.titleEnglish].filter(Boolean);
   if (titleNames.some((title) => context.titleKeys.has(titleYearKey(title, year)))) return false;
 
