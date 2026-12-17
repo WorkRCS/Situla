@@ -106,7 +106,7 @@ test("Kids Movie and TV player shares landscape lock and watch permission policy
   assert.match(cartoon, /\/api\/cartoons\/series\/[\s\S]*?\/seasons\//);
   assert.doesNotMatch(cartoon, /\?episode=/);
   assert.match(policy, /source: "\/cartoons\/watch\/:path\*"/);
-  assert.match(policy, /fullscreen=\(self "https:\/\/vidbolt\.pro"/);
+  assert.match(policy, /fullscreen=\(self "https:\/\/vidly\.pro"/);
 });
 
 test("all watch page families preconnect before playback authorization finishes", async () => {
@@ -115,7 +115,7 @@ test("all watch page families preconnect before playback authorization finishes"
     read("../app/components/media-player.jsx"),
     read("../app/components/cartoon-media-player.jsx")
   ]);
-  assert.match(movie, /const connectionHintUrl = catalogVerified && languageReady/);
+  assert.match(movie, /const connectionHintUrl = catalogVerified && Number\(movie\?\.tmdbId\) > 0/);
   assert.match(movie, /<IframeConnectionHints src=\{connectionHintUrl\} \/>/);
   assert.match(series, /const connectionHintUrl = \(\(\) =>/);
   assert.match(series, /<IframeConnectionHints src=\{connectionHintUrl\} \/>/);
