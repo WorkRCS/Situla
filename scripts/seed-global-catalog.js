@@ -31,6 +31,8 @@ const REFRESH_CACHE = process.argv.includes("--refresh");
 const DRY_RUN = process.argv.includes("--dry-run");
 const STRICT = process.argv.includes("--strict");
 const DISCOVERY_PAGES = 2;
+const MAX_DISCOVERY_PAGES = 6;
+const MAX_ANILIST_PAGES = 3;
 const MAX_TV_SEASONS = 24;
 const ANILIST_REQUEST_INTERVAL_MS = 2200;
 let nextAniListRequestAt = 0;
@@ -145,13 +147,13 @@ export function titleYearKey(title, year) {
   return normalized && Number.isInteger(parsedYear) ? normalized + "|" + parsedYear : "";
 }
 
-export function buildTmdbDiscoveryRequests(kind, pages = DISCOVERY_PAGES) {
+export function buildTmdbDiscoveryRequests(kind, pages = DISCOVERY_PAGES, firstPage = 1) {
   const buckets = kind === "movie" ? MOVIE_GENRE_BUCKETS : kind === "tv" ? TV_GENRE_BUCKETS : null;
   if (!buckets) throw new Error("TMDB discovery kind must be movie or tv.");
   const requests = [];
   for (let year = GLOBAL_CATALOG_YEAR_START; year <= GLOBAL_CATALOG_YEAR_END; year += 1) {
     for (const genres of buckets) {
-      for (let page = 1; page <= pages; page += 1) {
+      for (let page = firstPage; page < firstPage + pages; page += 1) {
         const params = {
           language: "en-US",
           page,
@@ -298,8 +300,8 @@ async function mapLimit(items, concurrency, mapper) {
   return output;
 }
 
-async function discoverTmdb(kind) {
-  const requests = buildTmdbDiscoveryRequests(kind);
+async function discoverTmdb(kind, firstPage = 1) {
+  const requests = buildTmdbDiscoveryRequests(kind, DISCOVERY_PAGES, firstPage);
   console.log("Discovering " + kind + " candidates from " + requests.length + " TMDB pages…");
   const pages = await mapLimit(requests, 5, async (request) => {
     const path = kind === "movie" ? "/discover/movie" : "/discover/tv";
@@ -669,12 +671,12 @@ function mapTvSeries(details, candidate, seasons) {
   };
 }
 
-async function discoverAnime() {
+async function discoverAnime(pageNumber = 1) {
   const candidates = new Map();
   for (let year = GLOBAL_CATALOG_YEAR_START; year <= GLOBAL_CATALOG_YEAR_END; year += 1) {
-    const payload = await aniListPost("anime-" + year, {
+    const payload = await aniListPost("anime-" + year + "-" + pageNumber, {
       query: ANILIST_QUERY,
-      variables: { page: 1, year, genres: ANILIST_GENRES, formats: ANILIST_FORMATS }
+      variables: { page: pageNumber, year, genres: ANILIST_GENRES, formats: ANILIST_FORMATS }
     });
     if (payload?.errors?.length) {
       console.warn("AniList " + year + " page failed:", payload.errors[0]?.message || "GraphQL error");
@@ -811,11 +813,11 @@ function createContext(rows) {
       if (id) context.ids[category].add(id);
       const year = yearOf(item, dateField);
       if (!categoryEligible(item, year, category)) continue;
+      const keys = [item.title, item.originalTitle, item.titleEnglish]
+        .map((title) => titleYearKey(title, year)).filter(Boolean);
+      if (keys.some((key) => context.titleKeys.has(key))) continue;
       context.counts[category] += 1;
-      for (const title of [item.title, item.originalTitle, item.titleEnglish]) {
-        const key = titleYearKey(title, year);
-        if (key) context.titleKeys.add(key);
-      }
+      for (const key of keys) context.titleKeys.add(key);
     }
   };
   add(rows.movies, "movies", "releaseDate", "imdbId");
@@ -1047,16 +1049,18 @@ export async function seedGlobalCatalog() {
   console.log("Existing eligible records:", JSON.stringify(existingContext.counts));
   console.log("After validated offline packs:", JSON.stringify(context.counts));
 
-  if (remaining(context, "movies") || remaining(context, "cartoonMovies")) {
-    const candidates = await discoverTmdb("movie");
+  for (let firstPage = 1; firstPage <= MAX_DISCOVERY_PAGES &&
+      (remaining(context, "movies") || remaining(context, "cartoonMovies")); firstPage += DISCOVERY_PAGES) {
+    const candidates = await discoverTmdb("movie", firstPage);
     await processMovieCandidates(candidates, context);
   }
-  if (remaining(context, "tv") || remaining(context, "cartoonSeries")) {
-    const candidates = await discoverTmdb("tv");
+  for (let firstPage = 1; firstPage <= MAX_DISCOVERY_PAGES &&
+      (remaining(context, "tv") || remaining(context, "cartoonSeries")); firstPage += DISCOVERY_PAGES) {
+    const candidates = await discoverTmdb("tv", firstPage);
     await processTvCandidates(candidates, context);
   }
-  if (remaining(context, "anime")) {
-    const candidates = await discoverAnime();
+  for (let page = 1; page <= MAX_ANILIST_PAGES && remaining(context, "anime"); page += 1) {
+    const candidates = await discoverAnime(page);
     await processAnimeCandidates(candidates, context);
   }
 
