@@ -126,7 +126,7 @@ export function buildHomeCollections({
   tv = [],
   anime = [],
   categories = []
-} = {}, { premiumCatalog = false } = {}) {
+} = {}) {
   const used = new Set();
   // Reserve only the lead spotlight picks. Later shelves may reuse a title
   // in a different editorial context rather than becoming sparse or empty.
@@ -163,22 +163,16 @@ export function buildHomeCollections({
     "tv",
     used,
     8,
-    premiumCatalog
-      ? (a, b) => homeReleaseDate(b) - homeReleaseDate(a) ||
-        Number(b.popularity || 0) - Number(a.popularity || 0)
-      : (a, b) => Number(b.popularity || 0) - Number(a.popularity || 0) ||
-        homeReleaseDate(b) - homeReleaseDate(a)
+    (a, b) => Number(b.popularity || 0) - Number(a.popularity || 0) ||
+      homeReleaseDate(b) - homeReleaseDate(a)
   );
   const topAnimeShows = takeUniqueHomeItems(
     animeItems,
     "anime",
     used,
     8,
-    premiumCatalog
-      ? (a, b) => homeReleaseDate(b) - homeReleaseDate(a) ||
-        homeRating(b, "anime") - homeRating(a, "anime")
-      : (a, b) => Number(a.rank || Number.MAX_SAFE_INTEGER) - Number(b.rank || Number.MAX_SAFE_INTEGER) ||
-        homeRating(b, "anime") - homeRating(a, "anime")
+    (a, b) => Number(a.rank || Number.MAX_SAFE_INTEGER) - Number(b.rank || Number.MAX_SAFE_INTEGER) ||
+      homeRating(b, "anime") - homeRating(a, "anime")
   );
   const movieItems = takeUniqueHomeItems(
     movies,
