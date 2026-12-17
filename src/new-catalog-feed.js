@@ -76,10 +76,11 @@ export function mergeFreshCatalogItems(current, incoming) {
   return [...fresh, ...updatedCurrent];
 }
 
-export async function fetchNewCatalogBatch({ view, kidsMode, page, signal, fetchImpl = fetch }) {
-  // A unique seed keeps page-one random responses distinct across refreshes,
-  // including when the shared Redis cache is enabled.
-  const refreshSeed = globalThis.crypto?.randomUUID?.() ||
+export async function fetchNewCatalogBatch({ view, kidsMode, page, signal, refreshSeed: suppliedRefreshSeed, fetchImpl = fetch }) {
+  // Keep a caller-provided seed stable across pages so pagination follows the
+  // same shuffled catalogue. A new seed is generated for each fresh session.
+  const refreshSeed = String(suppliedRefreshSeed || "").trim() ||
+    globalThis.crypto?.randomUUID?.() ||
     (Date.now().toString(36) + "-" + Math.random().toString(36).slice(2));
   const sources = getNewCatalogSources(view, kidsMode, page, refreshSeed);
   const responses = await Promise.all(sources.map(async (catalogSource) => {

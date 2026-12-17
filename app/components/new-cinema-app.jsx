@@ -351,6 +351,11 @@ function navigateToBrowserVerification() {
   window.location.assign("/browser-check?next=" + encodeURIComponent(next));
 }
 
+function createCatalogSeed() {
+  return globalThis.crypto?.randomUUID?.() ||
+    (Date.now().toString(36) + "-" + Math.random().toString(36).slice(2));
+}
+
 export default function NewCinemaApp({ view = "home", initialQuery = "", children }) {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
@@ -366,7 +371,7 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
   const [catalogRetry, setCatalogRetry] = useState(0);
   const [catalogRefreshError, setCatalogRefreshError] = useState("");
   const [heroIndex, setHeroIndex] = useState(0);
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(view === "search" || Boolean(initialQuery));
   const [search, setSearch] = useState(initialQuery);
   const [searchItems, setSearchItems] = useState([]);
   const [searchLoading, setSearchLoading] = useState(false);
@@ -374,7 +379,9 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
   const [historyItems, setHistoryItems] = useState(() => loadHistory());
   const [menuOpen, setMenuOpen] = useState(false);
   const feedSentinelRef = useRef(null);
+  const feedAutoLoadArmedRef = useRef(true);
   const loadingMoreRef = useRef(false);
+  const catalogSeedRef = useRef("");
   const catalogControllerRef = useRef(null);
   const catalogRefreshControllerRef = useRef(null);
   const catalogRefreshInFlightRef = useRef(false);
@@ -391,6 +398,15 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
   const [loginError, setLoginError] = useState("");
   const [loginBusy, setLoginBusy] = useState(false);
   const [accountError, setAccountError] = useState("");
+
+  useEffect(() => {
+    if (view === "search") {
+      setSearch(initialQuery);
+      setSearchOpen(true);
+    } else if (initialQuery) {
+      setSearch(initialQuery);
+    }
+  }, [initialQuery, view]);
 
   useEffect(() => {
     let active = true;
@@ -572,8 +588,17 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
     }
     if (!kidsModeReady) return undefined;
     const controller = new AbortController();
+    let timedOut = false;
+    const timeout = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 12_000);
+
     async function load() {
       let waitingForKidsMode = false;
+      const refreshSeed = createCatalogSeed();
+      catalogSeedRef.current = refreshSeed;
+      feedAutoLoadArmedRef.current = true;
       setLoading(true);
       setError("");
       setCatalogRefreshError("");
@@ -587,7 +612,9 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
       loadingMoreRef.current = false;
       setCatalogLoadingMore(false);
       try {
-        const batch = await fetchNewCatalogBatch({ view, kidsMode, page: 1, signal: controller.signal });
+        const batch = await fetchNewCatalogBatch({
+          view, kidsMode, page: 1, refreshSeed, signal: controller.signal
+        });
         if (controller.signal.aborted) return;
         if (batch.blockedByBrowser) {
           navigateToBrowserVerification();
@@ -603,23 +630,29 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
         setTv(batch.items.filter((item) => ["tv", "cartoon_tv"].includes(item._kind)));
         setAnime(batch.items.filter((item) => item._kind === "anime"));
         setCartoons(batch.items.filter((item) => item._kind.startsWith("cartoon_")));
-        setCatalogHasMore(batch.hasMore || batch.errors.length > 0);
+        setCatalogHasMore(Boolean(batch.hasMore && !batch.errors.length));
         if (batch.errors.length) {
           setError(batch.items.length
             ? "Some titles could not be loaded. " + batch.errors.join(" · ")
             : "The catalogue is temporarily unavailable. " + batch.errors.join(" · "));
         }
-      } catch {
-        if (!controller.signal.aborted) {
+      } catch (loadError) {
+        if (!controller.signal.aborted || timedOut) {
           setCatalogHasMore(false);
-          setError("The catalogue could not be reached. Check your connection and try again.");
+          setError(timedOut
+            ? "The catalogue request timed out. Retry to load titles."
+            : "The catalogue could not be reached. Check your connection and try again.");
         }
       } finally {
-        if (!controller.signal.aborted && !waitingForKidsMode) setLoading(false);
+        window.clearTimeout(timeout);
+        if (!controller.signal.aborted || timedOut) {
+          if (!waitingForKidsMode) setLoading(false);
+        }
       }
     }
-    load();
+    void load();
     return () => {
+      window.clearTimeout(timeout);
       controller.abort();
       catalogControllerRef.current?.abort();
       catalogRefreshControllerRef.current?.abort();
@@ -636,9 +669,19 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
 
     catalogRefreshInFlightRef.current = true;
     const controller = new AbortController();
+    let timedOut = false;
+    const timeout = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 12_000);
     catalogRefreshControllerRef.current = controller;
+    const refreshSeed = createCatalogSeed();
+    catalogSeedRef.current = refreshSeed;
+    feedAutoLoadArmedRef.current = true;
     try {
-      const batch = await fetchNewCatalogBatch({ view, kidsMode, page: 1, signal: controller.signal });
+      const batch = await fetchNewCatalogBatch({
+        view, kidsMode, page: 1, refreshSeed, signal: controller.signal
+      });
       if (controller.signal.aborted) return;
       if (batch.blockedByBrowser) {
         navigateToBrowserVerification();
@@ -666,16 +709,21 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
         current,
         batch.items.filter((item) => item._kind.startsWith("cartoon_"))
       ));
-      setCatalogHasMore((current) => current || batch.hasMore || batch.errors.length > 0);
+      setNextCatalogPage(2);
+      setCatalogHasMore(Boolean(batch.hasMore && !batch.errors.length));
       setCatalogRefreshError(batch.errors.length
         ? "New titles could not be checked in every catalogue. " + batch.errors.join(" · ")
         : "");
     } catch (refreshError) {
-      if (!controller.signal.aborted) {
-        setCatalogRefreshError("New titles could not be checked. " +
-          (refreshError?.message || "Please check your connection and try again."));
+      if (!controller.signal.aborted || timedOut) {
+        setCatalogHasMore(false);
+        setCatalogRefreshError(timedOut
+          ? "Checking for new titles timed out. Your current catalogue is still available."
+          : "New titles could not be checked. " +
+            (refreshError?.message || "Please check your connection and try again."));
       }
     } finally {
+      window.clearTimeout(timeout);
       if (catalogRefreshControllerRef.current === controller) {
         catalogRefreshControllerRef.current = null;
         catalogRefreshInFlightRef.current = false;
@@ -702,14 +750,21 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
   const loadMoreCatalog = useCallback(async () => {
     if (!catalogHasMore || error || loading || !kidsModeReady || loadingMoreRef.current) return;
     const controller = new AbortController();
+    let timedOut = false;
+    const timeout = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 12_000);
     catalogControllerRef.current = controller;
     loadingMoreRef.current = true;
+    feedAutoLoadArmedRef.current = false;
     setCatalogLoadingMore(true);
     try {
       const batch = await fetchNewCatalogBatch({
         view,
         kidsMode,
         page: nextCatalogPage,
+        refreshSeed: catalogSeedRef.current,
         signal: controller.signal
       });
       if (controller.signal.aborted) return;
@@ -721,66 +776,102 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
         setKidsMode(true);
         return;
       }
+
+      const knownKeys = new Set(catalogFeed.map((item) =>
+        getSavedKey(item, item._kind || item.mediaType || "movie")
+      ).filter((key) => key && !key.endsWith(":")));
+      const hasNewItems = batch.items.some((item) => {
+        const key = getSavedKey(item, item._kind || item.mediaType || "movie");
+        return key && !key.endsWith(":") && !knownKeys.has(key);
+      });
+
       setCatalogFeed((current) => mergeCatalogItems(current, batch.items));
       setMovies((current) => mergeCatalogItems(current, batch.items.filter((item) => ["movie", "cartoon_movie"].includes(item._kind))));
       setTv((current) => mergeCatalogItems(current, batch.items.filter((item) => ["tv", "cartoon_tv"].includes(item._kind))));
       setAnime((current) => mergeCatalogItems(current, batch.items.filter((item) => item._kind === "anime")));
       setCartoons((current) => mergeCatalogItems(current, batch.items.filter((item) => item._kind.startsWith("cartoon_"))));
-      if (!batch.errors.length) setNextCatalogPage((page) => page + 1);
-      setCatalogHasMore(batch.hasMore || batch.errors.length > 0);
+
+      if (!batch.errors.length && hasNewItems) setNextCatalogPage((page) => page + 1);
+      setCatalogHasMore(Boolean(batch.hasMore && !batch.errors.length && hasNewItems));
       if (batch.errors.length) {
-        setError(batch.items.length
-          ? "Some titles could not be loaded. " + batch.errors.join(" · ")
-          : "More titles could not be loaded. " + batch.errors.join(" · "));
+        setError("More titles could not be checked in every catalogue. " + batch.errors.join(" · "));
+      } else if (!hasNewItems && batch.items.length) {
+        setError("You've reached the end of the available catalogue.");
       }
     } catch {
-      if (!controller.signal.aborted) {
+      if (!controller.signal.aborted || timedOut) {
         setCatalogHasMore(false);
-        setError("More titles could not be loaded. Check your connection and try again.");
+        setError(timedOut
+          ? "Loading more titles timed out. Your current titles are still available."
+          : "More titles could not be loaded. Check your connection and try again.");
       }
     } finally {
-      if (!controller.signal.aborted) {
-        loadingMoreRef.current = false;
-        setCatalogLoadingMore(false);
-      }
+      window.clearTimeout(timeout);
+      if (catalogControllerRef.current === controller) catalogControllerRef.current = null;
+      loadingMoreRef.current = false;
+      if (!controller.signal.aborted || timedOut) setCatalogLoadingMore(false);
     }
-  }, [catalogHasMore, error, kidsMode, kidsModeReady, loading, nextCatalogPage, view]);
+  }, [catalogFeed, catalogHasMore, error, kidsMode, kidsModeReady, loading, nextCatalogPage, view]);
 
   useEffect(() => {
     if (!catalogHasMore || error || loading || !["home", "movies", "tv", "anime", "cartoons"].includes(view)) return undefined;
     const sentinel = feedSentinelRef.current;
     if (!sentinel || typeof IntersectionObserver === "undefined") return undefined;
     const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) void loadMoreCatalog();
-    }, { rootMargin: "640px 0px" });
+      for (const entry of entries) {
+        if (!entry.isIntersecting) {
+          feedAutoLoadArmedRef.current = true;
+          continue;
+        }
+        if (feedAutoLoadArmedRef.current) {
+          feedAutoLoadArmedRef.current = false;
+          void loadMoreCatalog();
+          break;
+        }
+      }
+    }, { rootMargin: "320px 0px" });
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [catalogHasMore, catalogLoadingMore, error, loadMoreCatalog, loading, view]);
+  }, [catalogHasMore, error, loadMoreCatalog, loading, view]);
 
   useEffect(() => {
     if (!searchOpen || !search.trim()) {
       setSearchItems([]);
       setSearchLoading(false);
-      return;
+      return undefined;
     }
     const controller = new AbortController();
-    const timer = setTimeout(async () => {
+    let timedOut = false;
+    const debounce = window.setTimeout(() => {
       setSearchLoading(true);
-      try {
-        const endpoint = kidsMode
-          ? "/api/cartoons/search?q=" + encodeURIComponent(search.trim()) + "&limit=16"
-          : "/api/search?q=" + encodeURIComponent(search.trim()) + "&limit=16";
-        const response = await fetch(endpoint, { signal: controller.signal, cache: "no-store" });
-        const payload = await response.json().catch(() => ({}));
-        if (response.ok) setSearchItems(Array.from(payload.items || []));
-      } catch {
-        if (!controller.signal.aborted) setSearchItems([]);
-      } finally {
-        if (!controller.signal.aborted) setSearchLoading(false);
+      const timeout = window.setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, 10_000);
+      async function runSearch() {
+        try {
+          const endpoint = kidsMode
+            ? "/api/cartoons/search?q=" + encodeURIComponent(search.trim()) + "&limit=16"
+            : "/api/search?q=" + encodeURIComponent(search.trim()) + "&limit=16";
+          const response = await fetch(endpoint, {
+            signal: controller.signal,
+            cache: "no-store",
+            credentials: "same-origin"
+          });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(payload.error || "Search is temporarily unavailable.");
+          setSearchItems(Array.from(payload.items || []));
+        } catch {
+          if (!controller.signal.aborted || timedOut) setSearchItems([]);
+        } finally {
+          window.clearTimeout(timeout);
+          if (!controller.signal.aborted || timedOut) setSearchLoading(false);
+        }
       }
+      void runSearch();
     }, 180);
     return () => {
-      clearTimeout(timer);
+      window.clearTimeout(debounce);
       controller.abort();
     };
   }, [search, searchOpen, kidsMode]);
@@ -809,6 +900,20 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
   const hero = heroes[heroIndex % Math.max(1, heroes.length)];
   const heroKind = hero?._kind || "movie";
   const heroRoute = hero ? mediaRoute(hero, heroKind) : null;
+
+  useEffect(() => {
+    setHeroIndex(0);
+  }, [kidsMode, view]);
+
+  useEffect(() => {
+    if (view !== "home" || loading || heroes.length < 2 || searchOpen || menuOpen) return undefined;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        setHeroIndex((index) => (index + 1) % heroes.length);
+      }
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [heroes.length, loading, menuOpen, searchOpen, view]);
 
   const catalogPageItems = view === "saved"
     ? savedItems.map((item) => ({ ...item, _kind: item._kind || item.mediaType || "movie" }))
@@ -947,7 +1052,20 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
               <div><span>EXPLORE SITULA</span><h2>Search</h2></div>
               <button type="button" onClick={() => setSearchOpen(false)} aria-label="Close search"><X size={20} /></button>
             </header>
-            <label className="new-search-input"><Search size={19} /><input autoFocus value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Movies, shows, anime..." /></label>
+            <label className="new-search-input">
+              <Search size={19} aria-hidden="true" />
+              <input
+                type="search"
+                aria-label="Search movies, TV shows, anime and cartoons"
+                autoFocus
+                autoComplete="off"
+                enterKeyHint="search"
+                spellCheck={false}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search movies, shows, anime..."
+              />
+            </label>
             <div className="new-search-results" aria-live="polite">
               {searchLoading ? <div className="new-search-state">Searching…</div> : searchItems.length ? (
                 searchItems.map((item, index) => {
@@ -1022,9 +1140,8 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
             {continueItems.length > 0 && (
               <Shelf title="Continue watching" eyebrow="YOUR HISTORY" items={continueItems} kind="movie" saved={saved} onToggleSaved={toggleSaved}
                 onShare={shareItem}
-                onPrepareShare={prepareShareItem}
-                onShare={shareItem}
-                onPrepareShare={prepareShareItem} variant="continue" />
+              onPrepareShare={prepareShareItem}
+              variant="continue" />
             )}
             {loading ? <CatalogSkeletonGrid /> : catalogFeed.length ? (
               <Shelf

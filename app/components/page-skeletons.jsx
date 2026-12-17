@@ -269,11 +269,35 @@ function SitePageSkeleton({ home = false }) {
   );
 }
 
+function NewRouteSkeleton() {
+  return (
+    <main className="new-app-shell new-route-skeleton" role="status" aria-label="Loading Situla" aria-busy="true">
+      <header className="new-route-skeleton-header">
+        <span className="new-route-skeleton-logo" />
+        <span className="new-route-skeleton-nav" />
+        <span className="new-route-skeleton-actions" />
+      </header>
+      <section className="new-route-skeleton-hero">
+        <span className="new-route-skeleton-kicker" />
+        <span className="new-route-skeleton-title" />
+        <span className="new-route-skeleton-title is-short" />
+        <span className="new-route-skeleton-copy" />
+        <span className="new-route-skeleton-actions" />
+      </section>
+      <section className="new-route-skeleton-feed">
+        <span className="new-route-skeleton-section-title" />
+        <div>{Array.from({ length: 6 }, (_, index) => <span key={index} />)}</div>
+      </section>
+      <nav className="new-route-skeleton-dock" aria-hidden="true"><i /><i /><i /><i /></nav>
+    </main>
+  );
+}
+
 export default function RouteLoadingSkeleton() {
   const pathname = usePathname() || "/";
-  if (/^\/(?:cartoons\/)?watch(?:\/|$)/.test(pathname)) return <WatchPageSkeleton />;
+  if (/^\/new\/player(?:\/|$)/.test(pathname) || /^\/(?:cartoons\/)?watch(?:\/|$)/.test(pathname)) return <WatchPageSkeleton />;
   if (/^\/admin(?:\/|$)/.test(pathname)) return <AdminDashboardSkeleton />;
-  if (/^\/profile(?:\/|$)/.test(pathname)) return <AccountProfileSkeleton includeShell />;
+  if (/^\/(?:new|movies|tv|anime|search|saved|settings|cartoons|login|profile|upcoming|plans|old)(?:\/|$)/.test(pathname) || pathname === "/") return <NewRouteSkeleton />;
   if (/^\/upcoming(?:\/|$)/.test(pathname)) return <div className="site-server-page-loading site-route-upcoming"><UpcomingPageSkeleton /></div>;
   if (/^\/login(?:\/|$)/.test(pathname)) return <LoginRouteSkeleton />;
   if (/^\/(?:tv|anime)\/\d+(?:\/|$)/.test(pathname) || /^\/cartoons\/tv\/\d+(?:\/|$)/.test(pathname)) {
