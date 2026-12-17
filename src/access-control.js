@@ -1,6 +1,6 @@
 import { getCookie, setCookie } from 'hono/cookie';
 import { randomToken, hashToken, keyedHash, getClientIp, SESSION_COOKIE, GUEST_COOKIE, getAuthenticatedSession, getSuspendedSession } from './auth.js';
-import { GuestAccess, GuestSession, UsageState, PlaybackSession } from './models.js';
+import { GuestAccess, GuestSession, PlaybackSession } from './models.js';
 import { getWatchPolicy, getAccessSnapshot } from './membership-policy.js';
 
 const HEARTBEAT_MAX_SECONDS = 45;
@@ -77,74 +77,16 @@ export async function resolvePlaybackPrincipal(c) {
   return { ownerType: 'guest', ownerId: access._id, guestAccess: access, guestSession };
 }
 
-async function ensureUsageState(principal) {
-  const filter = { ownerType: principal.ownerType, ownerId: principal.ownerId };
-  try {
-    return await UsageState.findOneAndUpdate(
-      filter,
-      { $setOnInsert: { ...filter, usedSeconds: 0, cooldownUntil: null, cycleStartedAt: new Date() } },
-      { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
-    );
-  } catch (error) {
-    // A concurrent first request may win the unique ownerType/ownerId insert.
-    if (error?.code !== 11000) throw error;
-    return UsageState.findOne(filter);
-  }
-}
-
+/**
+ * Access status is deliberately independent of account tier and usage history.
+ * Keep the existing response shape for clients that still display it.
+ */
 export async function readAccessStatus(principal, now = new Date()) {
-  const policy = getWatchPolicy(principal.user || null, now);
-  let state = await ensureUsageState(principal);
-  if (policy.allowanceSeconds === null) {
-    if (Number(state.usedSeconds || 0) !== 0 || state.cooldownUntil) {
-      state = await UsageState.findOneAndUpdate(
-        { _id: state._id },
-        { $set: { usedSeconds: 0, cooldownUntil: null, cycleStartedAt: now } },
-        { returnDocument: 'after' }
-      ) || await UsageState.findById(state._id);
-    }
-    return getAccessSnapshot(policy, state, now);
-  }
-  if (state.cooldownUntil && new Date(state.cooldownUntil) <= now) {
-    state = await UsageState.findOneAndUpdate(
-      { _id: state._id, cooldownUntil: { $lte: now } },
-      { $set: { usedSeconds: 0, cooldownUntil: null, cycleStartedAt: now } },
-      { returnDocument: 'after' }
-    ) || await UsageState.findById(state._id);
-  }
-  if (policy.allowanceSeconds !== null && state.usedSeconds >= policy.allowanceSeconds && !state.cooldownUntil) {
-    state = await UsageState.findOneAndUpdate(
-      { _id: state._id, cooldownUntil: null },
-      { $set: { cooldownUntil: new Date(now.getTime() + policy.cooldownSeconds * 1000) } },
-      { returnDocument: 'after' }
-    ) || await UsageState.findById(state._id);
-  }
-  return getAccessSnapshot(policy, state, now);
+  return getAccessSnapshot(getWatchPolicy(principal?.user || null, now), {}, now);
 }
 
 async function addWatchedSeconds(principal, seconds, now) {
-  if (!seconds || seconds <= 0) return readAccessStatus(principal, now);
-  const policy = getWatchPolicy(principal.user || null, now);
-  if (policy.allowanceSeconds === null) return readAccessStatus(principal, now);
-  const state = await ensureUsageState(principal);
-  const remaining = Math.max(0, policy.allowanceSeconds - Number(state.usedSeconds || 0));
-  const creditedSeconds = Math.min(seconds, remaining);
-  if (creditedSeconds <= 0) return readAccessStatus(principal, now);
-  const updated = await UsageState.findOneAndUpdate(
-    {
-      _id: state._id,
-      usedSeconds: { $lt: policy.allowanceSeconds },
-      $or: [{ cooldownUntil: null }, { cooldownUntil: { $exists: false } }]
-    },
-    { $inc: { usedSeconds: creditedSeconds }, $set: { lastUsedAt: now } },
-    { returnDocument: 'after' }
-  );
-  if (updated && updated.usedSeconds >= policy.allowanceSeconds) {
-    await UsageState.updateOne(
-      { _id: updated._id, cooldownUntil: null },
-      { $set: { cooldownUntil: new Date(now.getTime() + policy.cooldownSeconds * 1000) } }
-    );
-  }
+  // Playback time is not metered and never creates cooldowns.
   return readAccessStatus(principal, now);
 }
 
