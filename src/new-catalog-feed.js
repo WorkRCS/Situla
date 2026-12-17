@@ -76,14 +76,20 @@ export function mergeFreshCatalogItems(current, incoming) {
   return [...fresh, ...updatedCurrent];
 }
 
-export async function fetchNewCatalogBatch({ view, kidsMode, page, signal, refreshSeed: suppliedRefreshSeed, fetchImpl = fetch }) {
+export async function fetchNewCatalogBatch({ view, kidsMode, page, signal, refreshSeed: suppliedRefreshSeed, fetchImpl = fetch, onSourceResult }) {
   // Keep a caller-provided seed stable across pages so pagination follows the
   // same shuffled catalogue. A new seed is generated for each fresh session.
   const refreshSeed = String(suppliedRefreshSeed || "").trim() ||
     globalThis.crypto?.randomUUID?.() ||
     (Date.now().toString(36) + "-" + Math.random().toString(36).slice(2));
   const sources = getNewCatalogSources(view, kidsMode, page, refreshSeed);
-  const responses = await Promise.all(sources.map(async (catalogSource) => {
+  const publish = (result, sourceIndex) => {
+    try {
+      onSourceResult?.({ ...result, sourceIndex });
+    } catch {}
+    return result;
+  };
+  const responses = await Promise.all(sources.map(async (catalogSource, sourceIndex) => {
     try {
       const response = await fetchImpl(catalogSource.path, {
         cache: "no-store",
@@ -91,25 +97,25 @@ export async function fetchNewCatalogBatch({ view, kidsMode, page, signal, refre
         signal
       });
       if (response.url?.includes("/browser-check")) {
-        return {
+        return publish({
           source: catalogSource,
           items: [],
           hasMore: false,
           blockedByKidsMode: false,
           blockedByBrowser: true,
           error: "Browser verification is required to load this catalogue."
-        };
+        }, sourceIndex);
       }
       const payload = await response.json().catch(() => null);
       if (!response.ok) {
-        return {
+        return publish({
           source: catalogSource,
           items: [],
           hasMore: false,
           blockedByKidsMode: payload?.code === "KIDS_MODE_ACTIVE",
           blockedByBrowser: false,
           error: catalogSource.kind + ": " + (payload?.error || "Request failed (" + response.status + ").")
-        };
+        }, sourceIndex);
       }
       const items = readNewCatalogItems(payload);
       if (!items) throw new Error("The catalogue returned an invalid response.");
@@ -118,24 +124,24 @@ export async function fetchNewCatalogBatch({ view, kidsMode, page, signal, refre
       const hasMore = Number.isFinite(totalPages)
         ? page < totalPages
         : items.length >= catalogSource.limit;
-      return {
+      return publish({
         source: catalogSource,
         items: items.map((item) => ({ ...item, _kind: catalogSource.kind })),
         hasMore,
         blockedByKidsMode: false,
         blockedByBrowser: false,
         error: ""
-      };
+      }, sourceIndex);
     } catch (error) {
       if (signal?.aborted) throw error;
-      return {
+      return publish({
         source: catalogSource,
         items: [],
         hasMore: false,
         blockedByKidsMode: false,
         blockedByBrowser: false,
         error: catalogSource.kind + ": " + (error?.message || "Could not load this catalogue.")
-      };
+      }, sourceIndex);
     }
   }));
   return {

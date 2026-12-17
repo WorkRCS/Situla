@@ -188,3 +188,38 @@ test("Kids Mode home and cartoons routes get a new random seed on each refresh",
     assert.ok(urls.every((url) => url.searchParams.get("seed")));
   }
 });
+
+
+test("catalogue sources publish partial results as each API request finishes", async () => {
+  const published = [];
+  const batch = await fetchNewCatalogBatch({
+    view: "home",
+    kidsMode: false,
+    page: 1,
+    onSourceResult: (result) => published.push(result),
+    fetchImpl: async (path) => {
+      if (path.startsWith("/api/movies")) {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      const url = new URL(path, "http://localhost");
+      const kind = url.pathname.split("/")[2];
+      const limit = Number(url.searchParams.get("limit"));
+      return new Response(JSON.stringify({
+        items: Array.from({ length: limit }, (_, index) => ({
+          title: kind + "-" + index,
+          imdbId: kind === "movies" ? "tt1234567" : undefined,
+          tmdbId: 1000 + index,
+          malId: 2000 + index
+        })),
+        pagination: { page: 1, totalPages: 2 }
+      }));
+    }
+  });
+  assert.equal(published.length, 5);
+  assert.ok(published[0].sourceIndex > 0, "fast category responses should publish before the delayed Movie API");
+  assert.equal(batch.items.length, 16);
+  assert.equal(batch.hasMore, true);
+});
+
+
+

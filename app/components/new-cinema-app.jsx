@@ -390,6 +390,7 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
   const loadingMoreRef = useRef(false);
   const catalogSeedRef = useRef("");
   const catalogControllerRef = useRef(null);
+  const partialCatalogSourcesRef = useRef(new Map());
   const catalogRefreshControllerRef = useRef(null);
   const catalogRefreshInFlightRef = useRef(false);
   const [kidsMode, setKidsMode] = useState(false);
@@ -609,6 +610,7 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
       setLoading(true);
       setError("");
       setCatalogRefreshError("");
+      partialCatalogSourcesRef.current.clear();
       setMovies([]);
       setTv([]);
       setAnime([]);
@@ -620,7 +622,25 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
       setCatalogLoadingMore(false);
       try {
         const batch = await fetchNewCatalogBatch({
-          view, kidsMode, page: 1, refreshSeed, signal: controller.signal
+          view,
+          kidsMode,
+          page: 1,
+          refreshSeed,
+          signal: controller.signal,
+          onSourceResult: (result) => {
+            if (controller.signal.aborted || result.blockedByBrowser || result.blockedByKidsMode) return;
+            partialCatalogSourcesRef.current.set(result.sourceIndex, { items: result.items, hasMore: result.hasMore });
+            const partialEntries = [...partialCatalogSourcesRef.current.entries()].sort(([left], [right]) => left - right);
+            const partialItems = mergeCatalogItems([], partialEntries.flatMap(([, entry]) => entry.items));
+            if (!partialItems.length) return;
+            setCatalogFeed(partialItems);
+            setMovies(partialItems.filter((item) => ["movie", "cartoon_movie"].includes(item._kind)));
+            setTv(partialItems.filter((item) => ["tv", "cartoon_tv"].includes(item._kind)));
+            setAnime(partialItems.filter((item) => item._kind === "anime"));
+            setCartoons(partialItems.filter((item) => item._kind.startsWith("cartoon_")));
+            setCatalogHasMore(partialEntries.some(([, entry]) => entry.hasMore));
+            setLoading(false);
+          }
         });
         if (controller.signal.aborted) return;
         if (batch.blockedByBrowser) {
@@ -637,18 +657,30 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
         setTv(batch.items.filter((item) => ["tv", "cartoon_tv"].includes(item._kind)));
         setAnime(batch.items.filter((item) => item._kind === "anime"));
         setCartoons(batch.items.filter((item) => item._kind.startsWith("cartoon_")));
-        setCatalogHasMore(Boolean(batch.hasMore && !batch.errors.length));
+        setCatalogHasMore(Boolean(batch.hasMore));
         if (batch.errors.length) {
-          setError(batch.items.length
-            ? "Some titles could not be loaded. " + batch.errors.join(" · ")
-            : "The catalogue is temporarily unavailable. " + batch.errors.join(" · "));
+          if (batch.items.length) {
+            setCatalogRefreshError("Some catalogues are unavailable; showing the titles that loaded. " + batch.errors.join(" · "));
+          } else {
+            setError("The catalogue is temporarily unavailable. " + batch.errors.join(" · "));
+          }
         }
       } catch (loadError) {
         if (!controller.signal.aborted || timedOut) {
-          setCatalogHasMore(false);
-          setError(timedOut
-            ? "The catalogue request timed out. Retry to load titles."
-            : "The catalogue could not be reached. Check your connection and try again.");
+          const partialEntries = [...partialCatalogSourcesRef.current.entries()].sort(([left], [right]) => left - right);
+          const partialItems = mergeCatalogItems([], partialEntries.flatMap(([, entry]) => entry.items));
+          if (partialItems.length) {
+            setCatalogFeed(partialItems);
+            setCatalogHasMore(partialEntries.some(([, entry]) => entry.hasMore));
+            setCatalogRefreshError(timedOut
+              ? "Some catalogues are taking longer; the loaded titles are ready."
+              : "Some catalogues could not be reached; the loaded titles are ready.");
+          } else {
+            setCatalogHasMore(false);
+            setError(timedOut
+              ? "The catalogue request timed out. Retry to load titles."
+              : "The catalogue could not be reached. Check your connection and try again.");
+          }
         }
       } finally {
         window.clearTimeout(timeout);
@@ -772,7 +804,15 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
         kidsMode,
         page: nextCatalogPage,
         refreshSeed: catalogSeedRef.current,
-        signal: controller.signal
+        signal: controller.signal,
+        onSourceResult: (result) => {
+          if (controller.signal.aborted || result.blockedByBrowser || result.blockedByKidsMode || !result.items.length) return;
+          setCatalogFeed((current) => mergeCatalogItems(current, result.items));
+          setMovies((current) => mergeCatalogItems(current, result.items.filter((item) => ["movie", "cartoon_movie"].includes(item._kind))));
+          setTv((current) => mergeCatalogItems(current, result.items.filter((item) => ["tv", "cartoon_tv"].includes(item._kind))));
+          setAnime((current) => mergeCatalogItems(current, result.items.filter((item) => item._kind === "anime")));
+          setCartoons((current) => mergeCatalogItems(current, result.items.filter((item) => item._kind.startsWith("cartoon_"))));
+        }
       });
       if (controller.signal.aborted) return;
       if (batch.blockedByBrowser) {
@@ -798,12 +838,14 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
       setAnime((current) => mergeCatalogItems(current, batch.items.filter((item) => item._kind === "anime")));
       setCartoons((current) => mergeCatalogItems(current, batch.items.filter((item) => item._kind.startsWith("cartoon_"))));
 
-      if (!batch.errors.length && hasNewItems) setNextCatalogPage((page) => page + 1);
-      setCatalogHasMore(Boolean(
-        batch.hasMore && !batch.errors.length && hasNewItems && nextCatalogPage < MAX_CATALOG_PAGES
-      ));
+      if (hasNewItems) setNextCatalogPage((page) => page + 1);
+      setCatalogHasMore(Boolean(batch.hasMore && hasNewItems && nextCatalogPage < MAX_CATALOG_PAGES));
       if (batch.errors.length) {
-        setError("More titles could not be checked in every catalogue. " + batch.errors.join(" · "));
+        if (batch.items.length) {
+          setCatalogRefreshError("Some catalogues could not load this page; available titles were kept. " + batch.errors.join(" · "));
+        } else {
+          setError("More titles could not be checked in any catalogue. " + batch.errors.join(" · "));
+        }
       }
     } catch {
       if (!controller.signal.aborted || timedOut) {

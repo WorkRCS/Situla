@@ -21,7 +21,7 @@ test("new cinema app has working search, Kids Mode, and resilient poster images"
   assert.match(app, /ToggleRight/);
   assert.match(app, /Turn Kids Mode off/);
   assert.match(app, /Turn Kids Mode on/);
-  assert.match(app, /new-header \.new-kids-toggle/);
+  assert.match(css, /new-header \.new-kids-toggle/);
   assert.match(app, /window\.setInterval\(\(\) => \{/);
   assert.match(app, /\}, 3000\);/);
   assert.match(app, /feedAutoLoadArmedRef/);
@@ -53,6 +53,14 @@ test("new cinema app has working search, Kids Mode, and resilient poster images"
   assert.match(css, /\.new-bottom-dock a\.is-active/);
   assert.match(css, /\.new-media-share/);
   assert.match(css, /min-height: 44px/);
+  assert.match(app, /onSourceResult/);
+  assert.match(app, /partialCatalogSourcesRef/);
+  assert.match(app, /Some catalogues are unavailable; showing the titles that loaded/);
+  assert.match(app, /Some catalogues could not load this page; available titles were kept/);
+  assert.match(app, /onSourceResult/);
+  assert.match(app, /partialCatalogSourcesRef/);
+  assert.match(app, /Some catalogues are unavailable; showing the titles that loaded/);
+  assert.match(app, /Some catalogues could not load this page; available titles were kept/);
   assert.match(app, /src="\/icon\.svg"/);
   assert.doesNotMatch(app, /menuOpen|setMenuOpen|new-mobile-menu|<Menu/);
   assert.match(app, /NAV_ITEMS\.map\(\(item\) => \(/);

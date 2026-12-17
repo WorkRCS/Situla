@@ -2,6 +2,7 @@ import "dotenv/config";
 import { connectDatabase } from "../src/db.js";
 import { Movie } from "../src/models.js";
 import { MOVIE_ADDITION_TARGET, MOVIE_DISCOVERY_PARTS } from "../data/movie-additions.js";
+import { resolveWikidataIds, resolveStreamxId } from "./seed-cartoons.js";
 
 const CINEMETA_API = String(process.env.CINEMETA_API_BASE || "https://v3-cinemeta.strem.io").replace(/\/$/, "");
 const METAHUB_IMAGES = "https://images.metahub.space";
@@ -191,8 +192,8 @@ export function mapCinemetaMovie(details, candidate = {}) {
 
   return {
     imdbId,
-    tmdbId: Number(details.moviedb_id || details.tmdbId || details.tmdb_id) > 0
-      ? Number(details.moviedb_id || details.tmdbId || details.tmdb_id) : null,
+    tmdbId: Number(details.moviedb_id || details.tmdbId || details.tmdb_id || candidate?.tmdbId) > 0
+      ? Number(details.moviedb_id || details.tmdbId || details.tmdb_id || candidate.tmdbId) : null,
     title,
     originalTitle,
     overview,
@@ -388,14 +389,21 @@ function firstValidImageUrl(urls) {
   return [...new Set(urls.map(safeHttpsUrl).filter(Boolean))];
 }
 
-async function prepareMovie(candidate) {
+async function prepareMovie(candidate, options = {}) {
   const response = await cinemetaRequest(cinemetaMetaUrl(candidate.imdbId));
   const details = response?.meta;
   if (!details) return null;
 
   const mapped = mapCinemetaMovie(details, candidate);
-  if (!mapped || !mapped.releaseYear || mapped.releaseYear > new Date().getUTCFullYear() ||
-      mapped.releaseDate && mapped.releaseDate > new Date().toISOString().slice(0, 10)) return null;
+  const yearStart = Number.isInteger(Number(options.yearStart)) ? Number(options.yearStart) : 1870;
+  const yearEnd = Number.isInteger(Number(options.yearEnd)) ? Number(options.yearEnd) : new Date().getUTCFullYear();
+  if (!mapped || !Number.isInteger(Number(mapped.releaseYear)) ||
+      Number(mapped.releaseYear) < yearStart || Number(mapped.releaseYear) > yearEnd ||
+      (options.requireTmdbId === true && !(Number(mapped.tmdbId) > 0)) ||
+      (typeof options.recordFilter === "function" && !options.recordFilter(mapped))) return null;
+  if (mapped.releaseDate && mapped.releaseDate > new Date().toISOString().slice(0, 10) &&
+      Number(mapped.releaseYear) < yearEnd) return null;
+  if (mapped.releaseDate && mapped.releaseDate > new Date().toISOString().slice(0, 10)) mapped.status = "Upcoming";
 
   let posterUrl = null;
   for (const url of firstValidImageUrl(mapped.posterCandidates)) {
@@ -428,7 +436,7 @@ function rememberTitleYear(map, title, year) {
   map.add(key);
 }
 
-export async function seedMovieAdditions() {
+export async function seedMovieAdditions(options = {}) {
   if (!process.env.MONGODB_URI || !process.env.MONGODB_DB_NAME) {
     throw new Error("Set MONGODB_URI and MONGODB_DB_NAME before running the movie seed.");
   }
@@ -445,10 +453,13 @@ export async function seedMovieAdditions() {
     Movie.find({}).select("imdbId title originalTitle releaseYear").lean(),
     Movie.countDocuments(additionQuery)
   ]);
-  const targetRemaining = Math.max(0, MOVIE_ADDITION_TARGET - existingAdditionCount);
+  const requestedTarget = Number(options.targetNewRecords);
+  const targetRemaining = Number.isSafeInteger(requestedTarget) && requestedTarget >= 0
+    ? requestedTarget
+    : Math.max(0, MOVIE_ADDITION_TARGET - existingAdditionCount);
   if (!targetRemaining) {
     console.log("Movie additions already complete: " + existingAdditionCount + " verified IMDb-keyed additions are present.");
-    return { inserted: 0, existingAdditions: existingAdditionCount, total: await Movie.countDocuments() };
+    return { inserted: 0, preparedRecords: [], prepared: 0, existingAdditions: existingAdditionCount, total: await Movie.countDocuments() };
   }
 
   const occupiedIds = new Set(existing.map((item) => normalizeImdbId(item.imdbId)).filter(Boolean));
@@ -459,6 +470,24 @@ export async function seedMovieAdditions() {
     " complete, unique IMDb-keyed records from five public Cinemeta catalogue parts.");
 
   const candidates = await fetchDiscoveryCandidates();
+  if (options.requireTmdbId === true) {
+    console.log("Movie seed: resolving missing TMDB IDs through Wikidata and StreamX (no TMDB key required).");
+    const wikidata = await resolveWikidataIds(candidates.map((item) => ({ imdbId: item.imdbId })), "movie");
+    const streamxNeeded = candidates.filter((item) => !wikidata.has(item.imdbId))
+      .slice(0, Math.max(200, targetRemaining * 5));
+    const streamx = new Map();
+    for (let offset = 0; offset < streamxNeeded.length; offset += 8) {
+      const batch = streamxNeeded.slice(offset, offset + 8);
+      const rows = await Promise.all(batch.map(async (item) => ({
+        imdbId: item.imdbId,
+        tmdbId: await resolveStreamxId("movie", item.imdbId)
+      })));
+      for (const row of rows) if (row.tmdbId) streamx.set(row.imdbId, row.tmdbId);
+    }
+    for (const item of candidates) {
+      item.tmdbId = wikidata.get(item.imdbId) || streamx.get(item.imdbId) || item.tmdbId || null;
+    }
+  }
   const newRecords = [];
   const newIds = new Set();
   const newTitleYears = new Set();
@@ -472,7 +501,7 @@ export async function seedMovieAdditions() {
       const candidate = candidates[index];
       if (occupiedIds.has(candidate.imdbId) || newIds.has(candidate.imdbId)) continue;
       try {
-        const record = await prepareMovie(candidate);
+        const record = await prepareMovie(candidate, options);
         if (!record) {
           failures.push(candidate.imdbId + " (missing required metadata or validated artwork)");
           continue;
@@ -495,11 +524,25 @@ export async function seedMovieAdditions() {
   }));
 
   if (newRecords.length !== targetRemaining) {
-    throw new Error("Movie seed preflight stopped before database writes: verified " + newRecords.length +
-      " of " + targetRemaining + " required films. Each record needs a unique IMDb ID, title/original title, " +
-      "an 80+ character synopsis, verified poster and landscape banner, release year, runtime, genre, cast and director. " +
-      "Optional release date, language, company, country, tagline and trailer fields are stored when Cinemeta provides them. " +
-      "Candidate failures: " + failures.slice(0, 15).join("; "));
+    const message = "Movie seed preflight prepared " + newRecords.length + " of " + targetRemaining +
+      " requested films. Validated partial records remain eligible for insert-only persistence. " +
+      "Candidate failures: " + failures.slice(0, 15).join("; ");
+    if (options.allowPartial !== true && options.prepareOnly !== true) throw new Error(message);
+    console.warn(message);
+  }
+
+  if (options.prepareOnly === true) {
+    const today = new Date().toISOString().slice(0, 10);
+    newRecords.sort((a, b) =>
+      Number(String(b.releaseDate || "") > today) - Number(String(a.releaseDate || "") > today) ||
+      Number(b.releaseYear || 0) - Number(a.releaseYear || 0)
+    );
+    return {
+      preparedRecords: newRecords,
+      prepared: newRecords.length,
+      requested: targetRemaining,
+      partial: newRecords.length < targetRemaining
+    };
   }
 
   // Insert-only: never update or replace existing Movie documents.
@@ -541,11 +584,11 @@ export async function seedMovieAdditions() {
   const additionCount = await Movie.countDocuments(additionQuery);
   console.log("Movie seed complete: " + saved.length + " records inserted; " +
     additionCount + "/" + MOVIE_ADDITION_TARGET + " new IMDb-keyed additions present; " + total + " total movies.");
-  if (additionCount !== MOVIE_ADDITION_TARGET) {
+  if (options.targetNewRecords === undefined && additionCount !== MOVIE_ADDITION_TARGET) {
     throw new Error("Movie additions are currently " + additionCount + "/" + MOVIE_ADDITION_TARGET +
       ". Re-run npm run seed to safely fill the remaining IMDb IDs.");
   }
-  return { inserted: saved.length, additionsPresent: additionCount, total };
+  return { inserted: saved.length, additionsPresent: additionCount, total, partial: saved.length < newRecords.length };
 }
 
 export { MIN_OVERVIEW_LENGTH, MOVIE_ADDITION_TARGET, METADATA_SOURCE };

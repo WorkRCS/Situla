@@ -424,6 +424,30 @@ export function pageOptions(c, defaultLimit = 10, maxLimit = 10) {
   };
 }
 
+async function sampleRandomCatalog(Model, filter, limit, projection = [], fallbackFilter = null) {
+  const sampleSize = Math.max(1, Math.min(Number(limit) || 1, 1200));
+  const sampleFirst = (match) => {
+    // MongoDB text search requires its $match to be the first aggregation stage.
+    const pipeline = match?.$text ? [{ $match: match }] : [];
+    pipeline.push({ $sample: { size: sampleSize } });
+    if (!match?.$text) pipeline.push({ $match: match });
+    pipeline.push({ $limit: limit }, ...projection);
+    return Model.aggregate(pipeline);
+  };
+
+  let items = await sampleFirst(filter);
+  if (items.length < limit && fallbackFilter) items = await sampleFirst(fallbackFilter);
+  if (items.length < limit) {
+    // This indexed-filter fallback is reserved for small catalogues and highly selective filters.
+    items = await Model.aggregate([
+      { $match: fallbackFilter || filter },
+      { $sample: { size: limit } },
+      ...projection
+    ]);
+  }
+  return items;
+}
+
 function safeText(value) {
   return String(value || '').trim().slice(0, 80);
 }
@@ -2031,7 +2055,7 @@ app.get('/api/movies', async (c) => {
 
     const [items, total] = await Promise.all([
       randomOrder
-        ? Movie.aggregate([{ $match: randomFilter }, { $sample: { size: limit } }])
+        ? sampleRandomCatalog(Movie, randomFilter, limit, [], excludedIds.length ? filter : null)
         : Movie.find(filter).sort(sort).skip((page - 1) * limit).limit(limit).lean(),
       Movie.countDocuments(filter)
     ]);
@@ -2081,7 +2105,7 @@ app.get('/api/tv', async (c) => {
 
     const [items, total] = await Promise.all([
       randomOrder
-        ? TvSeries.aggregate([{ $match: randomFilter }, { $sample: { size: limit } }, { $project: { 'seasons.episodes': 0 } }])
+        ? sampleRandomCatalog(TvSeries, randomFilter, limit, [{ $project: { 'seasons.episodes': 0 } }], excludedIds.length ? filter : null)
         : TvSeries.find(filter).select('-seasons.episodes').sort(sort).skip((page - 1) * limit).limit(limit).lean(),
       TvSeries.countDocuments(filter)
     ]);
@@ -2151,7 +2175,7 @@ app.get('/api/anime', async (c) => {
 
     const [items, total] = await Promise.all([
       randomOrder
-        ? AnimeSeries.aggregate([{ $match: randomFilter }, { $sample: { size: limit } }, { $project: { episodeGuide: 0, relatedAnime: 0 } }])
+        ? sampleRandomCatalog(AnimeSeries, randomFilter, limit, [{ $project: { episodeGuide: 0, relatedAnime: 0 } }], excludedIds.length ? filter : null)
         : AnimeSeries.find(filter).select('-episodeGuide -relatedAnime').sort(sort).skip((page - 1) * limit).limit(limit).lean(),
       AnimeSeries.countDocuments(filter)
     ]);

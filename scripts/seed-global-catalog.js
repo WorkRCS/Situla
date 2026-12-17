@@ -6,6 +6,9 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { connectDatabase } from "../src/db.js";
 import { prepareOfflineCatalog } from "./catalog-import.js";
+import { seedMovieAdditions } from "./cinemeta-movie-import.js";
+import { seedCartoonCatalog } from "./seed-cartoons.js";
+import { mapTvmazeShow, validateTvSeriesRecord } from "./tvmaze-series-import.js";
 import { isChildrenAnimation } from "../src/cartoon-seed.js";
 import {
   Movie, TvSeries, AnimeSeries, CartoonMovie, CartoonSeries, CartoonEpisode
@@ -32,6 +35,14 @@ export const GLOBAL_CATALOG_YEAR_END = 2027;
 const TMDB_API = "https://api.themoviedb.org/3";
 const ANILIST_API = "https://graphql.anilist.co";
 const TMDB_IMAGE = "https://image.tmdb.org/t/p/";
+const CINEMETA_API = String(process.env.CINEMETA_API_BASE || "https://v3-cinemeta.strem.io").replace(/\/$/, "");
+const TVMAZE_API = "https://api.tvmaze.com";
+const WIKIDATA_API = "https://query.wikidata.org/sparql";
+const STREAMX_API = "https://api.streamx.qzz.io";
+const KEYLESS_TV_MAX_PAGES = 120;
+const KEYLESS_TV_CANDIDATE_LIMIT = 1200;
+const KEYLESS_TVMAZE_INTERVAL_MS = 550;
+let nextKeylessTvmazeRequestAt = 0;
 const CACHE_DIR = resolve(process.cwd(), "data", ".global-catalog-seed-cache");
 const USER_AGENT = "Situla-Global-Catalog-Seed/1.0 (https://github.com/WorkRCS/Situla)";
 const REFRESH_CACHE = process.argv.includes("--refresh");
@@ -39,7 +50,7 @@ const DRY_RUN = process.argv.includes("--dry-run");
 const STRICT = process.argv.includes("--strict");
 const DISCOVERY_PAGES = 2;
 const MAX_DISCOVERY_PAGES = 6;
-const MAX_ANILIST_PAGES = 3;
+const MAX_ANILIST_PAGES = 5;
 const MAX_TV_SEASONS = 24;
 const ANILIST_REQUEST_INTERVAL_MS = 2200;
 let nextAniListRequestAt = 0;
@@ -287,10 +298,16 @@ async function tmdbGet(path, params = {}) {
 }
 
 async function aniListPost(key, body) {
+  const cacheKey = "anilist:" + key;
+  if (!REFRESH_CACHE) {
+    try {
+      return JSON.parse(await readFile(cacheFile(cacheKey), "utf8"));
+    } catch {}
+  }
   const wait = Math.max(0, nextAniListRequestAt - Date.now());
   if (wait) await sleep(wait);
   nextAniListRequestAt = Date.now() + ANILIST_REQUEST_INTERVAL_MS;
-  return fetchCachedJson("anilist:" + key, ANILIST_API, {
+  return fetchCachedJson(cacheKey, ANILIST_API, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body)
@@ -691,17 +708,21 @@ function mapTvSeries(details, candidate, seasons) {
 async function discoverAnime(pageNumber = 1) {
   const candidates = new Map();
   for (let year = GLOBAL_CATALOG_YEAR_START; year <= GLOBAL_CATALOG_YEAR_END; year += 1) {
-    const payload = await aniListPost("anime-" + year + "-" + pageNumber, {
-      query: ANILIST_QUERY,
-      variables: { page: pageNumber, year, genres: ANILIST_GENRES, formats: ANILIST_FORMATS }
-    });
-    if (payload?.errors?.length) {
-      console.warn("AniList " + year + " page failed:", payload.errors[0]?.message || "GraphQL error");
-      continue;
-    }
-    for (const item of payload?.data?.Page?.media || []) {
-      const malId = Number(item?.idMal);
-      if (Number.isSafeInteger(malId) && malId > 0) candidates.set(malId, item);
+    try {
+      const payload = await aniListPost("anime-" + year + "-" + pageNumber, {
+        query: ANILIST_QUERY,
+        variables: { page: pageNumber, year, genres: ANILIST_GENRES, formats: ANILIST_FORMATS }
+      });
+      if (payload?.errors?.length) {
+        console.warn("AniList " + year + " page failed:", payload.errors[0]?.message || "GraphQL error");
+        continue;
+      }
+      for (const item of payload?.data?.Page?.media || []) {
+        const malId = Number(item?.idMal);
+        if (Number.isSafeInteger(malId) && malId > 0) candidates.set(malId, item);
+      }
+    } catch (error) {
+      console.warn("AniList " + year + " page could not be fetched:", error?.message || error);
     }
   }
   return [...candidates.values()].sort((a, b) =>
@@ -1011,6 +1032,7 @@ async function processAnimeCandidates(candidates, context) {
 async function insertInBatches(Model, records, label) {
   let inserted = 0;
   let duplicates = 0;
+  let rejected = 0;
   for (let offset = 0; offset < records.length; offset += 100) {
     const batch = records.slice(offset, offset + 100);
     if (!batch.length) continue;
@@ -1019,15 +1041,29 @@ async function insertInBatches(Model, records, label) {
       inserted += batch.length;
     } catch (error) {
       const writeErrors = error.writeErrors || error.result?.writeErrors || [];
-      const onlyDuplicates = writeErrors.length > 0 &&
-        writeErrors.every((item) => Number(item.code || item.err?.code) === 11000);
-      if (!onlyDuplicates) throw error;
-      duplicates += writeErrors.length;
-      inserted += Math.max(0, batch.length - writeErrors.length);
+      if (!writeErrors.length) throw error;
+      const duplicateErrors = writeErrors.filter((item) =>
+        Number(item.code || item.err?.code) === 11000
+      );
+      const invalidErrors = writeErrors.filter((item) =>
+        Number(item.code || item.err?.code) !== 11000
+      );
+      duplicates += duplicateErrors.length;
+      rejected += invalidErrors.length;
+      const knownInserted = Array.isArray(error.insertedDocs)
+        ? error.insertedDocs.length
+        : Math.max(0, batch.length - writeErrors.length);
+      inserted += knownInserted;
+      if (invalidErrors.length) {
+        console.warn(label + ": MongoDB rejected " + invalidErrors.length +
+          " candidate document(s); successful insertions were kept and will be re-counted.");
+      }
     }
   }
-  console.log(label + ": " + inserted + " inserted; " + duplicates + " concurrent duplicate(s) skipped.");
-  return { inserted, duplicates, total: await Model.countDocuments() };
+  const total = await Model.countDocuments();
+  console.log(label + ": " + inserted + " inserted; " + duplicates +
+    " concurrent duplicate(s) skipped; " + rejected + " rejected; " + total + " total.");
+  return { inserted, duplicates, rejected, total };
 }
 
 function combineWriteSummary(previous, next) {
@@ -1035,6 +1071,7 @@ function combineWriteSummary(previous, next) {
   return {
     inserted: previous.inserted + next.inserted,
     duplicates: previous.duplicates + next.duplicates,
+    rejected: (previous.rejected || 0) + (next.rejected || 0),
     total: next.total
   };
 }
@@ -1103,14 +1140,271 @@ async function persistPrepared(context, existingCartoonSeriesIds) {
   return summary;
 }
 
+async function keylessTvmazeJson(key, url) {
+  const cacheKey = "keyless-tvmaze:" + key;
+  if (!REFRESH_CACHE) {
+    try {
+      return JSON.parse(await readFile(cacheFile(cacheKey), "utf8"));
+    } catch {}
+  }
+  const wait = Math.max(0, nextKeylessTvmazeRequestAt - Date.now());
+  if (wait) await sleep(wait);
+  nextKeylessTvmazeRequestAt = Date.now() + KEYLESS_TVMAZE_INTERVAL_MS;
+  return fetchCachedJson(cacheKey, url, {
+    headers: { "User-Agent": USER_AGENT }
+  });
+}
+
+function keylessTvShowCandidate(show) {
+  if (!show?.id || !String(show.name || "").trim()) return null;
+  const firstAirDate = String(show.premiered || "").slice(0, 10);
+  const year = Number(firstAirDate.slice(0, 4));
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(firstAirDate) || !isAllowedCatalogYear(year)) return null;
+  const imdbId = String(show.externals?.imdb || "").trim().toLowerCase();
+  if (!/^tt\d{5,12}$/.test(imdbId)) return null;
+  const genres = nameList(show.genres, 30);
+  const language = String(show.language || "").trim();
+  const countryCode = String(show.network?.country?.code || show.webChannel?.country?.code || "").toUpperCase();
+  const countryName = String(show.network?.country?.name || show.webChannel?.country?.name || "").trim();
+  if (isIndianOrigin({ originalLanguage: language, productionCountries: [countryCode, countryName] })) return null;
+  const animation = String(show.type || "").toLowerCase() === "animation" || genres.some((genre) => normalizeCatalogText(genre) === "animation");
+  if (animation && (
+    normalizeCatalogText(language) === "japanese" ||
+    countryCode === "JP"
+  )) return null;
+  const overview = cleanText(show.summary, 5000);
+  if (isDisallowedCatalogContent({ title: show.name, overview, genres }) ||
+      !hasPreferredCatalogGenre(genres)) return null;
+  return {
+    show,
+    showId: Number(show.id),
+    imdbId,
+    title: cleanText(show.name, 240),
+    firstAirDate,
+    year,
+    genres
+  };
+}
+
+async function discoverKeylessTvShows(needed) {
+  const candidates = new Map();
+  const addRows = (rows) => {
+    for (const item of Array.isArray(rows) ? rows : []) {
+      const show = item?.show || item;
+      const candidate = keylessTvShowCandidate(show);
+      if (candidate) candidates.set(candidate.showId, candidate);
+    }
+  };
+  const terms = [
+    "romance tv series", "fantasy tv series", "science fiction tv series",
+    "mystery tv series", "thriller tv series", "comedy tv series",
+    "drama tv series", "adventure tv series", "crime tv series",
+    "2024 tv series", "2025 tv series", "2026 tv series", "2027 tv series"
+  ];
+  for (const term of terms) {
+    try {
+      const payload = await keylessTvmazeJson(
+        "search-" + term,
+        TVMAZE_API + "/search/shows?q=" + encodeURIComponent(term)
+      );
+      addRows(payload);
+    } catch (error) {
+      console.warn("Keyless TVmaze search skipped:", term, error?.message || error);
+    }
+  }
+
+  const candidateTarget = Math.min(
+    KEYLESS_TV_CANDIDATE_LIMIT,
+    Math.max(300, Math.max(0, needed) * 5)
+  );
+  for (let page = 0; page < KEYLESS_TV_MAX_PAGES && candidates.size < candidateTarget; page += 1) {
+    try {
+      const rows = await keylessTvmazeJson(
+        "shows-page-" + page,
+        TVMAZE_API + "/shows?page=" + page
+      );
+      if (!Array.isArray(rows) || !rows.length) break;
+      addRows(rows);
+      if (rows.length < 200) break;
+    } catch (error) {
+      console.warn("Keyless TVmaze discovery stopped on page " + page + ":", error?.message || error);
+      break;
+    }
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  return [...candidates.values()].sort((a, b) =>
+    Number(b.firstAirDate > today) - Number(a.firstAirDate > today) ||
+    Number(b.show.weight || 0) - Number(a.show.weight || 0) ||
+    Number(b.show.rating?.average || 0) - Number(a.show.rating?.average || 0) ||
+    b.year - a.year
+  );
+}
+
+async function resolveKeylessTvTmdbIds(imdbIds) {
+  const ids = [...new Set(imdbIds.map((value) => String(value || "").toLowerCase())
+    .filter((value) => /^tt\d{5,12}$/.test(value)))];
+  const output = new Map();
+  for (let offset = 0; offset < ids.length; offset += 25) {
+    const batch = ids.slice(offset, offset + 25);
+    const values = batch.map((id) => '"' + id + '"').join(" ");
+    const query = "SELECT ?imdb ?tmdb WHERE { VALUES ?imdb { " + values +
+      " } ?item wdt:P345 ?imdb; wdt:P4983 ?tmdb. }";
+    const url = WIKIDATA_API + "?query=" + encodeURIComponent(query) + "&format=json";
+    try {
+      const payload = await fetchCachedJson("keyless-tv-wikidata:" + batch.join("-"), url, {
+        headers: { Accept: "application/sparql-results+json" }
+      });
+      for (const binding of payload?.results?.bindings || []) {
+        const imdbId = String(binding?.imdb?.value || "").toLowerCase();
+        const tmdbId = Number(binding?.tmdb?.value);
+        if (/^tt\d{5,12}$/.test(imdbId) && Number.isSafeInteger(tmdbId) && tmdbId > 0) {
+          output.set(imdbId, tmdbId);
+        }
+      }
+    } catch (error) {
+      console.warn("Keyless TV Wikidata lookup skipped:", error?.message || error);
+    }
+    if (offset + 25 < ids.length) await sleep(250);
+  }
+  return output;
+}
+
+async function fetchKeylessTvCinemetaMeta(imdbId) {
+  const url = CINEMETA_API + "/meta/series/" + encodeURIComponent(imdbId) + ".json";
+  const payload = await fetchCachedJson("keyless-tv-cinemeta:" + imdbId, url);
+  return payload?.meta && typeof payload.meta === "object" ? payload.meta : null;
+}
+
+async function resolveKeylessTvStreamxId(imdbId) {
+  const url = STREAMX_API + "/meta/series/" + encodeURIComponent(imdbId) + "?enrich=0";
+  try {
+    const payload = await fetchCachedJson("keyless-tv-streamx:" + imdbId, url);
+    const id = Number(payload?.meta?.externalIds?.tmdb || payload?.externalIds?.tmdb);
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+async function discoverAndStageKeylessTv(context) {
+  const needed = remaining(context, "tv");
+  if (!needed) return { candidates: 0, linked: 0, accepted: 0 };
+  console.log("\nDiscovering keyless TV series through TVmaze, Cinemeta and public IMDb/TMDB crosswalks…");
+  const candidates = await discoverKeylessTvShows(needed);
+  console.log("Keyless TV candidates with verified IMDb IDs:", candidates.length);
+  const metaRows = await mapLimit(candidates, 10, async (candidate) => {
+    try {
+      const meta = await fetchKeylessTvCinemetaMeta(candidate.imdbId);
+      return {
+        ...candidate,
+        meta,
+        tmdbId: Number(meta?.moviedb_id || meta?.tmdbId || meta?.tmdb_id) || null
+      };
+    } catch {
+      return { ...candidate, meta: null, tmdbId: null };
+    }
+  });
+  const unresolved = metaRows.filter((item) => !item.tmdbId);
+  const wikidata = await resolveKeylessTvTmdbIds(unresolved.map((item) => item.imdbId));
+  for (const item of metaRows) {
+    if (!item.tmdbId && wikidata.has(item.imdbId)) item.tmdbId = wikidata.get(item.imdbId);
+  }
+  const streamxCandidates = metaRows.filter((item) => !item.tmdbId).slice(0, 500);
+  const streamxRows = await mapLimit(streamxCandidates, 8, async (item) => ({
+    imdbId: item.imdbId,
+    tmdbId: await resolveKeylessTvStreamxId(item.imdbId)
+  }));
+  const streamx = new Map(streamxRows.filter((item) => item.tmdbId)
+    .map((item) => [item.imdbId, item.tmdbId]));
+  for (const item of metaRows) {
+    if (!item.tmdbId && streamx.has(item.imdbId)) item.tmdbId = streamx.get(item.imdbId);
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
+  const linked = [...new Map(metaRows.filter((item) => Number.isSafeInteger(Number(item.tmdbId)) && Number(item.tmdbId) > 0)
+    .map((item) => [Number(item.tmdbId), item])).values()]
+    .filter((item) => !context.ids.tv.has(String(item.tmdbId)))
+    .sort((a, b) =>
+      Number(String(b.firstAirDate || "") > today) - Number(String(a.firstAirDate || "") > today) ||
+      Number(b.show.weight || 0) - Number(a.show.weight || 0)
+    );
+  console.log("Keyless TV candidates with TMDB crosswalk:", linked.length);
+
+  let cursor = 0;
+  const before = context.counts.tv;
+  const worker = async () => {
+    while (remaining(context, "tv") > 0) {
+      const index = cursor++;
+      if (index >= linked.length) return;
+      const candidate = linked[index];
+      try {
+        const detail = await keylessTvmazeJson(
+          "show-detail-" + candidate.showId,
+          TVMAZE_API + "/shows/" + candidate.showId + "?embed=episodes"
+        );
+        if (!detail) continue;
+        const meta = candidate.meta || {};
+        const combinedGenres = [...new Set([
+          ...candidate.genres,
+          ...nameList(meta.genres, 30)
+        ])];
+        const metaCountry = Array.isArray(meta.country) ? meta.country : [meta.country].filter(Boolean);
+        if (meta.adult === true ||
+            isIndianOrigin({
+              originalLanguage: meta.language || detail.language,
+              productionCountries: [...metaCountry, detail.network?.country?.code, detail.network?.country?.name]
+            }) ||
+            isDisallowedCatalogContent({
+              title: candidate.title,
+              originalTitle: meta.original_name || meta.originalTitle,
+              overview: cleanText(meta.description || detail.summary, 5000),
+              genres: combinedGenres,
+              keywords: [...nameList(meta.tags, 50), ...nameList(meta.keywords, 50)]
+            })) continue;
+        const tvmazeSummary = cleanText(detail.summary || "", 5000);
+        const cinemetaSummary = cleanText(meta.description || "", 5000);
+        const enrichedDetail = {
+          ...detail,
+          genres: combinedGenres,
+          summary: tvmazeSummary.length >= 80 ? detail.summary : (cinemetaSummary.length >= 80 ? meta.description : (detail.summary || meta.description || ""))
+        };
+        const candidateData = {
+          tmdbId: Number(candidate.tmdbId),
+          title: candidate.title,
+          firstAirDate: candidate.firstAirDate,
+          posterUrl: detail.image?.original || detail.image?.medium ||
+            meta.poster || meta.background || null,
+          backdropUrl: meta.background || meta.backdrop || null,
+          genres: combinedGenres,
+          creators: []
+        };
+        const record = mapTvmazeShow(enrichedDetail, candidateData);
+        if (!record) continue;
+        const year = yearOf(record, "firstAirDate");
+        if (!categoryEligible(record, year, "tv")) continue;
+        validateTvSeriesRecord(record);
+        if (acceptRecord(context, "tv", record, year, "firstAirDate", "tmdbId")) {
+          console.log("  + " + record.title + " (" + year + ") · TMDB " + record.tmdbId);
+        }
+      } catch (error) {
+        console.warn("Keyless TV candidate " + candidate.imdbId + " skipped:", error?.message || error);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, worker));
+  const accepted = context.counts.tv - before;
+  console.log("Keyless TV accepted:", accepted, "; remaining:", remaining(context, "tv"));
+  return { candidates: candidates.length, linked: linked.length, accepted };
+}
+
 export async function seedGlobalCatalog() {
   if (!process.env.MONGODB_URI || !process.env.MONGODB_DB_NAME) {
     throw new Error("Set MONGODB_URI and MONGODB_DB_NAME in .env before running this seed.");
   }
   const tmdbEnabled = hasTmdbCredentials();
   if (!tmdbEnabled) {
-    console.warn("TMDB credentials not configured. Continuing in keyless mode.");
-    console.warn("Using bundled Movie/TV/Anime data and keyless AniList discovery; additional TMDB-based Movies, TV and Cartoons will be skipped.");
+    console.warn("TMDB credentials not configured. Continuing with keyless discovery.");
+    console.warn("The seed will use Cinemeta + IMDb/TMDB crosswalks, TVmaze + public crosswalks, AniList and keyless cartoon discovery.");
   }
   await mkdir(CACHE_DIR, { recursive: true });
   await connectDatabase();
@@ -1118,7 +1412,7 @@ export async function seedGlobalCatalog() {
   const existingRows = await readExistingRows();
   const existingContext = createContext(existingRows);
   const existingCartoonSeriesIds = new Set(existingRows.cartoonSeries.map((row) => Number(row.tmdbId)));
-  const context = createContext(existingRows);
+  let context = createContext(existingRows);
   const offlineSummary = stageOfflineCatalog(context);
 
   console.log("\nSitula Global Catalogue Seed");
@@ -1140,11 +1434,39 @@ export async function seedGlobalCatalog() {
   if (movieNeeded && tmdbEnabled) {
     for (let firstPage = 1; firstPage <= MAX_DISCOVERY_PAGES &&
         (remaining(context, "movies") || remaining(context, "cartoonMovies")); firstPage += DISCOVERY_PAGES) {
-      const candidates = await discoverTmdb("movie", firstPage);
-      await processMovieCandidates(candidates, context);
+      try {
+        const candidates = await discoverTmdb("movie", firstPage);
+        await processMovieCandidates(candidates, context);
+      } catch (error) {
+        console.warn("TMDB Movie discovery stopped on page " + firstPage + "; keeping all validated records:", error?.message || error);
+        break;
+      }
     }
   } else if (movieNeeded) {
-    console.warn("Movie/Cartoon Movie quotas remain below target because TMDB discovery is disabled in keyless mode.");
+    console.log("TMDB is keyless; the global seed will supplement Movies and Cartoons from public metadata crosswalks.");
+  }
+
+  const movieNeedAfterTmdb = remaining(context, "movies");
+  if (movieNeedAfterTmdb > 0) {
+    try {
+      const moviePrep = await seedMovieAdditions({
+        targetNewRecords: Math.max(40, Math.min(180, movieNeedAfterTmdb * 4)),
+        yearStart: GLOBAL_CATALOG_YEAR_START,
+        yearEnd: GLOBAL_CATALOG_YEAR_END,
+        requireTmdbId: true,
+        prepareOnly: true,
+        allowPartial: true
+      });
+      let accepted = 0;
+      for (const record of moviePrep.preparedRecords || []) {
+        const year = yearOf(record, "releaseDate");
+        if (acceptRecord(context, "movies", record, year, "releaseDate", "imdbId")) accepted += 1;
+      }
+      console.log("Keyless Cinemeta Movie records prepared:", moviePrep.prepared || 0,
+        "; accepted into global quotas:", accepted, "; remaining:", remaining(context, "movies"));
+    } catch (error) {
+      console.warn("Keyless Movie discovery could not complete; validated existing records are kept:", error?.message || error);
+    }
   }
   if (incrementalWrites) await persistMoviePhase(context, incrementalInserted);
 
@@ -1152,11 +1474,23 @@ export async function seedGlobalCatalog() {
   if (tvNeeded && tmdbEnabled) {
     for (let firstPage = 1; firstPage <= MAX_DISCOVERY_PAGES &&
         (remaining(context, "tv") || remaining(context, "cartoonSeries")); firstPage += DISCOVERY_PAGES) {
-      const candidates = await discoverTmdb("tv", firstPage);
-      await processTvCandidates(candidates, context);
+      try {
+        const candidates = await discoverTmdb("tv", firstPage);
+        await processTvCandidates(candidates, context);
+      } catch (error) {
+        console.warn("TMDB TV discovery stopped on page " + firstPage + "; keeping all validated records:", error?.message || error);
+        break;
+      }
     }
   } else if (tvNeeded) {
-    console.warn("TV/Cartoon TV quotas remain below target because TMDB discovery is disabled in keyless mode.");
+    console.log("TMDB is keyless; the global seed will discover TV from TVmaze and public IMDb/TMDB crosswalks.");
+  }
+  if (remaining(context, "tv") > 0) {
+    try {
+      await discoverAndStageKeylessTv(context);
+    } catch (error) {
+      console.warn("Keyless TV discovery stopped; validated records are kept:", error?.message || error);
+    }
   }
   if (incrementalWrites) {
     await persistTvPhase(context, incrementalInserted, existingCartoonSeriesIds);
@@ -1169,6 +1503,50 @@ export async function seedGlobalCatalog() {
     }
   }
   if (incrementalWrites) await persistAnimePhase(context, incrementalInserted);
+
+  const cartoonMovieNeed = remaining(context, "cartoonMovies");
+  const cartoonSeriesNeed = remaining(context, "cartoonSeries");
+  let cartoonSeedAttempted = false;
+  if (!STRICT && !DRY_RUN && (cartoonMovieNeed > 0 || cartoonSeriesNeed > 0)) {
+    cartoonSeedAttempted = true;
+    try {
+      await seedCartoonCatalog({
+        targetMovies: cartoonMovieNeed,
+        targetSeries: cartoonSeriesNeed,
+        yearStart: GLOBAL_CATALOG_YEAR_START,
+        yearEnd: GLOBAL_CATALOG_YEAR_END,
+        targetCandidates: Math.min(1000, Math.max(250, Math.max(cartoonMovieNeed, cartoonSeriesNeed) * 5)),
+        maxPages: 40
+      });
+    } catch (error) {
+      console.warn("Keyless Cartoon discovery stopped; any successful insertions will be kept and counted:", error?.message || error);
+    }
+  }
+  if (incrementalWrites && cartoonSeedAttempted) {
+    const [cartoonMovieTotal, cartoonSeriesTotal, cartoonEpisodeTotal] = await Promise.all([
+      CartoonMovie.countDocuments(),
+      CartoonSeries.countDocuments(),
+      CartoonEpisode.countDocuments()
+    ]);
+    // Re-count actual database totals so partial unordered inserts are never reported as failed
+    // merely because another document in the batch was rejected or duplicated.
+    incrementalInserted.cartoonMovies = {
+      inserted: Math.max(0, cartoonMovieTotal - existingRows.cartoonMovies.length),
+      duplicates: 0,
+      total: cartoonMovieTotal
+    };
+    incrementalInserted.cartoonSeries = {
+      inserted: Math.max(0, cartoonSeriesTotal - existingRows.cartoonSeries.length),
+      duplicates: 0,
+      total: cartoonSeriesTotal
+    };
+    incrementalInserted.cartoonEpisodes = {
+      inserted: Math.max(0, cartoonEpisodeTotal - existingRows.cartoonEpisodes.length),
+      duplicates: 0,
+      total: cartoonEpisodeTotal
+    };
+    context = createContext(await readExistingRows());
+  }
 
   const prepared = {
     movies: context.counts.movies - existingContext.counts.movies,
@@ -1199,6 +1577,10 @@ export async function seedGlobalCatalog() {
     if (STRICT) {
       throw new Error("Strict preflight incomplete. No database records were written. Re-run later to use cached metadata and continue discovery.");
     }
+    process.exitCode = 2;
+    console.warn(DRY_RUN
+      ? "DRY RUN: quotas are incomplete; no database records were written."
+      : "Partial seed saved every validated record available. Exit code 2 means one or more catalogue quotas still need records; re-run after public sources have refreshed.");
   }
   if (DRY_RUN) {
     console.log("DRY RUN: database was not changed.");

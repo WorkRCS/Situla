@@ -132,11 +132,39 @@ test("the npm seed command is wired and all database writes are insert-only", as
   assert.match(script, /--strict/);
   assert.match(script, /--refresh/);
   assert.match(script, /\.global-catalog-seed-cache/);
-  assert.match(script, /Continuing in keyless mode/);
+  assert.match(script, /Continuing with keyless discovery/);
   assert.doesNotMatch(script, /Set TMDB_API_KEY or TMDB_READ_ACCESS_TOKEN in \.env/);
+  assert.match(script, /seedMovieAdditions/);
+  assert.match(script, /discoverAndStageKeylessTv/);
+  assert.match(script, /seedCartoonCatalog/);
+  assert.match(script, /prepareOnly: true/);
+  assert.match(script, /resolveKeylessTvTmdbIds/);
+  assert.match(script, /process\.exitCode = 2/);
+  assert.match(script, /Partial seed saved every validated record available/);
   assert.match(script, /Movie, context\.records\.movies\.splice\(0\)/);
   assert.match(script, /TvSeries, context\.records\.tv\.splice\(0\)/);
   assert.match(script, /AnimeSeries, context\.records\.anime\.splice\(0\)/);
   assert.match(script, /CartoonMovie, context\.records\.cartoonMovies\.splice\(0\)/);
+  assert.doesNotMatch(script, /\.updateOne\(|findOneAndUpdate|deleteMany|replaceOne/);
+});
+
+
+test("keyless seed discovery covers Movies, TV and Cartoons without a TMDB credential", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const script = await readFile(new URL("../scripts/seed-global-catalog.js", import.meta.url), "utf8");
+  const movieImporter = await readFile(new URL("../scripts/cinemeta-movie-import.js", import.meta.url), "utf8");
+  const cartoonImporter = await readFile(new URL("../scripts/seed-cartoons.js", import.meta.url), "utf8");
+  assert.match(script, /seedMovieAdditions/);
+  assert.match(script, /discoverAndStageKeylessTv/);
+  assert.match(script, /seedCartoonCatalog/);
+  assert.match(script, /resolveKeylessTvTmdbIds/);
+  assert.match(script, /persistMoviePhase\(context, incrementalInserted\)/);
+  assert.match(script, /persistTvPhase\(context, incrementalInserted/);
+  assert.match(movieImporter, /prepareOnly === true/);
+  assert.match(movieImporter, /resolveWikidataIds/);
+  assert.match(movieImporter, /resolveStreamxId/);
+  assert.match(cartoonImporter, /export async function seedCartoonCatalog\(options = \{\}\)/);
+  assert.match(cartoonImporter, /export async function resolveWikidataIds/);
+  assert.match(script, /async function insertInBatches/);
   assert.doesNotMatch(script, /\.updateOne\(|findOneAndUpdate|deleteMany|replaceOne/);
 });

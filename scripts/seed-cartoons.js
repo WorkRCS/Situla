@@ -31,6 +31,13 @@ const FORCE_REFRESH = process.argv.includes("--refresh");
 let nextTvMazeRequestAt = 0;
 
 const delay = (ms) => new Promise((resolveDelay) => setTimeout(resolveDelay, ms));
+
+function isWithinSeedYearRange(value, yearRange = {}) {
+  const year = Number(String(value ?? "").slice(0, 4)) || Number(value);
+  const yearStart = Number.isInteger(Number(yearRange.yearStart)) ? Number(yearRange.yearStart) : 2000;
+  const yearEnd = Number.isInteger(Number(yearRange.yearEnd)) ? Number(yearRange.yearEnd) : Number.POSITIVE_INFINITY;
+  return Number.isInteger(year) && year >= yearStart && year <= yearEnd;
+}
 const isPlainObject = (value) => Boolean(value && typeof value === "object" && !Array.isArray(value));
 
 const PINNED_SERIES = [
@@ -264,9 +271,9 @@ function pinnedForShow(show) {
     (item.tvmazeId && Number(item.tvmazeId) === Number(show.id))) || null;
 }
 
-function isTvMazeCandidate(show) {
+function isTvMazeCandidate(show, yearRange = {}) {
   const year = parseYearFromText(show.premiered);
-  if (!isCartoonYearAllowed(year)) return false;
+  if (!isWithinSeedYearRange(year, yearRange)) return false;
   const genres = Array.isArray(show.genres) ? show.genres : [];
   const animationType = String(show.type || "").toLowerCase() === "animation";
   const animationGenre = genres.some((genre) => normalizeCartoonText(genre) === "animation");
@@ -281,14 +288,14 @@ function isTvMazeCandidate(show) {
   );
 }
 
-async function discoverTvMazeShows() {
+async function discoverTvMazeShows(yearRange = {}, maxPages = MAX_TVMAZE_PAGES) {
   const candidates = new Map();
   for (const term of SERIES_SEARCH_TERMS) {
     try {
       const rows = await tvmazeJson("search-" + term,
         TVMAZE + "/search/shows?q=" + encodeURIComponent(term));
       for (const row of Array.isArray(rows) ? rows : []) {
-        if (row?.show?.id && isTvMazeCandidate(row.show)) candidates.set(Number(row.show.id), row.show);
+        if (row?.show?.id && isTvMazeCandidate(row.show, yearRange)) candidates.set(Number(row.show.id), row.show);
       }
     } catch (error) {
       console.warn("TVmaze search failed:", term, error.message);
@@ -310,7 +317,7 @@ async function discoverTvMazeShows() {
     }
   }
 
-  for (let page = 0; page < MAX_TVMAZE_PAGES && candidates.size < 1200; page += 1) {
+  for (let page = 0; page < maxPages && candidates.size < Math.max(250, Number(yearRange.targetCandidates) || 1200); page += 1) {
     let rows;
     try {
       rows = await tvmazeJson("shows-page-" + page, TVMAZE + "/shows?page=" + page);
@@ -320,14 +327,14 @@ async function discoverTvMazeShows() {
     }
     if (!Array.isArray(rows) || !rows.length) break;
     for (const show of rows) {
-      if (show?.id && isTvMazeCandidate(show)) candidates.set(Number(show.id), show);
+      if (show?.id && isTvMazeCandidate(show, yearRange)) candidates.set(Number(show.id), show);
     }
     if (rows.length < 250) break;
   }
   return [...candidates.values()];
 }
 
-async function resolveWikidataIds(records, mediaKind) {
+export async function resolveWikidataIds(records, mediaKind) {
   const property = mediaKind === "movie" ? "P4947" : "P4983";
   const map = new Map();
   const ids = [...new Set(records.map((item) => extractImdbId(item.imdbId)).filter(Boolean))];
@@ -356,7 +363,7 @@ async function resolveWikidataIds(records, mediaKind) {
   return map;
 }
 
-async function resolveStreamxId(mediaKind, imdbId) {
+export async function resolveStreamxId(mediaKind, imdbId) {
   const kind = mediaKind === "movie" ? "movie" : "series";
   const url = STREAMX + "/meta/" + kind + "/" + encodeURIComponent(imdbId) + "?enrich=0";
   try {
@@ -378,7 +385,7 @@ function isAdultMetadata(meta) {
   );
 }
 
-function movieFromMeta(meta, tmdbId) {
+function movieFromMeta(meta, tmdbId, yearRange = {}) {
   const imdbId = extractImdbId(meta?.imdb_id || meta?.id);
   const title = cleanText(meta?.name || meta?.title, 240);
   const originalTitle = cleanText(meta?.original_name || meta?.originalTitle || title, 240);
@@ -390,7 +397,7 @@ function movieFromMeta(meta, tmdbId) {
   const runtime = parseRuntime(meta?.runtime);
   const voteAverage = Math.max(0, Math.min(10, parseNumber(meta?.imdbRating || meta?.rating)));
   if (!imdbId || !tmdbId || !title || overview.length < 60 || !toHttps(meta?.poster) ||
-      !isCartoonYearAllowed(year) || isAdultMetadata(meta) || !runtime || !voteAverage) return null;
+      !isWithinSeedYearRange(year, yearRange) || isAdultMetadata(meta) || !runtime || (!voteAverage && releaseDate <= new Date().toISOString().slice(0, 10))) return null;
   if (!isChildrenAnimation({ genres, rating: meta?.certification || meta?.contentRating || "", pinned: pinnedFranchise })) return null;
   const originalLanguage = parseLanguage(meta?.language || meta?.original_language);
   const audioLanguages = [];
@@ -438,7 +445,7 @@ function movieFromMeta(meta, tmdbId) {
   };
 }
 
-function createSeriesRecord(show, meta, tmdbId, episodeData) {
+function createSeriesRecord(show, meta, tmdbId, episodeData, yearRange = {}) {
   const pin = pinnedForShow(show);
   const imdbId = extractImdbId(show.externals?.imdb) || pin?.imdbId || "";
   const title = cleanText(show.name || meta?.name || pin?.title, 240);
@@ -463,8 +470,8 @@ function createSeriesRecord(show, meta, tmdbId, episodeData) {
     ...(pin?.dubLanguages || [])
   ])];
   const voteAverage = Math.max(0, Math.min(10, parseNumber(show.rating?.average || meta?.imdbRating || meta?.rating)));
-  if (!tmdbId || !title || overview.length < 50 || !isCartoonYearAllowed(year) ||
-      !episodeData.numberOfEpisodes || !voteAverage || isAdultMetadata(meta)) return null;
+  if (!tmdbId || !title || overview.length < 50 || !isWithinSeedYearRange(year, yearRange) ||
+      !episodeData.numberOfEpisodes || (!voteAverage && firstAirDate <= new Date().toISOString().slice(0, 10)) || isAdultMetadata(meta)) return null;
   if (!isChildrenAnimation({
     genres,
     type: show.type,
@@ -503,7 +510,7 @@ function createSeriesRecord(show, meta, tmdbId, episodeData) {
     voteAverage,
     voteCount: parseNumber(meta?.imdbVotes || meta?.votes),
     popularity: parseNumber(show.weight || meta?.popularity),
-    status: cleanText(show.status || "", 60),
+    status: firstAirDate > new Date().toISOString().slice(0, 10) ? "Upcoming" : cleanText(show.status || "", 60),
     numberOfSeasons,
     numberOfEpisodes,
     seasons: episodeData.seasons,
@@ -518,7 +525,7 @@ function createSeriesRecord(show, meta, tmdbId, episodeData) {
   };
 }
 
-function createCinemetaSeriesRecord(meta, catalogItem, tmdbId) {
+function createCinemetaSeriesRecord(meta, catalogItem, tmdbId, yearRange = {}) {
   const imdbId = extractImdbId(meta?.imdb_id || meta?.id || catalogItem?.imdbId);
   const title = cleanText(meta?.name || meta?.title || catalogItem?.name, 240);
   const originalTitle = cleanText(meta?.original_name || meta?.originalTitle || title, 240);
@@ -581,7 +588,7 @@ function createCinemetaSeriesRecord(meta, catalogItem, tmdbId) {
   const networks = (Array.isArray(meta?.networks) ? meta.networks : [meta?.network].filter(Boolean))
     .map((item) => cleanText(typeof item === "string" ? item : item?.name, 100)).filter(Boolean);
   if (!imdbId || !tmdbId || !title || overview.length < 50 || !posterUrl ||
-      !isCartoonYearAllowed(year) || isAdultMetadata(meta)) return null;
+      !isWithinSeedYearRange(year, yearRange) || isAdultMetadata(meta)) return null;
   if (!genres.some((genre) => normalizeCartoonText(genre) === "animation")) return null;
   if (!isChildrenAnimation({ genres, type: "Animation", rating: certification })) return null;
 
@@ -612,7 +619,7 @@ function createCinemetaSeriesRecord(meta, catalogItem, tmdbId) {
     voteAverage,
     voteCount: parseNumber(meta?.imdbVotes || meta?.votes || catalogItem?.imdbVotes),
     popularity: parseNumber(meta?.popularity || catalogItem?.popularity),
-    status: /-\s*$/.test(releaseInfo) ? "Running" : (lastAirDate ? "Ended" : ""),
+    status: firstAirDate > new Date().toISOString().slice(0, 10) ? "Upcoming" : (/-\s*$/.test(releaseInfo) ? "Running" : (lastAirDate ? "Ended" : "")),
     numberOfSeasons,
     numberOfEpisodes,
     seasons: seasonSummaries,
@@ -627,7 +634,7 @@ function createCinemetaSeriesRecord(meta, catalogItem, tmdbId) {
   };
 }
 
-async function buildCinemetaSeriesRecords(existingIds, needed) {
+async function buildCinemetaSeriesRecords(existingIds, needed, yearRange = {}) {
   if (needed <= 0) return { records: [], episodes: [] };
   console.log("\\n[4/4] Expanding series discovery through public Cinemeta catalogs…");
   const candidates = await discoverCinemeta("series", ["Animation", "Family"], SERIES_SEARCH_TERMS);
@@ -669,7 +676,7 @@ async function buildCinemetaSeriesRecords(existingIds, needed) {
   for (const item of ranked) {
     if (records.length >= needed) break;
     if (seenTmdb.has(Number(item.tmdbId))) continue;
-    const record = createCinemetaSeriesRecord(item.meta, item.candidate, Number(item.tmdbId));
+    const record = createCinemetaSeriesRecord(item.meta, item.candidate, Number(item.tmdbId), yearRange);
     if (!record) continue;
     seenTmdb.add(Number(record.tmdbId));
     records.push(record);
@@ -698,7 +705,7 @@ function isShinchanHindiTitle(title) {
   return SHINCHAN_HINDI_DUB.test(String(title || ""));
 }
 
-async function buildMovieRecords(existingIds, needed) {
+async function buildMovieRecords(existingIds, needed, yearRange = {}) {
   console.log("\\n[1/4] Discovering animated family movie candidates via public Cinemeta…");
   const candidates = await discoverCinemeta("movie", ["Animation", "Family"], MOVIE_SEARCH_TERMS);
   console.log("Cinemeta movie candidate IDs:", candidates.length);
@@ -717,16 +724,19 @@ async function buildMovieRecords(existingIds, needed) {
   const rows = [];
   for (const row of usableMeta) {
     const tmdbId = Number(row.meta.moviedb_id) || wikidata.get(row.imdbId) || streamx.get(row.imdbId);
-    const item = movieFromMeta({ ...row.meta, imdb_id: row.meta.imdb_id || row.imdbId }, tmdbId);
+    const item = movieFromMeta({ ...row.meta, imdb_id: row.meta.imdb_id || row.imdbId }, tmdbId, yearRange);
     if (item && !existingIds.has(Number(item.tmdbId))) rows.push(item);
   }
-  const unique = [...new Map(rows.map((item) => [item.tmdbId, item])).values()];
+  const unique = [...new Map(rows.filter((item) => isWithinSeedYearRange(item.releaseYear, yearRange))
+    .map((item) => [item.tmdbId, item])).values()];
+  const today = new Date().toISOString().slice(0, 10);
+  unique.sort((a, b) => Number(String(b.releaseDate || "") > today) - Number(String(a.releaseDate || "") > today));
   return deriveCartoonBadges(unique).slice(0, needed);
 }
 
-async function buildSeriesRecords(existingIds, needed) {
+async function buildSeriesRecords(existingIds, needed, yearRange = {}, maxPages = MAX_TVMAZE_PAGES) {
   console.log("\\n[2/4] Discovering animated children series from TVmaze public listings…");
-  const discovered = await discoverTvMazeShows();
+  const discovered = await discoverTvMazeShows(yearRange, maxPages);
   console.log("TVmaze animated children candidates:", discovered.length);
   const uniqueByImdb = new Map();
   for (const show of discovered) {
@@ -771,17 +781,20 @@ async function buildSeriesRecords(existingIds, needed) {
     let episodeData = buildCartoonEpisodeData(
       item.tmdbId, episodeRows, detail.image?.original || detail.image?.medium
     );
-    const record = createSeriesRecord(detail, item.meta, Number(item.tmdbId), episodeData);
+    const record = createSeriesRecord(detail, item.meta, Number(item.tmdbId), episodeData, yearRange);
     if (!record) continue;
     seenTmdb.add(Number(record.tmdbId));
     output.push(record);
     episodes.push(...episodeData.episodes);
   }
-  const unique = [...new Map(output.map((item) => [item.tmdbId, item])).values()];
+  const unique = [...new Map(output.filter((item) => isWithinSeedYearRange(item.releaseYear, yearRange))
+    .map((item) => [item.tmdbId, item])).values()];
+  const today = new Date().toISOString().slice(0, 10);
+  unique.sort((a, b) => Number(String(b.firstAirDate || "") > today) - Number(String(a.firstAirDate || "") > today));
   const combinedEpisodes = [...episodes];
   const knownIds = new Set([...existingIds, ...unique.map((item) => Number(item.tmdbId))]);
   if (unique.length < needed) {
-    const fallback = await buildCinemetaSeriesRecords(knownIds, needed - unique.length);
+    const fallback = await buildCinemetaSeriesRecords(knownIds, needed - unique.length, yearRange);
     for (const record of fallback.records) {
       if (knownIds.has(Number(record.tmdbId))) continue;
       knownIds.add(Number(record.tmdbId));
@@ -789,6 +802,10 @@ async function buildSeriesRecords(existingIds, needed) {
     }
     combinedEpisodes.push(...fallback.episodes);
   }
+  const today = new Date().toISOString().slice(0, 10);
+  unique.sort((a, b) =>
+    Number(String(b.firstAirDate || "") > today) - Number(String(a.firstAirDate || "") > today)
+  );
   const badges = deriveCartoonBadges(unique).slice(0, needed);
   const finalIds = new Set(badges.map((item) => item.tmdbId));
   return { records: badges, episodes: combinedEpisodes.filter((item) => finalIds.has(item.seriesTmdbId)) };
@@ -807,7 +824,7 @@ async function writeGeneratedFiles(movies, series, episodes) {
   return files.map(([name, value]) => ({ file: "data/" + name, count: value.length }));
 }
 
-export async function seedCartoonCatalog() {
+export async function seedCartoonCatalog(options = {}) {
   if (!process.env.MONGODB_URI || !process.env.MONGODB_DB_NAME) {
     throw new Error("Set MONGODB_URI and MONGODB_DB_NAME in .env. No metadata API keys are required.");
   }
@@ -825,8 +842,17 @@ export async function seedCartoonCatalog() {
   const existingSeriesIds = new Set(allSeriesRows.map((item) => Number(item.tmdbId)));
   const approvedMovieCount = approvedMovieRows.length;
   const approvedSeriesCount = approvedSeriesRows.length;
-  const movieNeed = Math.max(0, TARGET_MOVIES - approvedMovieCount);
-  const seriesNeed = Math.max(0, TARGET_SERIES - approvedSeriesCount);
+  const yearRange = {
+    yearStart: Number.isInteger(Number(options.yearStart)) ? Number(options.yearStart) : 2000,
+    yearEnd: Number.isInteger(Number(options.yearEnd)) ? Number(options.yearEnd) : Number.POSITIVE_INFINITY,
+    targetCandidates: Number(options.targetCandidates) || 1200
+  };
+  const movieNeed = Number.isSafeInteger(Number(options.targetMovies))
+    ? Math.max(0, Number(options.targetMovies))
+    : Math.max(0, TARGET_MOVIES - approvedMovieCount);
+  const seriesNeed = Number.isSafeInteger(Number(options.targetSeries))
+    ? Math.max(0, Number(options.targetSeries))
+    : Math.max(0, TARGET_SERIES - approvedSeriesCount);
 
   console.log("Situla Cartoon seed — no provider API keys required.");
   console.log("Existing stored records:", { movies: existingMovieIds.size, series: existingSeriesIds.size });
@@ -837,9 +863,12 @@ export async function seedCartoonCatalog() {
     return { moviesInserted: 0, seriesInserted: 0, episodesInserted: 0 };
   }
 
-  const movies = movieNeed ? await buildMovieRecords(existingMovieIds, movieNeed) : [];
+  const maxPages = Number.isInteger(Number(options.maxPages))
+    ? Math.min(MAX_TVMAZE_PAGES, Math.max(1, Number(options.maxPages)))
+    : MAX_TVMAZE_PAGES;
+  const movies = movieNeed ? await buildMovieRecords(existingMovieIds, movieNeed, yearRange) : [];
   const seriesResult = seriesNeed
-    ? await buildSeriesRecords(existingSeriesIds, seriesNeed)
+    ? await buildSeriesRecords(existingSeriesIds, seriesNeed, yearRange, maxPages)
     : { records: [], episodes: [] };
   const series = seriesResult.records.slice(0, seriesNeed);
   const episodes = seriesResult.episodes.filter((item) => series.some((record) => record.tmdbId === item.seriesTmdbId));
@@ -847,8 +876,8 @@ export async function seedCartoonCatalog() {
 
   console.log("Generated files:", JSON.stringify(fileSummary));
   console.log("Preflight:", {
-    movies: movies.length + approvedMovieCount, targetMovies: TARGET_MOVIES,
-    series: series.length + approvedSeriesCount, targetSeries: TARGET_SERIES,
+    movies: movies.length + approvedMovieCount, targetMovies: options.targetMovies ?? TARGET_MOVIES,
+    series: series.length + approvedSeriesCount, targetSeries: options.targetSeries ?? TARGET_SERIES,
     episodeRows: episodes.length
   });
 
