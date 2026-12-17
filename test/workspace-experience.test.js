@@ -67,8 +67,9 @@ test("TV and Anime use a compact title context while the Movie watch header rema
   const moviePlayer = await read("../app/watch/[imdbId]/player.jsx");
   const css = await read("../app/globals.css");
 
-  assert.ok(tvPage.includes("<SeriesMediaPlayer"));
-  assert.ok(animePage.includes("<SeriesMediaPlayer"));
+  assert.match(tvPage, /redirect\("\/new\/player\/tv\//);
+  assert.match(animePage, /redirect\("\/new\/player\/anime\//);
+  assert.ok(seriesPlayer.includes('className="series-watch-context"'));
   assert.ok(seriesPlayer.includes('className="series-watch-context"'));
   assert.ok(seriesPlayer.includes('role="group" aria-label="Series player information"'));
   assert.doesNotMatch(seriesPlayer, /watch-topbar|series-watch-topbar/);

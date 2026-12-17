@@ -118,22 +118,22 @@ test('announcement UI schedules, uploads or embeds media, and lets visitors mark
 });
 
 test('movie and TV poster cards invoke native share with canonical links and poster attachments', async () => {
-  const cards = await read('../app/components/situla-app.jsx');
-  const moviePage = await read('../app/watch/[imdbId]/page.jsx');
-  const tvPage = await read('../app/tv/[tmdbId]/page.jsx');
+  const [app, detailRoute, playerRoute] = await Promise.all([
+    read('../app/components/new-cinema-app.jsx'),
+    read('../app/new/[[...view]]/page.jsx'),
+    read('../app/watch/[imdbId]/page.jsx')
+  ]);
+  assert.match(app, /navigator\.share/);
+  assert.match(app, /navigator\.canShare/);
+  assert.match(app, /files: \[file\]/);
+  assert.match(app, /\/api\/share-poster\?url=/);
+  assert.match(app, /function mediaRoute/);
+  assert.match(app, /titlePath\("movie", id\)/);
+  assert.match(app, /titlePath\("tv", id\)/);
+  assert.match(app, /className="new-media-share"/);
+  assert.match(app, /kind\.replaceAll\("_", " "\)\.toUpperCase\(\) \+ " · ID: "/);
+  assert.match(detailRoute, /NewTitleDetail/);
+  assert.match(playerRoute, /redirect\("\/new\/player\/movie\//);
+});
 
-  assert.match(cards, /navigator\.share/);
-  assert.match(cards, /navigator\.canShare/);
-  assert.match(cards, /files: \[file\]/);
-  assert.doesNotMatch(cards, /Poster:/);
-  assert.match(cards, /\/api\/share-poster\?url=/);
-  assert.match(cards, /text: title, url/);
-  assert.match(cards, /className="share-button"/);
-  assert.match(cards, /function movieCardHref/);
-  assert.match(cards, /function seriesCardHref/);
-  assert.match(moviePage, /openGraph: \{ type: "video\.movie"/);
-  assert.match(tvPage, /openGraph: \{ type: "video\.tv_show"/);
-  assert.match(moviePage, /posterUrl/);
-  assert.equal(moviePage.includes("/^tt\\d{5,12}$/"), true);
-  assert.match(tvPage, /posterUrl/);
 });

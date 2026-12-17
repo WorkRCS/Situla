@@ -127,64 +127,30 @@ test("home media IDs resolve to real detail/watch routes", () => {
   assert.equal(homeMediaRoute({ malId: 456 }, "unknown"), null);
 });
 
-test("landing cards explicitly navigate and use live database catalogue ordering", async () => {
-  const app = await readFile(new URL("../app/components/situla-app.jsx", import.meta.url), "utf8");
-  const api = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
-  const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
-  const movieRoute = await readFile(new URL("../app/watch/[imdbId]/page.jsx", import.meta.url), "utf8");
-  const tvRoute = await readFile(new URL("../app/tv/[tmdbId]/page.jsx", import.meta.url), "utf8");
-  const animeRoute = await readFile(new URL("../app/anime/[malId]/page.jsx", import.meta.url), "utf8");
+test("the active /new hero, cards and detail routes use canonical direct /new URLs", async () => {
+  const [app, feed, movieRoute, tvRoute, animeRoute, api] = await Promise.all([
+    readFile(new URL("../app/components/new-cinema-app.jsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/new-catalog-feed.js", import.meta.url), "utf8"),
+    readFile(new URL("../app/watch/[imdbId]/page.jsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/tv/[tmdbId]/page.jsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/anime/[malId]/page.jsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/app.js", import.meta.url), "utf8")
+  ]);
+  assert.ok(app.includes('"/new/title/" + type + "/" + encodeURIComponent(String(id))'));
+  assert.ok(app.includes('titlePath("movie", id)'));
+  assert.ok(app.includes('titlePath("tv", id)'));
+  assert.ok(app.includes('titlePath("anime", id)'));
+  assert.ok(app.includes('className="new-hero"'));
+  assert.ok(app.includes("setHeroIndex((index) => (index + 1) % heroes.length)"));
+  assert.ok(app.includes("}, 3000);"));
+  assert.ok(feed.includes('query.set("random", "true")'));
+  assert.ok(feed.includes('query.set("sort", "random")'));
+  assert.ok(api.includes("enforceAdultCatalogBoundary"));
+  assert.match(movieRoute, /redirect\("\/new\/player\/movie\//);
+  assert.match(tvRoute, /redirect\("\/new\/title\/tv\//);
+  assert.match(animeRoute, /redirect\("\/new\/title\/anime\//);
+});
 
-  assert.ok(app.includes("onOpen?.(movie);"));
-  assert.ok(app.includes("onOpen?.(item, kind);"));
-  assert.ok(!app.includes("navigate: false"));
-  assert.ok(app.includes("if (!movieCardHref(movie)) return openMovie(movie, options);"));
-  assert.ok(app.includes("if (!seriesCardHref(series, kind))"));
-  assert.ok(movieRoute.includes("{ imdbId }"));
-  assert.ok(tvRoute.includes("{ tmdbId }"));
-  assert.ok(animeRoute.includes("{ malId }"));
-
-  const homeStart = app.indexOf('className="home-mode-panel"');
-  const homeEnd = app.indexOf('<div className="kids-mode-panel"', homeStart);
-  const normalHome = app.slice(homeStart, homeEnd);
-  assert.ok(normalHome.includes('className="hero-card home-hero-card"'));
-  assert.ok(normalHome.includes("homeEditorialShelves.filter"));
-  assert.ok(normalHome.includes('title="Continue watching"'));
-  assert.ok(app.includes('className="cinema-shelf"'));
-  assert.ok(app.includes('title: "Trending now"'));
-  assert.ok(!normalHome.includes("homeFeedSentinelRef"));
-  assert.ok(!normalHome.includes("homeFeedCount"));
-  assert.equal(normalHome.includes('className="home-hero-atmosphere"'), false);
-  assert.equal(normalHome.includes("HomeMixedShelf"), false);
-  assert.equal(normalHome.includes("MixedSeriesShelf"), false);
-  assert.equal(normalHome.includes("<SeriesShelf"), false);
-  assert.equal(normalHome.includes("<MovieShelf"), false);
-  assert.equal(normalHome.includes("home-genre-row"), false);
-  assert.equal(normalHome.includes("home-discovery"), false);
-  assert.equal(normalHome.includes("home-hero-peeks"), false);
-
-  assert.ok(app.includes("new URLSearchParams({ page: \"1\", limit: \"60\", random: \"true\" })"));
-  assert.ok(app.includes('params.set("exclude", recentIds.join(","))'));
-  assert.ok(app.includes('fetch(endpoint, { cache: "no-store", signal })'));
-  assert.ok(!app.includes('new URLSearchParams({ page: "1", limit: "36", random: "true" })'));
-
-  const discoveryStart = api.indexOf("app.get('/api/movies/discover'");
-  const discoveryEnd = api.indexOf("app.get('/api/search'", discoveryStart);
-  const discovery = api.slice(discoveryStart, discoveryEnd);
-  assert.ok(discovery.includes("HOME_DISCOVERY_LIMIT"));
-  assert.ok(discovery.includes("HOME_MOVIE_DISCOVERY_SORT"));
-  assert.ok(discovery.includes("{ $sort: HOME_MOVIE_DISCOVERY_SORT }"));
-  assert.ok(!discovery.includes("$sample"));
-  assert.ok(discovery.includes("Movie.countDocuments"));
-
-  assert.equal(css.includes(".home-hero-atmosphere"), false);
-  assert.equal(css.includes("filter:blur(46px) saturate(1.45)"), false);
-  assert.equal(css.includes("filter:blur(22px) saturate(1.28)"), false);
-  assert.ok(css.includes(".home-hero-deck-track.is-next"));
-  assert.ok(css.includes(".home-hero-deck-arrow-right"));
-  assert.ok(css.includes(".home-scroll-feed .catalog-grid"));
-  assert.ok(css.includes(".home-mode-panel > .home-scroll-feed"));
-  assert.ok(css.includes(".cartoons-home-catalog > .cartoons-home-feed"));
 });
 
 

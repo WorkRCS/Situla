@@ -1,8 +1,5 @@
 import "bootstrap-icons/font/bootstrap-icons.css";
 import "./globals.css";
-import "./situla-design-system.css";
-import "./situla-layout-system.css";
-import "./situla-cinema.css";
 import "./new-cinema.css";
 import RouteProgress from "./components/route-progress.jsx";
 import NetworkStatus from "./components/network-status.jsx";
