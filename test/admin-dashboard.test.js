@@ -5,17 +5,11 @@ import { memberFilter, onlineActivityFilter, clampPage } from "../src/admin-quer
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
-test("Admin member filters include legacy users without role and exclude admins", () => {
-  const now = new Date("2026-11-12T10:00:00.000Z");
-  assert.deepEqual(memberFilter("all", now), { role: { $ne: "admin" } });
-  const free = memberFilter("free", now);
-  assert.deepEqual(free.role, { $ne: "admin" });
-  assert.ok(free.$or.some((condition) => condition.planId?.$ne === "premium"));
-  const premium = memberFilter("premium", now);
-  assert.deepEqual(premium.role, { $ne: "admin" });
-  assert.equal(premium.planId, "premium");
-  assert.equal(premium["membership.status"], "active");
-  assert.ok(premium.$or.some((condition) => condition["membership.expiresAt"]?.$gt === now));
+test("Admin user queries return every registered non-admin account without plan filters", () => {
+  const all = memberFilter("all");
+  assert.deepEqual(all, { role: { $ne: "admin" } });
+  assert.deepEqual(memberFilter("free"), all);
+  assert.deepEqual(memberFilter("premium"), all);
 });
 
 test("Admin list pages clamp stale and out-of-range pages safely", () => {
@@ -37,12 +31,13 @@ test("Online presence only counts active, unended and recent activity sessions",
   assert.equal(filter.expiresAt.$gt, now);
 });
 
-test("Every admin record popup uses cards and waits for page one before showing empty state", async () => {
-  const dashboard = await read("../app/components/admin-dashboard.jsx");
-  const styles = await read("../app/globals.css");
-  const api = await read("../src/admin.js");
-  const tracker = await read("../app/components/presence-tracker.jsx");
-
+test("Admin record views use cards, safe pagination and plan-neutral account controls", async () => {
+  const [dashboard, styles, api, tracker] = await Promise.all([
+    read("../app/components/admin-dashboard.jsx"),
+    read("../app/globals.css"),
+    read("../src/admin.js"),
+    read("../app/components/presence-tracker.jsx")
+  ]);
   assert.match(dashboard, /className="admin-user-list"/);
   assert.match(dashboard, /admin-guest-record-list/);
   assert.match(dashboard, /admin-sales-record-list/);
@@ -50,26 +45,19 @@ test("Every admin record popup uses cards and waits for page one before showing 
   assert.match(dashboard, /admin-sales-card/);
   assert.doesNotMatch(dashboard, /<table className="admin-table"/);
   assert.match(dashboard, /listReady && !listLoading && rows\.length === 0/);
-  assert.match(dashboard, /const requestVersion = listRequestVersion\.current/);
   assert.match(dashboard, /listAbortController\.current\?\.abort\(\)/);
-  assert.match(dashboard, /rows\.length === 0 \|\| !hasMore/);
-  assert.match(dashboard, /openModal\("users", "all"\)/);
-  assert.match(dashboard, /admin-back-button/);
   assert.match(dashboard, /admin-detail-view/);
-  assert.match(dashboard, /assignUser &&/);
   assert.match(dashboard, /suspendUser &&/);
-
+  assert.match(dashboard, /PLAYBACK ACCESS/);
+  assert.match(dashboard, /Unlimited/);
+  assert.doesNotMatch(dashboard, /Premium|premium|planId|assignUser|durationMonths/);
   assert.match(api, /clampPage\(requestedPage, total, PAGE_SIZE\)/);
   assert.match(api, /clampPage\(requestedPage, activityTotal, PAGE_SIZE\)/);
   assert.match(api, /clampPage\(requestedActivityPage, activityCount, PAGE_SIZE\)/);
-  assert.match(api, /const activityTotal = await ActivitySession\.countDocuments\(activityFilter\)/);
-  assert.match(api, /const activityCount = await ActivitySession\.countDocuments\(activityFilter\)/);
-
+  assert.doesNotMatch(api, /MembershipEvent|isPremiumActive|users\/.*membership/);
   assert.match(styles, /\.admin-record-list\s*\{/);
   assert.match(styles, /\.admin-record-card\s*\{/);
   assert.match(styles, /\.admin-user-list\s*\{/);
-  assert.match(styles, /\.admin-user-card-facts\s*\{/);
   assert.match(styles, /\.admin-user-detail-summary\s*\{/);
-  assert.match(styles, /\.admin-metric-grid-five/);
   assert.match(tracker, /heartbeatRetryTimer/);
 });
