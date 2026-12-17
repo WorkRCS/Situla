@@ -59,7 +59,7 @@ const ALLOWED_GENRES = new Set([
   "mystery", "thriller", "comedy", "adventure", "crime", "drama", "action",
   "animation", "family", "kids", "supernatural", "suspense", "slice of life"
 ]);
-const BLOCKED_TOPIC = /\b(?:propaganda|warfare|military|politic(?:al|s)?|election|terrorism|terrorist|genocide|fascism|fascist|nazism|nazi|communism|communist|world war)\b/i;
+const BLOCKED_TOPIC = /\b(?:war|warfare|battlefield|armed conflict|propaganda|military|politic(?:al|s)?|election|terrorism|terrorist|genocide|fascism|fascist|nazism|nazi|communism|communist)\b/i;
 const MOVIE_GENRE_BUCKETS = [
   [10749, 35, 18, 80, 9648, 53],
   [27, 878, 14, 12, 28],
