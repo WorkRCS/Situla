@@ -59,11 +59,11 @@ test('canonical cache key ignores parameter order and preserves filters for all 
   assert.notEqual(first, pageTwo);
 });
 
-test('random refresh query and page identity are preserved by shared cache keys', () => {
+test('random refresh inputs and page identity remain distinct in shared cache keys', () => {
   const first = buildCatalogCacheKey('https://situla.example/api/tv?page=1&limit=10&random=true&exclude=1,2,3');
   const refreshed = buildCatalogCacheKey('https://situla.example/api/tv?exclude=88,99&limit=10&page=1&random=false');
   const nextPage = buildCatalogCacheKey('https://situla.example/api/tv?page=2&limit=10&random=true&exclude=1,2,3');
-  assert.equal(first, refreshed);
+  assert.notEqual(first, refreshed);
   assert.notEqual(first, nextPage);
 });
 
