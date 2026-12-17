@@ -114,8 +114,10 @@ test("player, browser verification, suspended and copyright views share the pres
   ]);
   assert.match(browser, /className="browser-check-page"/);
   assert.match(browser, /return \(\s*<main className="browser-check-page"/);
-  assert.match(player, /series-watch-context/);
-  assert.match(cartoonPlayer, /watch-topbar/);
+  assert.match(player, /WatchPlayerChrome/);
+  assert.match(cartoonPlayer, /WatchPlayerChrome/);
+  assert.doesNotMatch(player, /className="series-watch-context"/);
+  assert.doesNotMatch(cartoonPlayer, /className="watch-topbar"/);
   assert.match(suspended, /className="suspended-page"/);
   assert.match(copyright, /className="copyright-page"/);
   assert.match(design, /\.browser-check-card/);
