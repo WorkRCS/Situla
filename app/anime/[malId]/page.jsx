@@ -1,18 +1,8 @@
-import AnimeSeriesExperience from "./detail";
-import { SiteWorkspace } from "../../components/site-sidebar.jsx";
-
-export const dynamic = "force-dynamic";
-
-export async function generateMetadata({ params }) {
-  const { malId } = await params;
-  return {
-    title: "Anime series",
-    robots: { index: false, follow: false },
-    alternates: { canonical: "/anime/" + encodeURIComponent(malId) }
-  };
-}
+import { notFound, redirect } from "next/navigation";
 
 export default async function AnimeSeriesPage({ params }) {
-  const { malId } = await params;
-  return <SiteWorkspace><AnimeSeriesExperience malId={malId} /></SiteWorkspace>;
+  const { malId: rawId } = await params;
+  const malId = String(rawId || "").trim();
+  if (!/^[0-9]{1,12}$/.test(malId) || !Number.isSafeInteger(Number(malId)) || Number(malId) < 1) notFound();
+  redirect("/new/title/anime/" + encodeURIComponent(String(Number(malId))));
 }

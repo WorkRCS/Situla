@@ -1,23 +1,17 @@
-import { notFound } from "next/navigation";
-import CartoonMediaPlayer from "../../../../../../components/cartoon-media-player.jsx";
+import { notFound, redirect } from "next/navigation";
 
-function positiveInteger(value, allowZero = false) {
+function parseInteger(value, allowZero = false) {
   const raw = String(value ?? "").trim();
   if (!/^[0-9]{1,12}$/.test(raw)) return null;
-  const id = Number(raw);
-  return Number.isSafeInteger(id) && (allowZero ? id >= 0 : id > 0) ? id : null;
+  const number = Number(raw);
+  return Number.isSafeInteger(number) && (allowZero ? number >= 0 : number > 0) ? number : null;
 }
 
-export const metadata = {
-  title: "Cartoon Episode Player",
-  robots: { index: false, follow: false }
-};
-
 export default async function CartoonEpisodeWatchPage({ params }) {
-  const { tmdbId, seasonNumber, episodeNumber } = await params;
-  const id = positiveInteger(tmdbId);
-  const season = positiveInteger(seasonNumber, true);
-  const episode = positiveInteger(episodeNumber);
-  if (!id || season === null || !episode) notFound();
-  return <CartoonMediaPlayer type="tv" tmdbId={id} seasonNumber={season} episodeNumber={episode} />;
+  const { tmdbId: rawId, seasonNumber: rawSeason, episodeNumber: rawEpisode } = await params;
+  const tmdbId = parseInteger(rawId);
+  const season = parseInteger(rawSeason, true);
+  const episode = parseInteger(rawEpisode);
+  if (tmdbId === null || season === null || episode === null) notFound();
+  redirect("/new/player/cartoon_tv/" + tmdbId + "/" + season + "/" + episode);
 }
