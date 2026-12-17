@@ -124,7 +124,7 @@ test('movie and TV poster cards invoke native share with canonical links and pos
   const [app, detailRoute, playerRoute] = await Promise.all([
     read('../app/components/new-cinema-app.jsx'),
     read('../app/new/[[...view]]/page.jsx'),
-    read('../app/watch/[imdbId]/page.jsx')
+    read('../app/components/movie-media-player.jsx')
   ]);
   assert.match(app, /navigator\.share/);
   assert.match(app, /navigator\.canShare/);
@@ -136,5 +136,7 @@ test('movie and TV poster cards invoke native share with canonical links and pos
   assert.match(app, /className="new-media-share"/);
   assert.match(app, /kind\.replaceAll\("_", " "\)\.toUpperCase\(\) \+ " · ID: "/);
   assert.match(detailRoute, /NewTitleDetail/);
-  assert.match(playerRoute, /redirect\("\/new\/player\/movie\//);
+  assert.match(playerRoute, /normalizeVidlyPlaybackEvent/);
+  assert.match(playerRoute, /WatchPlayerChrome/);
+  assert.match(playerRoute, /moviePlaybackUrl/);
 });
