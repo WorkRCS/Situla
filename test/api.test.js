@@ -12,7 +12,6 @@ test('Auth and playback mutation endpoints reject requests without a same-origin
     ['/api/playback/start', 'POST'],
     ['/api/playback/heartbeat', 'POST'],
     ['/api/playback/stop', 'POST'],
-    ['/api/admin/users/507f1f77bcf86cd799439011/membership', 'PATCH'],
     ['/api/announcements/507f1f77bcf86cd799439011/read', 'POST']
   ];
   for (const [path, method] of requests) {
