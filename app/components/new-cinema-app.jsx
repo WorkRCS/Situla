@@ -24,6 +24,7 @@ import {
   Settings,
   Sparkles,
   RefreshCw,
+  Share2,
   Tv,
   UserRound,
   X
@@ -31,7 +32,6 @@ import {
 import { optimizeTmdbImageUrl } from "../../src/media-image";
 import { fetchNewCatalogBatch, mergeFreshCatalogItems } from "../../src/new-catalog-feed.js";
 
-const CATALOG_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 const NAV_ITEMS = [
   { id: "home", label: "Home", icon: Home, href: "/new" },
   { id: "movies", label: "Movies", icon: Film, href: "/new/movies" },
@@ -172,7 +172,7 @@ function SafeImage({ item, size = "w342", className = "", alt = "", eager = fals
   );
 }
 
-function Shelf({ title, eyebrow, items, kind, onOpen, saved, onToggleSaved, variant = "poster" }) {
+function Shelf({ title, eyebrow, items, kind, onOpen, saved, onToggleSaved, onShare, variant = "poster" }) {
   const trackRef = useRef(null);
   const scroll = useCallback((direction) => {
     const track = trackRef.current;
@@ -226,6 +226,15 @@ function Shelf({ title, eyebrow, items, kind, onOpen, saved, onToggleSaved, vari
                 aria-pressed={saved.has(key)}
               >
                 {saved.has(key) ? <Check size={15} /> : <Bookmark size={15} />}
+              </button>
+              <button
+                type="button"
+                className="new-media-share"
+                onClick={() => onShare?.(item, itemKind)}
+                aria-label={"Share " + mediaTitle(item, itemKind)}
+                title="Share title, poster and direct link"
+              >
+                <Share2 size={15} />
               </button>
             </article>
           );
@@ -301,7 +310,6 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
   const catalogControllerRef = useRef(null);
   const catalogRefreshControllerRef = useRef(null);
   const catalogRefreshInFlightRef = useRef(false);
-  const lastCatalogRefreshAtRef = useRef(0);
   const [kidsMode, setKidsMode] = useState(false);
   const [kidsModeReady, setKidsModeReady] = useState(false);
   const [kidsModeBusy, setKidsModeBusy] = useState(false);
@@ -444,6 +452,34 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
     });
   }, []);
 
+  const shareItem = useCallback(async (item, kind) => {
+    const route = mediaRoute(item, kind);
+    if (!route || typeof window === "undefined") return;
+    const id = kind === "movie" ? item.imdbId
+      : ["tv", "cartoon_movie", "cartoon_tv"].includes(kind) ? item.tmdbId
+        : item.malId;
+    const title = mediaTitle(item, kind);
+    const url = new URL(route, window.location.origin).toString();
+    const poster = mediaPoster(item);
+    const shareText = [
+      title,
+      kind.replaceAll("_", " ").toUpperCase() + " · ID: " + String(id || ""),
+      poster ? "Poster: " + poster : ""
+    ].filter(Boolean).join("\\n");
+
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title, text: shareText, url });
+        return;
+      } catch (error) {
+        if (error?.name === "AbortError") return;
+      }
+    }
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(url + "\\n" + shareText);
+    }
+  }, []);
+
   useEffect(() => {
     if (!["home", "movies", "tv", "anime", "cartoons"].includes(view)) {
       setLoading(false);
@@ -456,7 +492,6 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
       setLoading(true);
       setError("");
       setCatalogRefreshError("");
-      lastCatalogRefreshAtRef.current = Date.now();
       setMovies([]);
       setTv([]);
       setAnime([]);
@@ -510,12 +545,10 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
 
   const refreshCatalog = useCallback(async () => {
     if (!["home", "movies", "tv", "anime", "cartoons"].includes(view) ||
-        !kidsModeReady || loading || catalogRefreshInFlightRef.current ||
-        Date.now() - lastCatalogRefreshAtRef.current < CATALOG_REFRESH_INTERVAL_MS) {
+        !kidsModeReady || loading || catalogRefreshInFlightRef.current) {
       return;
     }
 
-    lastCatalogRefreshAtRef.current = Date.now();
     catalogRefreshInFlightRef.current = true;
     const controller = new AbortController();
     catalogRefreshControllerRef.current = controller;
@@ -570,12 +603,12 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
     const checkForFreshCatalog = () => {
       if (document.visibilityState === "visible") void refreshCatalog();
     };
-    const interval = window.setInterval(checkForFreshCatalog, 60_000);
     window.addEventListener("focus", checkForFreshCatalog);
+    window.addEventListener("pageshow", checkForFreshCatalog);
     document.addEventListener("visibilitychange", checkForFreshCatalog);
     return () => {
-      window.clearInterval(interval);
       window.removeEventListener("focus", checkForFreshCatalog);
+      window.removeEventListener("pageshow", checkForFreshCatalog);
       document.removeEventListener("visibilitychange", checkForFreshCatalog);
       catalogRefreshControllerRef.current?.abort();
     };
@@ -794,6 +827,8 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
               onClick={toggleKidsMode}
               disabled={!kidsModeReady || kidsModeBusy}
               aria-pressed={kidsMode}
+              aria-label="Kids Mode"
+              title="Toggle Kids Mode"
               aria-busy={kidsModeBusy}
             >
               Kids
@@ -899,7 +934,8 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
           <div className="new-content">
             <CatalogNotice message={catalogueNotice} onRetry={retryCatalogues} />
             {continueItems.length > 0 && (
-              <Shelf title="Continue watching" eyebrow="YOUR HISTORY" items={continueItems} kind="movie" saved={saved} onToggleSaved={toggleSaved} variant="continue" />
+              <Shelf title="Continue watching" eyebrow="YOUR HISTORY" items={continueItems} kind="movie" saved={saved} onToggleSaved={toggleSaved}
+                onShare={shareItem} variant="continue" />
             )}
             {loading ? <CatalogSkeletonGrid /> : catalogFeed.length ? (
               <Shelf
