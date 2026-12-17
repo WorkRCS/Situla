@@ -441,7 +441,7 @@ export default function AdminDashboard() {
             <span><CircleDollarSign size={19} /> Verified revenue</span>
             {stats?.sales?.revenue?.length ? stats.sales.revenue.map((item) => <strong key={item.currency}>{item.currency} {(item.amountMinor / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}</strong>) : <strong>₹0</strong>}
           </div>
-          <div className="admin-info-note admin-info-warning"><CreditCard size={18} /><p>Online checkout is not connected yet. This screen will show successful and failed sales when a payment provider writes verified transaction callbacks. Manual Premium assignment is never counted as a sale.</p></div>
+          <div className="admin-info-note admin-info-warning"><CreditCard size={18} /><p>Online checkout is not connected yet. This screen will show successful and failed sales when a payment provider writes verified transaction callbacks. Only verified payment-provider transactions are counted as sales.</p></div>
         </section>}
 
         {activeTab === "announcements" && <AnnouncementManager />}
@@ -467,11 +467,11 @@ export default function AdminDashboard() {
             <div className="admin-detail-actions">{guestMore && <button className="admin-secondary-button" onClick={loadGuestMore} disabled={guestLoading}>{guestLoading ? "Loading…" : "Load 10 older visits"}</button>}</div>
             <h3 className="admin-subheading">Watch activity</h3>
             {guestDetail.playback.length ? <div className="admin-simple-list">{guestDetail.playback.map((item,index) => <div key={index}><span>{item.mediaType.toUpperCase()} · {item.mediaId}{item.episode ? " · Ep " + item.episode : ""}</span><small>{dateTime(item.startedAt)} · {item.status}</small></div>)}</div> : <p className="admin-muted">No playback sessions recorded.</p>}
-            <p className="admin-muted">Playback allowance used: {duration(guestDetail.usage.watchedSeconds)} · Last watched {dateTime(guestDetail.usage.lastUsedAt)}</p>
+            <p className="admin-muted">Historical playback time recorded: {duration(guestDetail.usage.watchedSeconds)} · Last watched {dateTime(guestDetail.usage.lastUsedAt)}</p>
           </>}
         </div> : modal === "users" && selectedUser ? <div className="admin-detail-view">
           <button className="admin-back-button" onClick={() => { setSelectedUser(null); setUserDetail(null); }}><ArrowLeft size={15} /> Back to users</button>
-          {detailLoading || !userDetail ? <EmptyState title="Loading member profile" detail="Fetching membership, sessions and activity." /> : <>
+          {detailLoading || !userDetail ? <EmptyState title="Loading member profile" detail="Fetching account, sessions and activity." /> : <>
             <div className="admin-user-profile-head">
               <span className="admin-user-avatar">{userName(userDetail.user).slice(0, 1).toUpperCase()}</span>
               <div className="admin-user-identity">
