@@ -137,7 +137,7 @@ test('movie and TV poster cards invoke native share with canonical links and pos
   assert.match(app, /kind\.replaceAll\("_", " "\)\.toUpperCase\(\) \+ " · ID: "/);
   assert.match(detailRoute, /NewTitleDetail/);
   assert.match(playerRoute, /normalizeVidlyPlaybackEvent/);
-  assert.match(playerRoute, /src=\\{playerUrl \\|\\| "about:blank"\\}/);
+  assert.match(playerRoute, /src=\{playerUrl \|\| "about:blank"\}/);
   assert.doesNotMatch(playerRoute, /WatchPlayerNavigation|<nav|<button|player-message/);
   assert.match(playerRoute, /moviePlaybackUrl/);
   assert.doesNotMatch(playerRoute, /brightness|WatchPlayerChrome/);

@@ -29,7 +29,8 @@ test("movie, TV, Anime and Cartoon players use the Vidly-native iframe without c
     assert.match(player, /VIDLY_PLAYBACK_ORIGIN/);
     assert.doesNotMatch(player, /WatchPlayerNavigation|<nav|<header|<button|player-message|WatchPlayerChrome|brightness|watch-player-display/);
   }
-  assert.match(urls, /SLATE_THEME = "slate"/);  await assert.rejects(read("../app/components/watch-player-chrome.jsx"));
+  assert.match(urls, /SLATE_THEME = "slate"/);
+  await assert.rejects(read("../app/components/watch-player-chrome.jsx"));
 });
 
 test("Vidly's native player owns volume, quality, subtitles and touch controls", async () => {
@@ -44,7 +45,8 @@ test("Vidly's native player owns volume, quality, subtitles and touch controls",
     assert.doesNotMatch(player, /brightness|volumeControl|qualityControl|subtitleControl/);
   }
   assert.match(css, /touch-action: auto/);
-  assert.doesNotMatch(css, /\.watch-page-navigation|\.watch-page-back/);\n  assert.match(css, /\.watch-frame\\s*\\{[\\s\\S]*?position:\\s*absolute[\\s\\S]*?inset:\\s*0/);
+  assert.doesNotMatch(css, /\.watch-page-navigation|\.watch-page-back/);
+  assert.match(css, /\.watch-frame\s*\{[\s\S]*?position:\s*absolute[\s\S]*?inset:\s*0/);
   assert.match(css, /\.watch-frame/);
 });
 
