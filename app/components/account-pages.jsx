@@ -10,7 +10,6 @@ import {
   Globe2, Info, LockKeyhole, LogIn, Mail, ShieldCheck,
   Sparkles, Tv, UserRound, X
 } from "lucide-react";
-import { PREMIUM_BILLING } from "../../src/membership-preview.js";
 import { AccountProfileSkeleton } from "./page-skeletons.jsx";
 
 function AccountBrand() {
@@ -26,7 +25,9 @@ function AccountPageTopbar({ profile = false }) {
     <header className="account-page-topbar">
       <AccountBrand />
       <nav aria-label="Account navigation">
-        <Link href="/plans" className="account-top-link">{profile ? <Crown size={15} /> : <Sparkles size={15} />}{profile ? "Plans & pricing" : "Explore plans"}</Link>
+        {profile
+          ? <Link href="/new/settings" className="account-top-link"><Sparkles size={15} /> Settings</Link>
+          : <Link href="/new" className="account-top-link"><Sparkles size={15} /> Browse Situla</Link>}
         <Link href="/new" className="account-top-link account-top-home"><ArrowLeft size={15} /> Back to Situla</Link>
       </nav>
     </header>
@@ -310,184 +311,69 @@ function ReadonlyAccountField({ icon: FieldIcon, label, value }) {
   );
 }
 
-function PremiumUpgradeModal({ onClose }) {
-  const [billingCycle, setBillingCycle] = useState("monthly");
-  const closeButtonRef = useRef(null);
-  const selectedBilling = PREMIUM_BILLING.find((item) => item.id === billingCycle) || PREMIUM_BILLING[0];
-
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    const previousFocus = document.activeElement;
-    document.body.style.overflow = "hidden";
-    closeButtonRef.current?.focus();
-
-    function handleKeyDown(event) {
-      if (event.key === "Escape") onClose();
-    }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", handleKeyDown);
-      if (previousFocus && typeof previousFocus.focus === "function") previousFocus.focus();
-    };
-  }, [onClose]);
-
-  const includedFeatures = [
-    "Browse Movies, TV series and Anime",
-    "Account-based watch tracking and server-verified access",
-    "Premium Verified member badge",
-    "Early upcoming-movie updates and release information"
-  ];
-  const limits = [
-    "Premium movie playback is planned, but not active yet"
-  ];
-
-  return (
-    <div className="profile-upgrade-backdrop" role="presentation" onMouseDown={(event) => {
-      if (event.target === event.currentTarget) onClose();
-    }}>
-      <section className="profile-upgrade-dialog" role="dialog" aria-modal="true" aria-labelledby="profile-upgrade-title" aria-describedby="profile-upgrade-description">
-        <header className="profile-upgrade-header">
-          <div className="profile-upgrade-heading">
-            <span className="profile-upgrade-kicker"><Crown size={13} /> SITULA PREMIUM MEMBERSHIP</span>
-            <h2 id="profile-upgrade-title">Choose your Premium plan</h2>
-            <p id="profile-upgrade-description">More watch time and member benefits. Compare the available billing periods before choosing.</p>
-          </div>
-          <button ref={closeButtonRef} type="button" className="profile-upgrade-close" onClick={onClose} aria-label="Close Premium plan details">
-            <X size={19} />
-          </button>
-        </header>
-
-        <div className="profile-upgrade-body">
-          <section className="profile-upgrade-pricing" aria-labelledby="profile-upgrade-billing-title">
-            <div className="profile-upgrade-section-heading">
-              <div><span>PREMIUM BILLING</span><h3 id="profile-upgrade-billing-title">Select a membership period</h3></div>
-              <span className="profile-upgrade-currency">INR · ₹</span>
-            </div>
-            <div className="profile-upgrade-billing-options" role="group" aria-label="Premium billing period">
-              {PREMIUM_BILLING.map((billing) => (
-                <button key={billing.id} type="button" className={"profile-upgrade-billing-option" + (billingCycle === billing.id ? " is-selected" : "")} onClick={() => setBillingCycle(billing.id)} aria-pressed={billingCycle === billing.id}>
-                  <strong>{billing.label}</strong>
-                  <span>₹{billing.monthlyPrice.toLocaleString("en-IN")}<small>/mo</small></span>
-                  <em>{billing.months} {billing.months === 1 ? "month" : "months"}</em>
-                </button>
-              ))}
-            </div>
-            <div className="profile-upgrade-price-summary">
-              <div><span>Equivalent monthly rate</span><strong>₹{selectedBilling.monthlyPrice.toLocaleString("en-IN")} <small>/ month</small></strong></div>
-              <div><span>{selectedBilling.billingLabel}</span><strong>₹{selectedBilling.totalPrice.toLocaleString("en-IN")}</strong></div>
-            </div>
-          </section>
-
-          <section className="profile-upgrade-plan-stats" aria-label="Selected Premium plan limits">
-            <div><Clock3 size={17} /><span><small>WATCH ALLOWANCE</small><strong>{selectedBilling.allowance}</strong><em>per cycle</em></span></div>
-            <div><LockKeyhole size={17} /><span><small>COOLDOWN</small><strong>{selectedBilling.cooldown}</strong><em>after allowance</em></span></div>
-          </section>
-
-          <div className="profile-upgrade-feature-grid">
-            <section className="profile-upgrade-feature-panel">
-              <h3><CheckCircle2 size={15} /> Included with Premium</h3>
-              <ul>
-                {includedFeatures.map((feature) => <li key={feature}><Check size={13} /> <span>{feature}</span></li>)}
-                <li><Check size={13} /> <span>{selectedBilling.allowance} watch allowance per membership cycle</span></li>
-                <li><Check size={13} /> <span>{selectedBilling.cooldown === "No periodic cooldown" ? "No scheduled watch cooldown while the yearly membership is active" : selectedBilling.cooldown + " cooldown after the watch allowance"}</span></li>
-              </ul>
-            </section>
-            <section className="profile-upgrade-feature-panel is-limited">
-              <h3><Info size={15} /> Limits & not included</h3>
-              <ul>
-                {limits.map((limit) => <li key={limit}><CircleX size={13} /> <span>{limit}</span></li>)}
-                <li><CircleX size={13} /> <span>Online checkout and automatic renewal are not active yet</span></li>
-              </ul>
-            </section>
-          </div>
-
-          <div className="profile-upgrade-checkout-notice" role="status">
-            <Info size={17} />
-            <span><strong>Checkout is not connected yet.</strong><small>You can review and select a plan here, but payment cannot be collected and Premium access cannot be activated from this window yet.</small></span>
-          </div>
-        </div>
-
-        <footer className="profile-upgrade-footer">
-          <button type="button" className="profile-upgrade-secondary" onClick={onClose}>Close</button>
-          <button type="button" className="profile-upgrade-purchase" disabled aria-disabled="true"><CreditCard size={16} /> Purchase unavailable</button>
-        </footer>
-      </section>
-    </div>
-  );
-}
-
 export function ProfilePage() {
+  const router = useRouter();
   const [account, setAccount] = useState(null);
-  const [accountLoading, setAccountLoading] = useState(true);
-  const [accountLoadError, setAccountLoadError] = useState("");
-  const [accountRetryVersion, setAccountRetryVersion] = useState(0);
-  const [access, setAccess] = useState(null);
-  const [renewalNotice, setRenewalNotice] = useState("");
-  const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
-  const [clock, setClock] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     async function loadAccount() {
       try {
-        const response = await fetch("/api/auth/me", { cache: "no-store", credentials: "same-origin" });
+        const response = await fetch("/api/auth/me", {
+          cache: "no-store",
+          credentials: "same-origin",
+          signal: controller.signal
+        });
         const payload = await response.json().catch(() => ({}));
         if (!active) return;
         if (!response.ok || !payload.user) {
           setAccount(null);
-          if (response.status !== 401) {
-            setAccountLoadError(payload.error || "Profile details could not be loaded.");
-          } else {
-            setAccountLoadError("");
-          }
+          setError(response.status === 401 ? "" : payload.error || "Profile details are unavailable.");
           return;
         }
         setAccount(payload.user);
-        setAccess(payload.access || null);
-        setAccountLoadError("");
-      } catch {
-        if (active) {
-          setAccount(null);
-          setAccountLoadError("Profile details are temporarily unavailable. Check your connection and try again.");
+        setError("");
+      } catch (requestError) {
+        if (active && !controller.signal.aborted) {
+          setError(requestError.message || "Profile details are temporarily unavailable.");
         }
       } finally {
-        if (active) {
-          setClock(new Date());
-          setAccountLoading(false);
-        }
+        if (active) setLoading(false);
       }
     }
     loadAccount();
-    const onFocus = () => loadAccount();
-    window.addEventListener("focus", onFocus);
+    window.addEventListener("focus", loadAccount);
     return () => {
       active = false;
-      window.removeEventListener("focus", onFocus);
+      controller.abort();
+      window.removeEventListener("focus", loadAccount);
     };
-  }, [accountRetryVersion]);
+  }, []);
 
-  const now = clock || new Date();
-  const today = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
-  const membership = account?.membership || {};
-  const membershipActive = account?.planId === "premium" && membership.status === "active" &&
-    (!membership.expiresAt || new Date(membership.expiresAt) > now);
-  const activeBilling = PREMIUM_BILLING.find((item) => item.id === membership.billingCycle) || null;
-  const customGrantMonths = membership.billingCycle === 'custom' ? Number(membership.durationMonths) || null : null;
-  const membershipMonths = activeBilling?.months || customGrantMonths;
-  const startedAt = membership.startedAt ? String(membership.startedAt).slice(0, 10) :
-    account?.createdAt ? String(account.createdAt).slice(0, 10) : today;
-  const expiresAt = membership.expiresAt ? String(membership.expiresAt).slice(0, 10) : null;
-  const daysActive = Math.max(0, daysBetween(startedAt, today));
-  const daysRemaining = expiresAt ? daysBetween(today, expiresAt) : null;
-  const renewalAvailable = membershipActive && daysRemaining !== null && daysRemaining <= 21;
-  const elapsedPercent = membershipMonths && daysRemaining !== null
-    ? Math.min(100, Math.max(0, (daysActive / (membershipMonths * 30)) * 100)) : 0;
-  const activeLabel = daysActive === 1 ? "1 day" : daysActive + " days";
-  const expiryLabel = !membershipActive ? "No Premium subscription" :
-    daysRemaining < 0 ? "Expired" : daysRemaining === 0 ? "Expires today" : daysRemaining + " days left";
+  async function signOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      const response = await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: "{}"
+      });
+      if (!response.ok) throw new Error("Could not sign out. Please try again.");
+      window.dispatchEvent(new Event("situla:auth-change"));
+      router.replace("/new");
+    } catch (requestError) {
+      setError(requestError.message || "Could not sign out.");
+      setSigningOut(false);
+    }
+  }
 
-  if (accountLoading) {
+  if (loading) {
     return (
       <main className="account-page profile-page">
         <AccountPageTopbar profile />
@@ -500,28 +386,13 @@ export function ProfilePage() {
     return (
       <main className="account-page profile-page">
         <AccountPageTopbar profile />
-        <section className="profile-signed-out" role={accountLoadError ? "alert" : undefined}>
+        <section className="profile-signed-out" role={error ? "alert" : undefined}>
           <span className="profile-empty-icon"><LockKeyhole size={25} /></span>
-          {accountLoadError ? (
-            <>
-              <span className="account-eyebrow">PROFILE UNAVAILABLE</span>
-              <h1>Your profile could not load.</h1>
-              <p>{accountLoadError}</p>
-              <button type="button" className="account-primary-button" onClick={() => {
-                setAccountLoading(true);
-                setAccountRetryVersion((version) => version + 1);
-              }}>
-                Try again <ArrowRight size={16} />
-              </button>
-            </>
-          ) : (
-            <>
-              <span className="account-eyebrow">MEMBER ACCESS REQUIRED</span>
-              <h1>Your profile is waiting.</h1>
-              <p>Sign in to view your account and membership details.</p>
-              <Link href="/login" className="account-primary-button"><LogIn size={17} /> Go to login <ArrowRight size={16} /></Link>
-            </>
-          )}
+          <span className="account-eyebrow">SITULA ACCOUNT</span>
+          <h1>{error ? "Profile unavailable" : "Sign in to your account"}</h1>
+          <p>{error || "Sign in to sync your saved titles and watch history. Guests can still browse and watch with full access."}</p>
+          {error && <button type="button" onClick={() => window.location.reload()}>Retry</button>}
+          <Link href="/new/login" className="profile-view-plans"><LogIn size={15} /> Sign in</Link>
         </section>
       </main>
     );
@@ -530,114 +401,42 @@ export function ProfilePage() {
   return (
     <main className="account-page profile-page">
       <AccountPageTopbar profile />
-      <div className="profile-content">
-        <div className="profile-page-heading">
-          <div><span className="account-eyebrow">YOUR SITULA ACCOUNT</span><h1>Profile & membership</h1><p>Account identity, access and Premium plan status.</p></div>
-          <span className="profile-preview-pill"><Eye size={13} /> {account.planId === "premium" ? "PREMIUM MEMBER" : "FREE MEMBER"}</span>
-        </div>
-
-        <section className="profile-overview-panel">
-          <div className="profile-identity">
-            <div className="profile-avatar-large">{account.initials}<span><Check size={13} /></span></div>
-            <div className="profile-identity-copy">
-              <span className="profile-overline">SITULA MEMBER</span>
-              <h2>{account.name} {membershipActive && <BadgeCheck size={21} aria-label="Verified Premium member" />}</h2>
+      <div className="profile-page-content">
+        <header className="profile-page-heading">
+          <span className="account-eyebrow">YOUR SITULA ACCOUNT</span>
+          <h1>Profile</h1>
+          <p>Account details and access settings.</p>
+        </header>
+        <section className="profile-membership-card">
+          <div className="profile-card-topline">
+            <div className="profile-card-plan-icon"><ShieldCheck size={21} /></div>
+            <span className="profile-plan-active"><i /> FULL ACCESS</span>
+          </div>
+          <div className="profile-plan-heading">
+            <div>
+              <span className="profile-overline">ACCOUNT HOLDER</span>
+              <h2>{account.name || account.displayName || "Situla member"}</h2>
               <p>{account.email}</p>
-              <div className="profile-identity-badges">
-                <span className="profile-verified-badge">{membershipActive ? <><BadgeCheck size={13} /> Premium Verified</> : "Free member"}</span>
-                <span className="profile-active-badge"><i /> Account active</span>
-              </div>
+            </div>
+            <div className="profile-plan-price">
+              <strong>Unlimited</strong>
+              <small>No plan or subscription required</small>
             </div>
           </div>
-          <div className="profile-account-health">
-            <span>ACCOUNT STATUS</span>
-            <strong><i /> {account.status === 'active' ? 'Active' : 'Suspended'}</strong>
-            <small>Good standing · Server account</small>
+          <div className="profile-benefit-grid">
+            <div className="profile-benefit-item"><span><Film size={17} /></span><strong>Full catalogue</strong><small>Movies, TV, Anime and Cartoons</small></div>
+            <div className="profile-benefit-item"><span><Clock3 size={17} /></span><strong>No watch quota</strong><small>No cooldown timers</small></div>
+            <div className="profile-benefit-item"><span><ShieldCheck size={17} /></span><strong>Kids Mode</strong><small>Family-safe catalogue filter</small></div>
+          </div>
+          {error && <p className="profile-action-notice" role="alert">{error}</p>}
+          <div className="profile-purchase-row">
+            <Link href="/new/settings" className="profile-upgrade-trigger"><Sparkles size={17} /> Settings <ArrowRight size={16} /></Link>
+            <button type="button" className="profile-purchased-button" onClick={signOut} disabled={signingOut}>
+              {signingOut ? "Signing out…" : "Sign out"}
+            </button>
           </div>
         </section>
-
-        <div className="profile-main-grid">
-          <div className="profile-primary-column">
-            <section className="profile-membership-card">
-              <div className="profile-card-topline">
-                <div className="profile-card-plan-icon"><Crown size={21} /></div>
-                <span className="profile-plan-active"><i /> {membershipActive ? "ACTIVE MEMBERSHIP" : account.planId === "free" ? "ACTIVE FREE PLAN" : "MEMBERSHIP EXPIRED"}</span>
-              </div>
-              <div className="profile-plan-heading">
-                <div><span className="profile-overline">YOUR CURRENT PLAN</span><h2>{account.planId === "premium" ? "Premium" : "Free"}</h2><p>{account.planId === "premium" ? "More room for every story." : "Your Situla account is active."}</p></div>
-                <div className="profile-plan-price"><strong>{activeBilling ? "₹" + activeBilling.monthlyPrice.toLocaleString("en-IN") : membershipActive && customGrantMonths ? "Admin grant" : "Free"}</strong>{activeBilling && <span>/ month</span>}<small>{activeBilling?.billingLabel || (membershipActive && customGrantMonths ? customGrantMonths + "-month administrator grant" : "No subscription")}</small></div>
-              </div>
-              <div className="profile-purchase-row">
-                {membershipActive ? (
-                  <button type="button" className="profile-purchased-button" disabled><CheckCircle2 size={17} /> Premium · Active <Sparkles size={15} /></button>
-                ) : (
-                  <button type="button" className="profile-upgrade-trigger" onClick={() => setUpgradeModalOpen(true)}>
-                    <Crown size={17} /> Upgrade to Premium <ArrowRight size={16} />
-                  </button>
-                )}
-                <span className="profile-purchase-caption"><LockKeyhole size={12} /> Verified by the Situla server</span>
-              </div>
-              <div className="profile-membership-progress">
-                <div className="profile-progress-heading"><span>MEMBERSHIP PERIOD</span><strong>{Math.round(elapsedPercent)}% elapsed</strong></div>
-                <div className="profile-progress-track"><span style={{ transform: "scaleX(" + elapsedPercent / 100 + ")" }} /></div>
-                <div className="profile-progress-labels"><span>Started {formatAccountDate(startedAt)}</span><span>{expiresAt ? formatAccountDate(expiresAt) : 'No expiry'}</span></div>
-              </div>
-              <div className="profile-plan-stats">
-                <div><CalendarDays size={16} /><span><small>ACTIVE FOR</small><strong>{activeLabel}</strong></span></div>
-                <div><Clock3 size={16} /><span><small>EXPIRY STATUS</small><strong>{expiryLabel}</strong></span></div>
-                <div><CreditCard size={16} /><span><small>BILLING CYCLE</small><strong>{activeBilling?.label || (membershipActive && customGrantMonths ? customGrantMonths + " months · Admin grant" : 'Free')}</strong></span></div>
-              </div>
-              {renewalAvailable ? (
-                <div className="profile-renewal-panel">
-                  <span className="profile-renewal-icon"><Sparkles size={17} /></span>
-                  <span className="profile-renewal-copy"><strong>{membershipActive ? "Your renewal window is open" : "Renew Premium to restore access"}</strong><small>{membershipActive ? "Renew before " + formatAccountDate(expiresAt) + " to keep your membership going." : "Your previous membership period has ended."}</small></span>
-                  <button type="button" onClick={() => setRenewalNotice("Payment checkout is not connected. Premium renewal will remain unavailable until payments are enabled.")}>Renew plan <ArrowRight size={15} /></button>
-                </div>
-              ) : (
-                <div className="profile-renewal-locked"><LockKeyhole size={15} /><span>{membershipActive ? "Renewal opens " + Math.max(0, (daysRemaining || 0) - 21) + " days from now, within 21 days of expiry." : "No renewal is required for the Free plan. Payment checkout is not connected."}</span></div>
-              )}
-              {renewalNotice && <p className="profile-action-notice" role="status">{renewalNotice}</p>}
-            </section>
-
-            <section className="profile-benefits-card">
-              <div className="profile-section-heading"><div><span className="account-eyebrow">WHAT YOU GET</span><h2>Premium benefits</h2></div><span className="profile-benefit-count">05 BENEFITS</span></div>
-              <div className="profile-benefit-grid">
-                <div className="profile-benefit-item"><span><Clock3 size={17} /></span><strong>{membershipActive && activeBilling ? activeBilling.allowance : "3 hours"} watch allowance</strong><small>Per membership cycle</small></div>
-                <div className="profile-benefit-item"><span><LockKeyhole size={17} /></span><strong>{membershipActive && activeBilling ? activeBilling.cooldown : "1 hour"} cooldown</strong><small>Between watch sessions</small></div>
-                <div className="profile-benefit-item"><span><BadgeCheck size={17} /></span><strong>{membershipActive ? "Verified badge" : "Free member access"}</strong><small>{membershipActive ? "Premium member identity" : "Registered Free account"}</small></div>
-                <div className="profile-benefit-item"><span><Sparkles size={17} /></span><strong>Early movie updates</strong><small>Upcoming titles and release info</small></div>
-                <div className="profile-benefit-item is-planned"><span><Film size={17} /></span><strong>Premium movie playback</strong><small>Payment not connected</small></div>
-              </div>
-              <Link href="/plans" className="profile-view-plans">Compare all plans <ArrowRight size={15} /></Link>
-            </section>
-          </div>
-
-          <aside className="profile-secondary-column">
-            <section className="profile-details-card">
-              <div className="profile-section-heading"><div><span className="account-eyebrow">ACCOUNT IDENTITY</span><h2>Personal details</h2></div><Fingerprint size={19} /></div>
-              <p className="profile-locked-intro">Account details are managed securely by Situla.</p>
-              <div className="profile-readonly-list">
-                <ReadonlyAccountField icon={UserRound} label="Display name" value={account.name} />
-                <ReadonlyAccountField icon={Mail} label="Email address" value={account.email} />
-                <ReadonlyAccountField icon={Fingerprint} label="Sign-in method" value={account.loginMethod} />
-                <ReadonlyAccountField icon={Globe2} label="Profile avatar" value={account.initials + " account avatar"} />
-              </div>
-              <div className="profile-security-note"><ShieldCheck size={16} /><span><strong>Account identity protected</strong><small>Profile identity and sign-in details are protected by your server session.</small></span></div>
-            </section>
-
-            <section className="profile-access-card">
-              <div className="profile-section-heading"><div><span className="account-eyebrow">ACCESS SNAPSHOT</span><h2>Your access</h2></div><Tv size={19} /></div>
-              <div className="profile-access-row"><span>Plan status</span><strong className={membershipActive ? "is-active" : "is-expired"}>{membershipActive ? "Active" : "Free"}</strong></div>
-              <div className="profile-access-row"><span>Account status</span><strong className="is-active">Active</strong></div>
-              <div className="profile-access-row"><span>Current plan</span><strong>{account.planId === "premium" ? "Premium" : "Free"}</strong></div>
-              <div className="profile-access-row"><span>Watch access</span><strong>{!access ? "Checking" : access.cooldownRemainingSeconds > 0 ? "Cooldown · " + formatAccessDuration(access.cooldownRemainingSeconds) : access.remainingSeconds === null ? "Unlimited" : formatAccessDuration(access.remainingSeconds) + " left"}</strong></div>
-              <div className="profile-access-row"><span>Smart TV browser</span><strong>Web access</strong></div>
-              <p className="profile-access-footnote">Membership and watch allowance are verified by the server.</p>            </section>
-          </aside>
-        </div>
       </div>
-      <p className="account-page-caption">SITULA ACCOUNT EXPERIENCE <span>·</span> SERVER-VERIFIED SESSION</p>
-      {upgradeModalOpen && !membershipActive && <PremiumUpgradeModal onClose={() => setUpgradeModalOpen(false)} />}
     </main>
   );
 }
