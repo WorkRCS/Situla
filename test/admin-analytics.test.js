@@ -4,7 +4,7 @@ import {
   encryptSensitiveIp, decryptSensitiveIp, parseUserAgent,
   escapeSearchPattern, activityTotals
 } from "../src/admin-analytics.js";
-import { getWatchPolicy } from "../src/membership-policy.js";
+import { getAccessPolicy } from "../src/access-policy.js";
 
 test("IP values are encrypted and can only be decrypted with the application secret", () => {
   const previous = process.env.AUTH_SECRET;
