@@ -13,7 +13,7 @@ export const metadata = {
     default: "Situla — Discover & Watch",
     template: "%s | Situla"
   },
-  description: "Discover movies, TV series, and anime on Situla.",
+  description: "Discover movies, TV series, anime, and cartoons on Situla.",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Situla" },
   icons: { icon: "/icon.svg", shortcut: "/icon.svg" },
