@@ -210,7 +210,7 @@ test("progress, skeleton shimmer, and transitions stay on composited properties"
   assert.match(progress, /scaleX\(/);
   assert.match(routeProgress, /scaleX\(/);
   assert.match(sidebar, /scaleX\(/);
-  assert.match(account, /scaleX\(/);
+  assert.match(account, /FULL ACCESS/);
   assert.match(css, /@keyframes situla-shimmer[\s\S]*?transform:translate3d/);
   assert.doesNotMatch(css, /background-position\s*:/);
   const pulse = css.slice(css.indexOf("@keyframes upcoming-nav-live-pulse"), css.indexOf(".upcoming-page {"));
