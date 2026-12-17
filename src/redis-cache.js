@@ -67,41 +67,35 @@ export function getCatalogCachePolicy(method, requestUrl) {
 
   const path = url.pathname;
   const random = url.searchParams.get('random') === 'true';
-  const hasQuery = Boolean(String(url.searchParams.get('q') || '').trim());
-  const hasYear = Number(url.searchParams.get('year') || 0) > 0;
 
   // Search filter metadata is read repeatedly but changes only when the catalogue is refreshed.
   // Keep it in the same bounded cache as catalogue reads to avoid repeated distinct() scans.
-  if (path === '/api/search/filters') return { ttl: 300, premiumAware: false, kind: 'search-filters' };
-  if (path === '/api/cartoons/search/filters') return { ttl: 300, premiumAware: false, kind: 'cartoon-search-filters' };
+  if (path === '/api/search/filters') return { ttl: 300, kind: 'search-filters' };
+  if (path === '/api/cartoons/search/filters') return { ttl: 300, kind: 'cartoon-search-filters' };
 
-  if (path === '/api/movies/discover') return { ttl: 90, premiumAware: true, kind: 'movie-discovery' };
-  if (path === '/api/cartoons/home') return { ttl: 60, premiumAware: false, kind: 'cartoon-home' };
-  if (path === '/api/cartoons/catalog') return { ttl: url.searchParams.get('sort') === 'random' ? 20 : 45, premiumAware: false, kind: 'cartoon-catalog' };
-  if (path === '/api/cartoons/movies') return { ttl: url.searchParams.get('sort') === 'random' ? 20 : 45, premiumAware: false, kind: 'cartoon-movies' };
-  if (path === '/api/cartoons/series') return { ttl: url.searchParams.get('sort') === 'random' ? 20 : 45, premiumAware: false, kind: 'cartoon-series' };
-  if (path === '/api/cartoons/search') return { ttl: 15, premiumAware: false, kind: 'cartoon-search' };
-  if (/^\/api\/cartoons\/movies\/[0-9]{1,12}$/.test(path)) return { ttl: 300, premiumAware: false, kind: 'cartoon-movie-detail' };
-  if (/^\/api\/cartoons\/series\/[0-9]{1,12}\/seasons\/[0-9]{1,4}$/.test(path)) return { ttl: 300, premiumAware: false, kind: 'cartoon-season-detail' };
-  if (/^\/api\/cartoons\/series\/[0-9]{1,12}$/.test(path)) return { ttl: 300, premiumAware: false, kind: 'cartoon-series-detail' };
-  if (path === '/api/movies') return { ttl: random ? 25 : 60, premiumAware: !hasQuery && !hasYear, kind: 'movie-list' };
-  if (path === '/api/tv') return { ttl: random ? 25 : 60, premiumAware: !hasQuery, kind: 'tv-list' };
-  if (path === '/api/anime') return { ttl: random ? 25 : 60, premiumAware: !hasQuery, kind: 'anime-list' };
-  if (path === '/api/search') return { ttl: 20, premiumAware: false, kind: 'global-search' };
-  if (path === '/api/movies/suggestions') return { ttl: 30, premiumAware: false, kind: 'movie-suggestions' };
-  if (/^\/api\/movies\/tt[0-9]{5,12}$/i.test(path)) return { ttl: 300, premiumAware: false, kind: 'movie-detail' };
-  if (/^\/api\/tv\/[0-9]{1,12}\/seasons\/[0-9]{1,4}$/.test(path)) return { ttl: 300, premiumAware: false, kind: 'tv-season-detail' };
-  if (/^\/api\/tv\/[0-9]{1,12}$/.test(path)) return { ttl: 300, premiumAware: false, kind: 'tv-detail' };
-  if (/^\/api\/anime\/[0-9]{1,12}$/.test(path)) return { ttl: 300, premiumAware: false, kind: 'anime-detail' };
+  if (path === '/api/movies/discover') return { ttl: 90, kind: 'movie-discovery' };
+  if (path === '/api/cartoons/home') return { ttl: 60, kind: 'cartoon-home' };
+  if (path === '/api/cartoons/catalog') return { ttl: url.searchParams.get('sort') === 'random' ? 20 : 45, kind: 'cartoon-catalog' };
+  if (path === '/api/cartoons/movies') return { ttl: url.searchParams.get('sort') === 'random' ? 20 : 45, kind: 'cartoon-movies' };
+  if (path === '/api/cartoons/series') return { ttl: url.searchParams.get('sort') === 'random' ? 20 : 45, kind: 'cartoon-series' };
+  if (path === '/api/cartoons/search') return { ttl: 15, kind: 'cartoon-search' };
+  if (/^\/api\/cartoons\/movies\/[0-9]{1,12}$/.test(path)) return { ttl: 300, kind: 'cartoon-movie-detail' };
+  if (/^\/api\/cartoons\/series\/[0-9]{1,12}\/seasons\/[0-9]{1,4}$/.test(path)) return { ttl: 300, kind: 'cartoon-season-detail' };
+  if (/^\/api\/cartoons\/series\/[0-9]{1,12}$/.test(path)) return { ttl: 300, kind: 'cartoon-series-detail' };
+  if (path === '/api/movies') return { ttl: random ? 25 : 60, kind: 'movie-list' };
+  if (path === '/api/tv') return { ttl: random ? 25 : 60, kind: 'tv-list' };
+  if (path === '/api/anime') return { ttl: random ? 25 : 60, kind: 'anime-list' };
+  if (path === '/api/search') return { ttl: 20, kind: 'global-search' };
+  if (path === '/api/movies/suggestions') return { ttl: 30, kind: 'movie-suggestions' };
+  if (/^\/api\/movies\/tt[0-9]{5,12}$/i.test(path)) return { ttl: 300, kind: 'movie-detail' };
+  if (/^\/api\/tv\/[0-9]{1,12}\/seasons\/[0-9]{1,4}$/.test(path)) return { ttl: 300, kind: 'tv-season-detail' };
+  if (/^\/api\/tv\/[0-9]{1,12}$/.test(path)) return { ttl: 300, kind: 'tv-detail' };
+  if (/^\/api\/anime\/[0-9]{1,12}$/.test(path)) return { ttl: 300, kind: 'anime-detail' };
   return null;
 }
 
-export function buildCatalogCacheKey(requestUrl, variant = 'public', namespace = CACHE_NAMESPACE) {
+export function buildCatalogCacheKey(requestUrl, namespace = CACHE_NAMESPACE) {
   const url = new URL(requestUrl, 'http://localhost');
-  if (variant === 'premium') {
-    url.searchParams.delete('random');
-    url.searchParams.delete('exclude');
-  }
   const cartoonHome = url.pathname === '/api/cartoons/home';
   const firstRandomCartoonPage = [
     '/api/cartoons/catalog', '/api/cartoons/movies', '/api/cartoons/series'
@@ -110,7 +104,7 @@ export function buildCatalogCacheKey(requestUrl, variant = 'public', namespace =
     Number(url.searchParams.get('page') || 1) === 1;
   if (cartoonHome || firstRandomCartoonPage) url.searchParams.delete('seed');
   url.searchParams.sort();
-  const canonical = url.pathname + url.search + '|variant=' + String(variant || 'public');
+  const canonical = url.pathname + url.search;
   const digest = createHash('sha256').update(canonical).digest('hex');
   return namespace + ':' + digest;
 }
@@ -143,7 +137,6 @@ function normalizeCacheEntry(value, now) {
 
 export function createCatalogResponseCache({
   getRedis = getRedisClient,
-  getVariant = async () => 'public',
   maxCacheBytes = DEFAULT_MAX_CACHE_BYTES
 } = {}) {
   const memoryCache = new Map();
@@ -243,18 +236,8 @@ export function createCatalogResponseCache({
       }
     }
 
-    let variant = 'public';
-    if (policy.premiumAware) {
-      try {
-        variant = String(await getVariant(c, policy) || 'standard');
-      } catch {
-        // Unknown entitlement must never receive Premium feed data.
-        variant = 'standard';
-      }
-    }
-
-    const key = buildCatalogCacheKey(c.req.url, policy.premiumAware ? variant : 'public');
-    const cacheTtlSeconds = variant === 'premium' ? Math.min(policy.ttl, 10) : policy.ttl;
+    const key = buildCatalogCacheKey(c.req.url);
+    const cacheTtlSeconds = policy.ttl;
     const now = Date.now();
     let staleCandidate = readMemory(key, now);
 
