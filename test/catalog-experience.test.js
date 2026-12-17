@@ -34,16 +34,16 @@ test("the unified title detail handles all five media types and episode selectio
   assert.match(detail, /\/new\/player\//);
 });
 
-test("shared series and cartoon players can retry failed metadata or playback", async () => {
+test("shared series and cartoon players retain access checks without custom player UI", async () => {
   const [series, cartoons] = await Promise.all([
     read("../app/components/media-player.jsx"),
     read("../app/components/cartoon-media-player.jsx")
   ]);
   for (const player of [series, cartoons]) {
-    assert.match(player, /playbackRetryVersion/);
-    assert.match(player, /Try again/);
     assert.match(player, /AbortController/);
     assert.match(player, /VIDLY_PLAYBACK_ORIGIN/);
+    assert.match(player, /src=\{playerUrl \|\| "about:blank"\}/);
+    assert.doesNotMatch(player, /Try again|<button|player-message|WatchPlayerNavigation/);
   }
 });
 

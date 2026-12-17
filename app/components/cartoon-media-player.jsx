@@ -59,8 +59,6 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
   const [playbackReady, setPlaybackReady] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState("");
-  const [retryVersion, setRetryVersion] = useState(0);
-  const [playbackRetryVersion, setPlaybackRetryVersion] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
 
@@ -118,7 +116,7 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
     }
     loadMetadata();
     return () => controller.abort();
-  }, [isMovie, tmdbId, seasonNumber, episodeNumber, historyKey, retryVersion]);
+  }, [isMovie, tmdbId, seasonNumber, episodeNumber, historyKey]);
 
   useEffect(() => {
     if (!playbackReady || !iframeUrl) return undefined;
@@ -156,7 +154,7 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
         if (sessionRef.current === createdSession) sessionRef.current = "";
       }
     };
-  }, [playbackReady, iframeUrl, mediaType, isMovie, tmdbId, seasonNumber, episodeNumber, playbackRetryVersion]);
+  }, [playbackReady, iframeUrl, mediaType, isMovie, tmdbId, seasonNumber, episodeNumber]);
 
   const sendHeartbeat = useCallback(async (isPlaying) => {
     const activeSession = sessionRef.current;

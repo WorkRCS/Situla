@@ -23,8 +23,6 @@ export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode
   const [startAt, setStartAt] = useState(0);
   const [playbackSessionId, setPlaybackSessionId] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [retryVersion, setRetryVersion] = useState(0);
-  const [playbackRetryVersion, setPlaybackRetryVersion] = useState(0);
   const iframeRef = useRef(null);
   const lastWrite = useRef(0);
   const lastPlayerDuration = useRef(0);
@@ -135,7 +133,7 @@ export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode
       });
 
     return () => controller.abort();
-  }, [kind, tmdbId, malId, season, episode, tvRoute?.tmdbId, animeRoute?.malId, animeRoute?.episode, animeRoute?.audio, mediaKey, retryVersion]);
+  }, [kind, tmdbId, malId, season, episode, tvRoute?.tmdbId, animeRoute?.malId, animeRoute?.episode, animeRoute?.audio, mediaKey]);
 
   useEffect(() => {
     try {
@@ -186,7 +184,7 @@ export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode
         sendPlaybackHeartbeat(false, true);
       }
     };
-  }, [mediaKey, verifiedMediaKey, kind, tvRoute?.tmdbId, tvRoute?.season, tvRoute?.episode, animeRoute?.malId, animeRoute?.episode, animeRoute?.audio, playbackRetryVersion]);
+  }, [mediaKey, verifiedMediaKey, kind, tvRoute?.tmdbId, tvRoute?.season, tvRoute?.episode, animeRoute?.malId, animeRoute?.episode, animeRoute?.audio]);
 
   useEffect(() => {
     if (!playbackSessionId) return undefined;
