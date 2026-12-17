@@ -39,7 +39,8 @@ test("responsive layouts and image shelves support phones, tablets, reduced moti
   assert.match(css, /@media \(min-width: 768px\)/);
   assert.match(css, /prefers-reduced-motion/);
   assert.match(css, /safe-area-inset-bottom/);
-  assert.match(css, /content-visibility/);
+  assert.match(css, /\.new-shelf-track/);
+  assert.match(css, /overflow-x: auto/);
 });
 
 test("shared playback routes use one Vidly iframe and compact page controls", async () => {

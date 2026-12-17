@@ -27,7 +27,7 @@ test("the unified app owns responsive header, shelves and catalogue grid", async
   assert.match(css, /\.new-media-card/);
   assert.match(css, /\.new-shelf-track/);
   assert.match(css, /@media \(max-width: 767px\)/);
-  assert.match(css, /@media \\(min-width: 768px\\) and \\(max-width: 1100px\\)/);
+  assert.ok(css.includes("@media (min-width: 768px) and (max-width: 1100px)"));
 });
 
 test("the new design supports reduced motion and safe-area insets", async () => {
