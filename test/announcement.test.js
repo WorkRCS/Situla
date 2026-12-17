@@ -135,5 +135,3 @@ test('movie and TV poster cards invoke native share with canonical links and pos
   assert.match(detailRoute, /NewTitleDetail/);
   assert.match(playerRoute, /redirect\("\/new\/player\/movie\//);
 });
-
-});

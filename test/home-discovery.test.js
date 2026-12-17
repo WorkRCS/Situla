@@ -151,8 +151,6 @@ test("the active /new hero, cards and detail routes use canonical direct /new UR
   assert.match(animeRoute, /redirect\("\/new\/title\/anime\//);
 });
 
-});
-
 
 test("home discovery reserves only lead spotlights so later shelves still have room", () => {
   const movies = Array.from({ length: 18 }, (_, index) => ({ imdbId: "tt" + String(7100000 + index), title: "Movie " + index, popularity: 100 - index }));
