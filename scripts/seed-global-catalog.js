@@ -669,21 +669,6 @@ function mapTvSeries(details, candidate, seasons) {
   };
 }
 
-const ANILIST_QUERY = [
-  "query($page:Int!,$year:Int!,$genres:[String!],$formats:[MediaFormat!]){",
-  "Page(page:$page,perPage:50){",
-  "media(type:ANIME,seasonYear:$year,format_in:$formats,genre_in:$genres,",
-  "genre_not_in:[\"Hentai\",\"Ecchi\",\"War\",\"Politics\"],isAdult:false,",
-  "sort:[POPULARITY_DESC,SCORE_DESC]){",
-  "id idMal title{romaji english native} description(asHtml:false)",
-  "startDate{year month day} season seasonYear episodes duration averageScore",
-  "popularity trending favourites status format source countryOfOrigin",
-  "coverImage{large extraLarge} bannerImage genres",
-  "tags{name rank isAdult} studios{nodes{name}} trailer{site id} siteUrl",
-  "nextAiringEpisode{episode airingAt}",
-  "}}}}"
-].join(" ");
-
 async function discoverAnime() {
   const candidates = new Map();
   for (let year = GLOBAL_CATALOG_YEAR_START; year <= GLOBAL_CATALOG_YEAR_END; year += 1) {
@@ -914,6 +899,7 @@ async function processMovieCandidates(candidates, context) {
       try {
         const details = await loadMovieDetails(candidate);
         if (!details) continue;
+        if (isJapaneseAnimation(details, genreNames(details))) continue;
         const cartoon = mapCartoonMovie(details, candidate);
         if (cartoon) {
           if (remaining(context, "cartoonMovies")) {
@@ -940,7 +926,7 @@ async function processTvCandidates(candidates, context) {
       try {
         const details = await loadTvDetails(candidate);
         if (!details) continue;
-        const seasons = (await loadTvSeasons(details)).filter((season) => season.episodes.length > 0);
+        const seasons = (await loadTvSeasons(details)).filter((season) => season && season.episodes.length > 0);
         const mapped = mapTvSeries(details, candidate, seasons);
         if (!mapped) continue;
         if (mapped.kind === "cartoonSeries") {
