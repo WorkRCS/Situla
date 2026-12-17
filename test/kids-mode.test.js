@@ -15,6 +15,8 @@ test("Kids Mode has one password-free icon-only red/green switch", async () => {
   assert.ok(app.includes('role="switch"'));
   assert.ok(app.includes('aria-checked={kidsMode}'));
   assert.ok(app.includes('aria-label="Kids Mode"'));
+  assert.ok(app.includes("new-kids-switch-track"));
+  assert.ok(app.includes("new-kids-switch-label"));
   assert.ok(app.includes("onClick={() => changeKidsMode(!kidsMode)}"));
   assert.ok(!app.includes("Only approved cartoon content"));
   assert.ok(!app.includes("header-kids-mode-copy"));
@@ -337,7 +339,9 @@ test("the active responsive app keeps Kids Mode visible and share controls on ev
   assert.ok(app.includes('className="new-media-share"'));
   assert.ok(app.includes("Share2 size={15}"));
   assert.ok(app.includes("onShare={shareItem}"));
-  assert.ok(app.includes('navigator.share({ title, text: shareText, url })'));
+  assert.ok(app.includes("navigator.share(data)"));
+  assert.ok(app.includes("const data = { title, text: shareText, url }"));
+  assert.ok(app.includes("const fileData = { files: [file], title, text: shareText, url }"));
   assert.ok(app.includes('kind.replaceAll("_", " ").toUpperCase() + " · ID: "'));
   assert.ok(feed.includes('query.set("sort", "random")'));
   assert.ok(feed.includes('query.set("random", "true")'));
