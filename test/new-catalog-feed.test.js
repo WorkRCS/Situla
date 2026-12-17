@@ -20,27 +20,29 @@ test("catalog refresh prepends unseen titles, updates known titles and preserves
   assert.deepEqual(refreshed.map((item) => item.imdbId || item.tmdbId), ["tt0000003", "tt0000001", 2]);
 });
 
-test("the home feed requests a balanced 16-title page across five catalogues", () => {
+test("the home feed requests five titles across five catalogues", () => {
   const sources = getNewCatalogSources("home", false, 1);
   assert.equal(sources.length, 5);
-  assert.equal(sources.reduce((sum, item) => sum + item.limit, 0), 16);
+  assert.equal(sources.reduce((sum, item) => sum + item.limit, 0), 5);
+  assert.deepEqual(sources.map((item) => item.limit), [1, 1, 1, 1, 1]);
   assert.deepEqual(sources.map((item) => item.kind), ["movie", "tv", "anime", "cartoon_movie", "cartoon_tv"]);
 });
 
 test("Kids Mode limits every feed to approved cartoon catalogues", () => {
   const sources = getNewCatalogSources("home", true, 2);
   assert.deepEqual(sources.map((item) => item.kind), ["cartoon_movie", "cartoon_tv"]);
+  assert.equal(sources.reduce((sum, item) => sum + item.limit, 0), 5);
   assert.ok(sources.every((item) => item.path.includes("page=2")));
 });
 
-test("single-category pages request a complete four-by-four batch", () => {
+test("single-category pages request five titles at a time", () => {
   for (const view of ["movies", "tv", "anime"]) {
     const [catalogSource] = getNewCatalogSources(view, false, 1);
-    assert.equal(catalogSource.limit, 16);
+    assert.equal(catalogSource.limit, 5);
   }
 });
 
-test("the first homepage batch contains sixteen titles when all sources respond", async () => {
+test("the first homepage batch contains five titles when all sources respond", async () => {
   const batch = await fetchNewCatalogBatch({
     view: "home",
     kidsMode: false,
@@ -54,7 +56,7 @@ test("the first homepage batch contains sixteen titles when all sources respond"
       }));
     }
   });
-  assert.equal(batch.items.length, 16);
+  assert.equal(batch.items.length, 5);
   assert.equal(batch.failedSources, 0);
   assert.equal(batch.hasMore, false);
 });
@@ -90,7 +92,7 @@ test("one unavailable category does not hide successful catalogue results", asyn
       }));
     }
   });
-  assert.equal(batch.items.length, 12);
+  assert.equal(batch.items.length, 4);
   assert.equal(batch.failedSources, 1);
   assert.equal(batch.hasMore, true);
   assert.ok(batch.errors[0].includes("Anime is temporarily unavailable."));
@@ -217,9 +219,26 @@ test("catalogue sources publish partial results as each API request finishes", a
   });
   assert.equal(published.length, 5);
   assert.ok(published[0].sourceIndex > 0, "fast category responses should publish before the delayed Movie API");
-  assert.equal(batch.items.length, 16);
+  assert.equal(batch.items.length, 5);
   assert.equal(batch.hasMore, true);
 });
 
 
 
+
+
+test("every catalogue view loads exactly five records per page in both normal and Kids Mode", () => {
+  const views = ["home", "movies", "tv", "anime", "cartoons"];
+  for (const kidsMode of [false, true]) {
+    for (const view of views) {
+      for (const page of [1, 2]) {
+        const sources = getNewCatalogSources(view, kidsMode, page, "five-at-a-time");
+        assert.equal(
+          sources.reduce((sum, item) => sum + item.limit, 0),
+          5,
+          view + " page " + page + " (Kids Mode " + kidsMode + ") should request five records"
+        );
+      }
+    }
+  }
+});

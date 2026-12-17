@@ -2985,3 +2985,22 @@
     margin-bottom: 12px;
   }
 }
+
+
+/* Lower GPU cost on mobile: preserve the crystal palette without large blur passes. */
+@media (max-width: 767px) {
+  .new-header {
+    -webkit-backdrop-filter: blur(12px) saturate(125%);
+    backdrop-filter: blur(12px) saturate(125%);
+  }
+  .new-bottom-dock {
+    -webkit-backdrop-filter: blur(12px) saturate(130%);
+    backdrop-filter: blur(12px) saturate(130%);
+    box-shadow: 0 10px 26px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.14);
+  }
+  .new-media-card,
+  .new-media-art {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}

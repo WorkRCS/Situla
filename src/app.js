@@ -425,7 +425,7 @@ export function pageOptions(c, defaultLimit = 10, maxLimit = 10) {
 }
 
 async function sampleRandomCatalog(Model, filter, limit, projection = [], fallbackFilter = null) {
-  const sampleSize = Math.max(1, Math.min(Number(limit) || 1, 1200));
+  const sampleSize = Math.max(1, Math.min(Math.max(1, Number(limit) || 1) * 3, 1200));
   const sampleFirst = (match) => {
     // MongoDB text search requires its $match to be the first aggregation stage.
     const pipeline = match?.$text ? [{ $match: match }] : [];

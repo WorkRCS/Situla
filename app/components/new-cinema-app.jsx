@@ -321,7 +321,7 @@ function Shelf({ title, eyebrow, items, kind, onOpen, saved, onToggleSaved, onSh
 }
 
 function CatalogSkeletonGrid() {
-  return <div className="new-catalog-grid" aria-hidden="true">{Array.from({ length: 16 }, (_, index) => <div className="new-card-skeleton" key={index} />)}</div>;
+  return <div className="new-catalog-grid" aria-hidden="true">{Array.from({ length: 5 }, (_, index) => <div className="new-card-skeleton" key={index} />)}</div>;
 }
 
 function CatalogNotice({ message, onRetry }) {
@@ -719,7 +719,31 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
     feedAutoLoadArmedRef.current = true;
     try {
       const batch = await fetchNewCatalogBatch({
-        view, kidsMode, page: 1, refreshSeed, signal: controller.signal
+        view,
+        kidsMode,
+        page: 1,
+        refreshSeed,
+        signal: controller.signal,
+        onSourceResult: (result) => {
+          if (controller.signal.aborted || result.blockedByBrowser || result.blockedByKidsMode || !result.items.length) return;
+          setCatalogFeed((current) => mergeFreshCatalogItems(current, result.items));
+          setMovies((current) => mergeFreshCatalogItems(
+            current,
+            result.items.filter((item) => ["movie", "cartoon_movie"].includes(item._kind))
+          ));
+          setTv((current) => mergeFreshCatalogItems(
+            current,
+            result.items.filter((item) => ["tv", "cartoon_tv"].includes(item._kind))
+          ));
+          setAnime((current) => mergeFreshCatalogItems(
+            current,
+            result.items.filter((item) => item._kind === "anime")
+          ));
+          setCartoons((current) => mergeFreshCatalogItems(
+            current,
+            result.items.filter((item) => item._kind.startsWith("cartoon_"))
+          ));
+        }
       });
       if (controller.signal.aborted) return;
       if (batch.blockedByBrowser) {
@@ -878,7 +902,7 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
           break;
         }
       }
-    }, { rootMargin: "320px 0px" });
+    }, { rootMargin: "100px 0px" });
     observer.observe(sentinel);
     return () => observer.disconnect();
   }, [catalogHasMore, error, loadMoreCatalog, loading, view]);
@@ -900,7 +924,7 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
       async function runSearch() {
         try {
           const endpoint = kidsMode
-            ? "/api/cartoons/search?q=" + encodeURIComponent(search.trim()) + "&limit=16"
+            ? "/api/cartoons/search?q=" + encodeURIComponent(search.trim()) + "&limit=5"
             : "/api/search?q=" + encodeURIComponent(search.trim()) + "&limit=16";
           const response = await fetch(endpoint, {
             signal: controller.signal,

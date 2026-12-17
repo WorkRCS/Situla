@@ -9,7 +9,7 @@ function source(kind, path, limit, page, refreshSeed) {
   return { kind, path: path + "?" + query.toString(), limit };
 }
 
-function cartoonSources(page, movieLimit = 8, seriesLimit = 8, refreshSeed) {
+function cartoonSources(page, movieLimit = 3, seriesLimit = 2, refreshSeed) {
   return [
     source("cartoon_movie", "/api/cartoons/movies", movieLimit, page, refreshSeed),
     source("cartoon_tv", "/api/cartoons/series", seriesLimit, page, refreshSeed)
@@ -18,20 +18,20 @@ function cartoonSources(page, movieLimit = 8, seriesLimit = 8, refreshSeed) {
 
 export function getNewCatalogSources(view, kidsMode, page, refreshSeed) {
   if (view === "cartoons" || kidsMode) {
-    if (view === "movies") return [source("cartoon_movie", "/api/cartoons/movies", 16, page, refreshSeed)];
-    if (view === "tv") return [source("cartoon_tv", "/api/cartoons/series", 16, page, refreshSeed)];
-    if (view === "anime") return cartoonSources(page, 8, 8, refreshSeed);
+    if (view === "movies") return [source("cartoon_movie", "/api/cartoons/movies", 5, page, refreshSeed)];
+    if (view === "tv") return [source("cartoon_tv", "/api/cartoons/series", 5, page, refreshSeed)];
+    if (view === "anime") return cartoonSources(page, 3, 2, refreshSeed);
     return cartoonSources(page, 8, 8, refreshSeed);
   }
-  if (view === "movies") return [source("movie", "/api/movies", 16, page, refreshSeed)];
-  if (view === "tv") return [source("tv", "/api/tv", 16, page, refreshSeed)];
-  if (view === "anime") return [source("anime", "/api/anime", 16, page, refreshSeed)];
+  if (view === "movies") return [source("movie", "/api/movies", 5, page, refreshSeed)];
+  if (view === "tv") return [source("tv", "/api/tv", 5, page, refreshSeed)];
+  if (view === "anime") return [source("anime", "/api/anime", 5, page, refreshSeed)];
   if (view === "home") {
     return [
-      source("movie", "/api/movies", 4, page, refreshSeed),
-      source("tv", "/api/tv", 4, page, refreshSeed),
-      source("anime", "/api/anime", 4, page, refreshSeed),
-      ...cartoonSources(page, 2, 2, refreshSeed)
+      source("movie", "/api/movies", 1, page, refreshSeed),
+      source("tv", "/api/tv", 1, page, refreshSeed),
+      source("anime", "/api/anime", 1, page, refreshSeed),
+      ...cartoonSources(page, 1, 1, refreshSeed)
     ];
   }
   return [];

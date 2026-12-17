@@ -55,6 +55,11 @@ test("new cinema app has working search, Kids Mode, and resilient poster images"
   assert.match(css, /min-height: 44px/);
   assert.match(app, /onSourceResult/);
   assert.match(app, /partialCatalogSourcesRef/);
+  assert.match(app, /Array\.from\(\{ length: 5 \}/);
+  assert.match(app, /rootMargin: "100px 0px"/);
+  assert.match(app, /loading=\{eager \? "eager" : "lazy"\}/);
+  assert.match(app, /decoding="async"/);
+  assert.match(css, /backdrop-filter: blur\(12px\) saturate\(130%\)/);
   assert.match(app, /Some catalogues are unavailable; showing the titles that loaded/);
   assert.match(app, /Some catalogues could not load this page; available titles were kept/);
   assert.match(app, /onSourceResult/);

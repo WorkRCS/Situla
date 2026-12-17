@@ -9,6 +9,6 @@ test("random catalogue reads use a sample-first pipeline and retain small-catalo
   assert.match(source, /sampleRandomCatalog\(Movie, randomFilter/);
   assert.match(source, /sampleRandomCatalog\(TvSeries, randomFilter/);
   assert.match(source, /sampleRandomCatalog\(AnimeSeries, randomFilter/);
-  assert.match(source, /This slower path is only used for small catalogues/);
+  assert.match(source, /indexed-filter fallback is reserved for small catalogues/);
     assert.match(source, /MongoDB text search requires its/);
 });

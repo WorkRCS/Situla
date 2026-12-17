@@ -133,7 +133,9 @@ test("the unified Movies view refreshes random batches and paginates by unique I
   assert.match(app, /loadMoreCatalog/);
   assert.match(feed, /catalogItemKey/);
   assert.match(feed, /currentKeys\.has\(key\)/);
-  assert.match(api, /Movie\.aggregate\(\[\{ \$match: randomFilter \}, \{ \$sample: \{ size: limit \} \}\]\)/);
+  assert.match(api, /async function sampleRandomCatalog/);
+  assert.match(api, /sampleRandomCatalog\(Movie, randomFilter/);
+  assert.match(api, /\$sample: \{ size: sampleSize \}/);
   assert.match(api, /randomFilter\.imdbId = \{ \$nin: excludedIds, \$regex: IMDB_ID \}/);
 });
 
