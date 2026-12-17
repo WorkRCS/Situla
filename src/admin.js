@@ -295,7 +295,7 @@ router.get('/users/:userId', async (c) => {
     payments: payments.map((payment) => ({
       id: String(payment._id), provider: payment.provider, transactionRef: payment.transactionRef,
       status: payment.status, amountMinor: payment.amountMinor, currency: payment.currency,
-      billingCycle: payment.billingCycle, createdAt: payment.createdAt, paidAt: payment.paidAt
+      createdAt: payment.createdAt, paidAt: payment.paidAt
     })),
     authSessions: authSessions.map((session) => ({
       createdAt: session.createdAt, lastSeenAt: session.lastSeenAt, revokedAt: session.revokedAt
@@ -692,7 +692,7 @@ router.get('/sales', async (c) => {
   const page = clampPage(requestedPage, total, PAGE_SIZE);
   const [items, grouped] = await Promise.all([
     PaymentTransaction.find(filter).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * PAGE_SIZE).limit(PAGE_SIZE)
-      .select('userId email provider transactionRef status amountMinor currency planId billingCycle paidAt createdAt failureCode').lean(),
+      .select('userId email provider transactionRef status amountMinor currency paidAt createdAt failureCode').lean(),
     PaymentTransaction.aggregate([
       { $group: {
         _id: '$status', count: { $sum: 1 },
