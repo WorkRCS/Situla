@@ -1,6 +1,6 @@
 /**
- * Every visitor has the same playback access. Membership tiers and legacy
- * usage documents are intentionally not part of authorization.
+ * Every visitor has the same unlimited playback access. Authorization
+ * does not depend on account or subscription state.
  */
 export const UNLIMITED_ACCESS_POLICY = Object.freeze({
   accessLevel: "unlimited",
