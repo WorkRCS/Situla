@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   cartoonMoviePlaybackUrl,
   cartoonTvPlaybackUrl,
@@ -10,7 +9,7 @@ import {
 } from "../../src/player-urls.js";
 import IframeConnectionHints from "./iframe-connection-hints.jsx";
 import { attachFullscreenLandscapeLock } from "../../src/player-fullscreen.js";
-import WatchPlayerChrome from "./watch-player-chrome.jsx";
+import WatchPlayerNavigation from "./watch-player-navigation.jsx";
 
 function readResume(key) {
   try {
@@ -48,7 +47,6 @@ async function stopSession(sessionId) {
 }
 
 export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episodeNumber, newExperience = false }) {
-  const router = useRouter();
   const iframeRef = useRef(null);
   const sessionRef = useRef("");
   const playingRef = useRef(false);
@@ -66,7 +64,6 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
   const [playbackRetryVersion, setPlaybackRetryVersion] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [brightness, setBrightness] = useState(1);
 
   const isMovie = type === "movie";
   const mediaType = isMovie ? "cartoon_movie" : "cartoon_tv";
@@ -256,16 +253,9 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
     return attachFullscreenLandscapeLock(frame);
   }, [playerUrl]);
 
-  function backToDetail() {
-    if (typeof window !== "undefined" && window.history.length > 1) {
-      router.back();
-      return;
-    }
-    router.replace(detailHref);
-  }
-
   return (
-    <main className={"watch-screen cartoon-watch-screen" + (isMovie ? "" : " series-watch-screen")}>
+    <main className={"watch-screen" + (isMovie ? "" : " series-watch-screen")}>
+      <WatchPlayerNavigation fallbackHref={detailHref} />
       <IframeConnectionHints src={iframeUrl} />
       {playerUrl ? (
         <>
@@ -274,7 +264,6 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
           key={playerUrl}
           className={"watch-frame" + (isMovie ? "" : " series-watch-frame")}
           src={playerUrl}
-          style={{ filter: "brightness(" + brightness + ")" }}
           title={title + (isMovie ? " cartoon movie player" : " · S" + seasonNumber + " E" + episodeNumber) + " · Vidly Slate"}
           allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
           allowFullScreen
@@ -290,7 +279,6 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
               ? "Loading approved cartoon details…"
               : "Verifying your watch allowance before opening the player…")}</p>
             <div className="player-message-actions">
-              <button type="button" className="gold-button" onClick={backToDetail}>Back to Situla</button>
               {error && !loading && (
                 <button
                   type="button"
@@ -311,13 +299,6 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
             </div>
           </div>
         </div>
-      )}
-      {playerUrl && (
-        <WatchPlayerChrome
-          onBack={backToDetail}
-          brightness={brightness}
-          onBrightnessChange={setBrightness}
-        />
       )}
     </main>
   );

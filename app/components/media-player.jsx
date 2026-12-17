@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { normalizeAnimePlayerRoute } from "../../src/anime-player-route.js";
 import {
   normalizeTvPlayerRoute,
@@ -12,10 +11,9 @@ import {
 } from "../../src/player-urls.js";
 import { attachFullscreenLandscapeLock } from "../../src/player-fullscreen.js";
 import IframeConnectionHints from "./iframe-connection-hints.jsx";
-import WatchPlayerChrome from "./watch-player-chrome.jsx";
+import WatchPlayerNavigation from "./watch-player-navigation.jsx";
 
-export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode, audio, newExperience = false }) {
-  const router = useRouter();
+export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode, audio }) {
   const tvRoute = kind === "tv" ? normalizeTvPlayerRoute(tmdbId, season, episode) : null;
   const animeRoute = kind === "anime" ? normalizeAnimePlayerRoute(malId, episode, audio) : null;
   const [title, setTitle] = useState(kind === "tv" ? "TV series" : "Anime");
@@ -28,7 +26,6 @@ export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode
   const [loading, setLoading] = useState(true);
   const [retryVersion, setRetryVersion] = useState(0);
   const [playbackRetryVersion, setPlaybackRetryVersion] = useState(0);
-  const [brightness, setBrightness] = useState(1);
   const iframeRef = useRef(null);
   const lastWrite = useRef(0);
   const lastPlayerDuration = useRef(0);
@@ -327,24 +324,15 @@ export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode
     lastPlayerDuration.current = 0;
   }, [kind, tmdbId, malId, season, episode, audio]);
 
-  function goBackFromPlayer() {
-    if (typeof window !== "undefined" && window.history.length > 1) {
-      router.back();
-      return;
-    }
-    if (kind === "tv" && tvRoute) {
-      router.replace((newExperience ? "/new/title/tv/" : "/tv/") + encodeURIComponent(tvRoute.tmdbId));
-      return;
-    }
-    if (kind === "anime" && animeRoute) {
-      router.replace((newExperience ? "/new/title/anime/" : "/anime/") + encodeURIComponent(animeRoute.malId));
-      return;
-    }
-    router.replace(newExperience ? "/new" : "/");
-  }
-
   return (
     <main className="watch-screen series-watch-screen">
+      <WatchPlayerNavigation
+        fallbackHref={kind === "tv" && tvRoute
+          ? "/new/title/tv/" + encodeURIComponent(tvRoute.tmdbId)
+          : kind === "anime" && animeRoute
+            ? "/new/title/anime/" + encodeURIComponent(animeRoute.malId)
+            : "/new"}
+      />
       <IframeConnectionHints src={connectionHintUrl} />
       {playerUrl ? (
         <>
@@ -354,7 +342,6 @@ export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode
           key={playerUrl}
           className="watch-frame series-watch-frame"
           src={playerUrl}
-          style={{ filter: "brightness(" + brightness + ")" }}
           title={title + (kind === "tv" ? " · S" + tvRoute.season + " E" + tvRoute.episode : " · Episode " + episode) + " · Vidly Slate player"}
           allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
           allowFullScreen
@@ -372,8 +359,7 @@ export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode
                 ? "Verifying your watch allowance before loading the player…"
                 : kind === "tv" ? "This episode is not available in the Situla catalog yet." : "This episode could not be loaded.")}</p>
             <div className="player-message-actions">
-              <button type="button" className="gold-button" onClick={() => router.back()}>Back to Situla</button>
-              {metadataError && mediaKey && !loading && (
+                  {metadataError && mediaKey && !loading && (
                 <button
                   type="button"
                   className="ghost-button"
@@ -393,13 +379,6 @@ export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode
             </div>
           </div>
         </div>
-      )}
-      {playerUrl && (
-        <WatchPlayerChrome
-          onBack={goBackFromPlayer}
-          brightness={brightness}
-          onBrightnessChange={setBrightness}
-        />
       )}
     </main>
   );

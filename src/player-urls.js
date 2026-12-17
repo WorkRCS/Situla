@@ -10,7 +10,6 @@ export const IFRAME_PLAYER_ORIGINS = Object.freeze([VIDLY_PLAYBACK_ORIGIN]);
 
 const TMDB_ID = /^[0-9]{1,12}$/;
 const SLATE_THEME = "slate";
-const SLATE_ACCENT = "00f5a0";
 
 function positiveTmdbId(value) {
   const id = String(value ?? "").trim();
@@ -19,12 +18,10 @@ function positiveTmdbId(value) {
   return Number.isSafeInteger(numeric) && numeric > 0 ? numeric : null;
 }
 
-function addVidlyOptions(url, startAt = 0, { series = false } = {}) {
+function addVidlyOptions(url, startAt = 0) {
+  // Leave playback controls, quality and subtitle options at Vidly's native defaults.
+  // Situla only selects the Slate theme and supplies a resume position when present.
   url.searchParams.set("theme", SLATE_THEME);
-  url.searchParams.set("color", SLATE_ACCENT);
-  url.searchParams.set("autoplay", "0");
-  if (series) url.searchParams.set("nextEpisode", "1");
-
   const resumeAt = Number(startAt);
   if (Number.isFinite(resumeAt) && resumeAt > 0) {
     url.searchParams.set("t", String(Math.floor(resumeAt)));
@@ -60,7 +57,7 @@ export function tvSeriesPlaybackUrl(tmdbId, season, episode, startAt = 0) {
     "/tv/" + route.tmdbId + "/" + route.season + "/" + route.episode,
     VIDLY_PLAYBACK_ORIGIN
   );
-  return addVidlyOptions(url, startAt, { series: true });
+  return addVidlyOptions(url, startAt);
 }
 
 export function animeSeriesPlaybackUrl(malId, episode, audio = "sub", startAt = 0) {
@@ -71,7 +68,7 @@ export function animeSeriesPlaybackUrl(malId, episode, audio = "sub", startAt = 
     VIDLY_PLAYBACK_ORIGIN
   );
   url.searchParams.set("audio", route.audio);
-  return addVidlyOptions(url, startAt, { series: true });
+  return addVidlyOptions(url, startAt);
 }
 
 // Cartoon routes deliberately share the same Vidly movie/TV endpoints and theme.

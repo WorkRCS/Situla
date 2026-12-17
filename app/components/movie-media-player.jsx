@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { moviePlaybackUrl, normalizeVidlyPlaybackEvent, VIDLY_PLAYBACK_ORIGIN } from "../../src/player-urls.js";
 import { attachFullscreenLandscapeLock } from "../../src/player-fullscreen.js";
 import IframeConnectionHints from "./iframe-connection-hints.jsx";
-import WatchPlayerChrome from "./watch-player-chrome.jsx";
+import WatchPlayerNavigation from "./watch-player-navigation.jsx";
 
 
 export default function MovieMediaPlayer({ imdbId }) {
@@ -13,10 +12,8 @@ export default function MovieMediaPlayer({ imdbId }) {
   const [loading, setLoading] = useState(true);
   const [catalogVerified, setCatalogVerified] = useState(false);
   const [startAt, setStartAt] = useState(0);
-  const [brightness, setBrightness] = useState(1);
   const [playbackSessionId, setPlaybackSessionId] = useState(null);
   const [playbackError, setPlaybackError] = useState("");
-  const router = useRouter();
   const iframeRef = useRef(null);
   const lastProgressWrite = useRef(0);
   const playbackSessionRef = useRef(null);
@@ -237,6 +234,7 @@ export default function MovieMediaPlayer({ imdbId }) {
 
   return (
     <main className="watch-screen">
+      <WatchPlayerNavigation fallbackHref={"/new/title/movie/" + encodeURIComponent(imdbId)} />
       <IframeConnectionHints src={connectionHintUrl} />
       {playerUrl ? (
         <>
@@ -245,19 +243,10 @@ export default function MovieMediaPlayer({ imdbId }) {
           key={playerUrl}
           className="watch-frame"
           src={playerUrl}
-          style={{ filter: "brightness(" + brightness + ")" }}
           title={(movie?.title || "Situla movie") + " · Vidly Slate player"}
           allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
           allowFullScreen
           referrerPolicy="strict-origin-when-cross-origin"
-        />
-        <WatchPlayerChrome
-          onBack={() => {
-            if (window.history.length > 1) router.back();
-            else router.replace("/new");
-          }}
-          brightness={brightness}
-          onBrightnessChange={setBrightness}
         />
         </>
       ) : (
@@ -269,7 +258,6 @@ export default function MovieMediaPlayer({ imdbId }) {
               ? "Loading saved movie details…"
               : catalogVerified ? "Verifying your watch allowance before loading the player…"
               : "This title is not available in the Situla catalog yet.")}</p>
-            <button type="button" className="gold-button" onClick={() => router.back()}>Back to Situla</button>
           </div>
         </div>
       )}

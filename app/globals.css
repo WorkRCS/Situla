@@ -182,21 +182,6 @@ img { display: block; }
 }
 .watch-screen { position:fixed; inset:0; z-index:100; width:100vw; height:100vh; height:100dvh; min-height:100dvh; overflow:hidden; background:#05060a; }
 .watch-frame { position:absolute; inset:0; width:100%; height:100%; min-height:100%; border:0; background:#000; }
-.watch-topbar {
-  position:absolute; left:0; right:0; top:0; z-index:3;
-  display:flex; align-items:center; gap:12px; padding: max(12px,env(safe-area-inset-top)) 14px 12px;
-  background: linear-gradient(180deg,rgba(0,0,0,.72),transparent);
-  pointer-events: none; transition:opacity .2s ease;
-}
-.watch-topbar > * { pointer-events:auto; }
-.watch-topbar .watch-title { min-width:0; flex:1; text-shadow:0 1px 8px #000; pointer-events:none; }
-.watch-control {
-  display:grid; place-items:center; width:40px; height:40px; border-radius:13px;
-  color:white; background:rgba(15,17,24,.72); border:1px solid rgba(255,255,255,.13);
-  backdrop-filter:blur(10px);
-}
-.watch-screen:fullscreen .watch-frame { inset:0; top:0; width:100vw; height:100vh; }
-.watch-screen:fullscreen .watch-topbar { top:0; padding-top: max(14px,env(safe-area-inset-top)); }
 .player-message { position:absolute; inset:0; display:grid; place-items:center; padding:24px; background:radial-gradient(ellipse at 50% 42%,#191b25 0%,#050505 68%); }
 .player-message-card { width:min(440px,100%); padding:34px 28px; text-align:center; border:1px solid rgba(255,255,255,.1); border-radius:24px; background:rgba(17,19,27,.92); box-shadow:0 24px 80px rgba(0,0,0,.4); }
 .player-message-mark { display:grid; place-items:center; width:max-content; min-height:26px; margin:0 auto 18px; color:#00f5a0; font-size:12px; font-weight:950; letter-spacing:.2em; }
@@ -11512,137 +11497,87 @@ option { color: #f7f7fa; background: #111620; }
 }
 
 
-/* Vidly watch pages: a full-bleed app surface with only floating page controls. */
+/* Vidly owns playback UI. Situla provides only a separate navigation strip. */
 .watch-screen {
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
   width: 100vw;
   max-width: 100vw;
   min-height: 100dvh;
   height: 100dvh;
+  overflow: hidden;
   background: #000;
   isolation: isolate;
 }
+.watch-page-navigation {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex: 0 0 calc(52px + env(safe-area-inset-top));
+  height: calc(52px + env(safe-area-inset-top));
+  align-items: center;
+  padding: env(safe-area-inset-top) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+  border-bottom: 1px solid rgba(255, 255, 255, .08);
+  background: #080b12;
+}
+.watch-page-back {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 10px;
+  color: #f8fafc;
+  background: rgba(255, 255, 255, .06);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.watch-page-back i { font-size: 17px; line-height: 1; }
+.watch-page-back:focus-visible {
+  outline: 2px solid #cbd5e1;
+  outline-offset: 3px;
+}
 .watch-frame {
+  position: relative;
+  inset: auto;
   display: block;
+  flex: 1 1 auto;
   width: 100%;
-  height: 100%;
-  min-height: 100%;
+  height: auto;
+  min-height: 0;
   border: 0;
   background: #000;
   transform: translateZ(0);
+  touch-action: auto;
+  overscroll-behavior: contain;
 }
-.watch-player-chrome {
-  position: absolute;
-  z-index: 12;
-  inset: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) auto max(12px, env(safe-area-inset-left));
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  pointer-events: none;
-}
-.watch-player-back,
-.watch-player-display-trigger {
-  display: grid;
-  width: 44px;
-  height: 44px;
-  flex: 0 0 44px;
-  place-items: center;
-  border: 1px solid rgba(255,255,255,.2);
-  border-radius: 50%;
-  color: #f8fafc;
-  background: rgba(5,8,14,.72);
-  box-shadow: 0 8px 28px rgba(0,0,0,.3);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
-  backdrop-filter: blur(18px) saturate(150%);
-  pointer-events: auto;
-  transition: transform .18s ease;
-}
-.watch-player-back i,
-.watch-player-display-trigger i {
-  font-size: 18px;
-  line-height: 1;
-}
-.watch-player-back:hover,
-.watch-player-display-trigger:hover {
-  border-color: rgba(0,245,160,.5);
-  background: rgba(10,20,25,.88);
-}
-.watch-player-back:active,
-.watch-player-display-trigger:active {
-  transform: scale(.95);
-}
-.watch-player-display {
+.watch-screen > .player-message {
   position: relative;
-  display: flex;
-  justify-content: flex-end;
-  pointer-events: auto;
+  inset: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
 }
-.watch-player-display-panel {
-  position: absolute;
-  top: 54px;
-  right: 0;
-  width: min(280px, calc(100vw - 32px));
-  padding: 15px 16px 13px;
-  border: 1px solid rgba(255,255,255,.14);
-  border-radius: 16px;
-  background: rgba(8,12,18,.92);
-  color: #f8fafc;
-  box-shadow: 0 18px 52px rgba(0,0,0,.42);
-  -webkit-backdrop-filter: blur(22px) saturate(160%);
-  backdrop-filter: blur(22px) saturate(160%);
-}
-.watch-player-display-panel label {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 0 0 12px;
-  color: #f1f5f9;
-  font-size: 12px;
-  font-weight: 750;
-}
-.watch-player-display-panel output {
-  color: #00f5a0;
-  font-variant-numeric: tabular-nums;
-}
-.watch-player-display-panel input[type="range"] {
-  display: block;
-  width: 100%;
-  height: 24px;
-  margin: 0;
-  accent-color: #00f5a0;
-  cursor: pointer;
-}
-.watch-player-display-panel p {
-  margin: 8px 0 0;
-  color: #9ca8b8;
-  font-size: 10px;
-  line-height: 1.45;
-}
-.watch-screen .watch-topbar,
-.watch-screen .series-watch-topbar,
-.watch-screen .series-watch-context,
-.watch-screen .cartoon-watch-topbar,
-.watch-screen .cartoon-watch-context {
-  display: none !important;
+@media (hover: hover) and (pointer: fine) {
+  .watch-page-back:hover { background: rgba(255, 255, 255, .11); }
 }
 @media (max-width: 600px) {
-  .watch-player-chrome {
-    inset: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) auto max(10px, env(safe-area-inset-left));
+  .watch-page-navigation {
+    flex-basis: calc(50px + env(safe-area-inset-top));
+    height: calc(50px + env(safe-area-inset-top));
   }
-  .watch-player-back,
-  .watch-player-display-trigger {
-    width: 42px;
-    height: 42px;
-    flex-basis: 42px;
-  }
-  .watch-player-display-panel {
-    top: 50px;
-  }
+  .watch-page-back { min-width: 44px; min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .watch-player-back,
-  .watch-player-display-trigger {
-    transition: none;
-  }
+  .watch-page-back { transition: none; }
 }

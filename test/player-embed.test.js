@@ -14,16 +14,22 @@ test("Movies, TV, Anime and Cartoons all produce Vidly Slate playback URLs", () 
   assert.equal(movie.origin + movie.pathname, "https://vidly.pro/movie/603");
   assert.equal(movie.searchParams.get("theme"), "slate");
   assert.equal(movie.searchParams.get("t"), "90");
+  assert.equal(movie.searchParams.has("color"), false);
+  assert.equal(movie.searchParams.has("autoplay"), false);
   const tv = new URL(tvSeriesPlaybackUrl(1399, 2, 8, 128));
   assert.equal(tv.origin + tv.pathname, "https://vidly.pro/tv/1399/2/8");
   assert.equal(tv.searchParams.get("theme"), "slate");
-  assert.equal(tv.searchParams.get("nextEpisode"), "1");
+  assert.equal(tv.searchParams.has("nextEpisode"), false);
+  assert.equal(tv.searchParams.has("color"), false);
+  assert.equal(tv.searchParams.has("autoplay"), false);
   assert.equal(tv.searchParams.get("t"), "128");
   const anime = new URL(animeSeriesPlaybackUrl(5114, 64, "dub", 95));
   assert.equal(anime.origin + anime.pathname, "https://vidly.pro/anime/mal/5114/64");
   assert.equal(anime.searchParams.get("audio"), "dub");
   assert.equal(anime.searchParams.get("theme"), "slate");
-  assert.equal(anime.searchParams.get("nextEpisode"), "1");
+  assert.equal(anime.searchParams.has("nextEpisode"), false);
+  assert.equal(anime.searchParams.has("color"), false);
+  assert.equal(anime.searchParams.has("autoplay"), false);
   const cartoonMovie = new URL(cartoonMoviePlaybackUrl(23456, 12));
   assert.equal(cartoonMovie.origin + cartoonMovie.pathname, "https://vidly.pro/movie/23456");
   assert.equal(cartoonMovie.searchParams.get("theme"), "slate");
@@ -31,7 +37,7 @@ test("Movies, TV, Anime and Cartoons all produce Vidly Slate playback URLs", () 
   const cartoonTv = new URL(cartoonTvPlaybackUrl(23456, 2, 7));
   assert.equal(cartoonTv.origin + cartoonTv.pathname, "https://vidly.pro/tv/23456/2/7");
   assert.equal(cartoonTv.searchParams.get("theme"), "slate");
-  assert.equal(cartoonTv.searchParams.get("nextEpisode"), "1");
+  assert.equal(cartoonTv.searchParams.has("nextEpisode"), false);
   assert.equal(VIDLY_PLAYBACK_ORIGIN, "https://vidly.pro");
 });
 
@@ -58,24 +64,28 @@ test("Vidly event messages normalize validated player event data", () => {
   assert.equal(normalizeVidlyPlaybackEvent({ type: "VIDLY_PLAYER_EVENT", data: { event: "buffering", mediaType: "movie" } }), null);
 });
 
-test("all shared players use secure Vidly events and shared page controls", async () => {
-  const [movie, series, cartoons, chrome] = await Promise.all([
+test("all shared players delegate controls to Vidly and keep trusted event handling", async () => {
+  const [movie, series, cartoons, navigation] = await Promise.all([
     read("../app/components/movie-media-player.jsx"),
     read("../app/components/media-player.jsx"),
     read("../app/components/cartoon-media-player.jsx"),
-    read("../app/components/watch-player-chrome.jsx")
+    read("../app/components/watch-player-navigation.jsx")
   ]);
   for (const player of [movie, series, cartoons]) {
     assert.match(player, /VIDLY_PLAYBACK_ORIGIN/);
     assert.match(player, /normalizeVidlyPlaybackEvent/);
-    assert.match(player, /WatchPlayerChrome/);
-    assert.match(player, /brightness/);
+    assert.match(player, /WatchPlayerNavigation/);
     assert.match(player, /allowFullScreen/);
+    assert.doesNotMatch(player, /WatchPlayerChrome|brightness|watch-player-display/);
   }
-  for (const player of [movie, series, cartoons]) assert.match(player, /event\.origin !== VIDLY_PLAYBACK_ORIGIN/);
-  assert.match(chrome, /aria-label="Back to Situla"/);
-  assert.match(chrome, /Screen brightness/);
-  assert.match(chrome, /Volume and video quality are controlled in the Vidly player/);
+  for (const player of [movie, series, cartoons]) {
+    assert.match(player, /event\.origin !== VIDLY_PLAYBACK_ORIGIN/);
+  }
+  assert.match(navigation, /document\.referrer/);
+  assert.match(navigation, /router\.back\(\)/);
+  assert.match(navigation, /router\.replace/);
+  assert.match(navigation, /aria-label="Back to Situla"/);
+  await assert.rejects(read("../app/components/watch-player-chrome.jsx"));
 });
 
 test("the /new route tree renders all five media player types", async () => {

@@ -43,20 +43,24 @@ test("responsive layouts and image shelves support phones, tablets, reduced moti
   assert.match(css, /overflow-x: auto/);
 });
 
-test("shared playback routes use one Vidly iframe and compact page controls", async () => {
-  const [movie, series, cartoon, chrome] = await Promise.all([
+test("shared playback routes leave every player control inside the responsive Vidly iframe", async () => {
+  const [movie, series, cartoon, navigation, urls] = await Promise.all([
     read("../app/components/movie-media-player.jsx"),
     read("../app/components/media-player.jsx"),
     read("../app/components/cartoon-media-player.jsx"),
-    read("../app/components/watch-player-chrome.jsx")
+    read("../app/components/watch-player-navigation.jsx"),
+    read("../src/player-urls.js")
   ]);
   for (const player of [movie, series, cartoon]) {
     assert.match(player, /IframeConnectionHints/);
-    assert.match(player, /WatchPlayerChrome/);
+    assert.match(player, /WatchPlayerNavigation/);
     assert.match(player, /allowFullScreen/);
+    assert.doesNotMatch(player, /WatchPlayerChrome|brightness|watch-player-display/);
   }
-  assert.match(chrome, /Screen brightness/);
-  assert.match(chrome, /Volume and video quality are controlled in the Vidly player/);
+  assert.match(navigation, /router\.replace/);
+  assert.match(navigation, /document\.referrer/);
+  assert.match(urls, /SLATE_THEME = "slate"/);
+  assert.doesNotMatch(urls, /SLATE_ACCENT|autoplay|nextEpisode|searchParams\.set\("color"/);
 });
 
 test("PWA metadata and offline recovery remain connected to the unified app", async () => {
