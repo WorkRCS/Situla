@@ -22,6 +22,7 @@ const movieCollectionSchema = new mongoose.Schema({
 
 const movieSchema = new mongoose.Schema({
   imdbId: imdbIdField,
+  tmdbId: { type: Number, min: 1, default: null },
   title: { type: String, required: true, trim: true },
   originalTitle: { type: String, default: '' },
   overview: { type: String, default: '' },
@@ -60,6 +61,7 @@ const movieSchema = new mongoose.Schema({
 }, { timestamps: true, versionKey: false, strict: true });
 
 movieSchema.index({ imdbId: 1 }, { unique: true });
+movieSchema.index({ tmdbId: 1 }, { sparse: true });
 movieSchema.index({ popularity: -1, releaseDate: -1 });
 movieSchema.index({ trendScore: -1, trendUpdatedAt: -1 });
 movieSchema.index({ releaseDate: -1, releaseYear: -1, popularity: -1 });
