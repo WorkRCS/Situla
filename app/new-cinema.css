@@ -1894,3 +1894,54 @@
 @media (prefers-reduced-motion: reduce) {
   .new-media-share { transition: none; }
 }
+
+
+/* Clear switch track communicates Kids Mode state on desktop, tablet and phone. */
+.new-header .new-kids-toggle {
+  min-height: 40px;
+  padding-inline: 10px;
+}
+.new-kids-switch-track {
+  position: relative;
+  display: inline-block;
+  width: 32px;
+  height: 18px;
+  flex: 0 0 32px;
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 999px;
+  background: rgba(148,163,184,.22);
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+.new-kids-switch-track i {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #cbd5e1;
+  transition: transform 160ms ease, background-color 160ms ease;
+}
+.new-header .new-kids-toggle.is-active .new-kids-switch-track {
+  border-color: rgba(0,245,160,.7);
+  background: #00f5a0;
+}
+.new-header .new-kids-toggle.is-active .new-kids-switch-track i {
+  background: #07110e;
+  transform: translateX(14px);
+}
+.new-header .new-kids-switch-label { line-height: 1; }
+@media (max-width: 420px) {
+  .new-header .new-kids-toggle {
+    width: 42px;
+    min-width: 42px;
+    min-height: 38px;
+    justify-content: center;
+    padding-inline: 4px;
+  }
+  .new-header .new-kids-switch-label { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .new-kids-switch-track,
+  .new-kids-switch-track i { transition: none; }
+}
