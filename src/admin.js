@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { getCookie } from 'hono/cookie';
 import {
-  User, GuestAccess, ActivitySession, AuthSession, UsageState,
+  User, GuestAccess, ActivitySession, AuthSession,
   PlaybackSession, PaymentTransaction, AdminAuditLog, Announcement, AnnouncementRead,
   UpcomingItem, UpcomingWaitlist
 } from './models.js';
@@ -181,10 +181,9 @@ router.get('/guests/:guestId', async (c) => {
   const requestedPage = pageNumber(c.req.query('page'));
   const activityTotal = await ActivitySession.countDocuments(activityFilter);
   const page = clampPage(requestedPage, activityTotal, PAGE_SIZE);
-  const [activities, usage, playback, totalAggregate] = await Promise.all([
+  const [activities, playback, totalAggregate] = await Promise.all([
     ActivitySession.find(activityFilter)
       .sort({ startedAt: -1 }).skip((page - 1) * PAGE_SIZE).limit(PAGE_SIZE).lean(),
-    UsageState.findOne({ ownerType: 'guest', ownerId: guest._id }).lean(),
     PlaybackSession.find({ ownerType: 'guest', ownerId: guest._id })
       .sort({ startedAt: -1 }).limit(PAGE_SIZE).lean(),
     ActivitySession.aggregate([
@@ -212,7 +211,6 @@ router.get('/guests/:guestId', async (c) => {
       mediaType: item.mediaType, mediaId: item.mediaId, season: item.season, episode: item.episode,
       startedAt: item.startedAt, endedAt: item.endedAt, status: item.status, isPlaying: item.isPlaying
     })),
-    usage: { watchedSeconds: usage?.usedSeconds || 0, lastUsedAt: usage?.lastUsedAt || null },
     totals: { sessions: totalAggregate[0]?.sessions || 0, activeSeconds: totalAggregate[0]?.activeSeconds || 0 }
   });
 });
@@ -266,9 +264,8 @@ router.get('/users/:userId', async (c) => {
   const activityFilter = { ownerType: 'user', ownerId: user._id, expiresAt: { $gt: new Date() } };
   const activityCount = await ActivitySession.countDocuments(activityFilter);
   const activityPage = clampPage(requestedActivityPage, activityCount, PAGE_SIZE);
-  const [activities, usage, payments, authSessions, totalAggregate] = await Promise.all([
+  const [activities, payments, authSessions, totalAggregate] = await Promise.all([
     ActivitySession.find(activityFilter).sort({ startedAt: -1 }).skip((activityPage - 1) * PAGE_SIZE).limit(PAGE_SIZE).lean(),
-    UsageState.findOne({ ownerType: 'user', ownerId: user._id }).lean(),
     PaymentTransaction.find({ userId: user._id }).sort({ createdAt: -1 }).limit(PAGE_SIZE).lean(),
     AuthSession.find({ userId: user._id }).select('createdAt lastSeenAt revokedAt').sort({ createdAt: -1 }).limit(PAGE_SIZE).lean(),
     ActivitySession.aggregate([
@@ -300,7 +297,6 @@ router.get('/users/:userId', async (c) => {
     authSessions: authSessions.map((session) => ({
       createdAt: session.createdAt, lastSeenAt: session.lastSeenAt, revokedAt: session.revokedAt
     })),
-    usage: { watchedSeconds: usage?.usedSeconds || 0, lastUsedAt: usage?.lastUsedAt || null },
     totals: { sessions: totalAggregate[0]?.sessions || 0, activeSeconds: totalAggregate[0]?.activeSeconds || 0 }
   });
 });
