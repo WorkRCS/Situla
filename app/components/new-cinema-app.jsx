@@ -935,6 +935,7 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
             <CatalogNotice message={catalogueNotice} onRetry={retryCatalogues} />
             {continueItems.length > 0 && (
               <Shelf title="Continue watching" eyebrow="YOUR HISTORY" items={continueItems} kind="movie" saved={saved} onToggleSaved={toggleSaved}
+                onShare={shareItem}
                 onShare={shareItem} variant="continue" />
             )}
             {loading ? <CatalogSkeletonGrid /> : catalogFeed.length ? (
@@ -945,6 +946,7 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
                 kind="movie"
                 saved={saved}
                 onToggleSaved={toggleSaved}
+                onShare={shareItem}
                 variant="grid"
               />
             ) : !error ? (
@@ -983,7 +985,7 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
             </form>
             <div className="new-account-divider">OR</div>
             <a className="new-google-action" href="/api/auth/google">Continue with Google</a>
-            <Link href="/plans" className="new-membership-link">Compare membership plans <ChevronRight size={15} aria-hidden="true" /></Link>
+            
             <p className="new-account-note">New to Situla? Email sign-in will create your account when needed.</p>
           </div>
         </section>
@@ -998,14 +1000,14 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
               <>
                 <p>{accountUser.email || "Signed in to Situla"}</p>
                 <div className="new-profile-stats">
-                  <div><small>Membership</small><strong>{accountUser.planId === "premium" ? "Premium" : "Standard"}</strong></div>
+                  <div><small>Playback access</small><strong>Unlimited</strong></div>
                   <div><small>Watch history</small><strong>{historyItems.length} titles</strong></div>
                   <div><small>My List</small><strong>{savedItems.length} titles</strong></div>
                 </div>
                 {accountError && <p className="new-form-error" role="alert">{accountError}</p>}
                 <div className="new-profile-actions">
                   <Link href="/new/settings" className="new-secondary-action"><Settings size={17} />Settings</Link>
-                  <Link href="/plans" className="new-secondary-action"><Sparkles size={17} />Plans</Link>
+                  
                   <button type="button" className="new-secondary-action" onClick={logout}><LogOut size={17} />Sign out</button>
                 </div>
               </>
@@ -1060,6 +1062,7 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
               kind="movie"
               saved={saved}
               onToggleSaved={toggleSaved}
+                onShare={shareItem}
               variant="grid"
             />
           ) : view === "saved" ? (
