@@ -372,17 +372,6 @@ const guestSessionSchema = new mongoose.Schema({
 guestSessionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 guestSessionSchema.index({ ipHash: 1, expiresAt: 1 });
 
-const usageStateSchema = new mongoose.Schema({
-  ownerType: { type: String, enum: ['user', 'guest'], required: true },
-  ownerId: { type: mongoose.Schema.Types.ObjectId, required: true },
-  usedSeconds: { type: Number, min: 0, default: 0 },
-  cooldownUntil: { type: Date, default: null },
-  cycleStartedAt: { type: Date, default: Date.now },
-  lastUsedAt: { type: Date, default: null }
-}, { timestamps: true, versionKey: false, strict: true });
-usageStateSchema.index({ ownerType: 1, ownerId: 1 }, { unique: true });
-usageStateSchema.index({ cooldownUntil: 1 });
-
 const playbackSessionSchema = new mongoose.Schema({
   ownerType: { type: String, enum: ['user', 'guest'], required: true },
   ownerId: { type: mongoose.Schema.Types.ObjectId, required: true },
@@ -532,7 +521,6 @@ export const User = mongoose.models.User || mongoose.model('User', userSchema);
 export const AuthSession = mongoose.models.AuthSession || mongoose.model('AuthSession', authSessionSchema);
 export const GuestAccess = mongoose.models.GuestAccess || mongoose.model('GuestAccess', guestAccessSchema);
 export const GuestSession = mongoose.models.GuestSession || mongoose.model('GuestSession', guestSessionSchema);
-export const UsageState = mongoose.models.UsageState || mongoose.model('UsageState', usageStateSchema);
 export const PlaybackSession = mongoose.models.PlaybackSession || mongoose.model('PlaybackSession', playbackSessionSchema);
 export const AuthRateLimit = mongoose.models.AuthRateLimit || mongoose.model('AuthRateLimit', authRateLimitSchema);
 export const ActivitySession = mongoose.models.ActivitySession || mongoose.model('ActivitySession', activitySessionSchema);
