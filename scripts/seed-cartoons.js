@@ -802,7 +802,6 @@ async function buildSeriesRecords(existingIds, needed, yearRange = {}, maxPages 
     }
     combinedEpisodes.push(...fallback.episodes);
   }
-  const today = new Date().toISOString().slice(0, 10);
   unique.sort((a, b) =>
     Number(String(b.firstAirDate || "") > today) - Number(String(a.firstAirDate || "") > today)
   );
