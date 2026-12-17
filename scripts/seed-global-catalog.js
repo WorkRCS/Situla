@@ -469,6 +469,7 @@ function mapCartoonMovie(details, candidate) {
     backdropUrl,
     releaseDate,
     releaseYear: year,
+    status: isFutureDate(releaseDate) ? "Upcoming" : "Released",
     runtime: asNumber(details.runtime) || null,
     genres,
     keywords,
