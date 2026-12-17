@@ -11510,3 +11510,139 @@ option { color: #f7f7fa; background: #111620; }
 @media (min-width:768px) and (max-width:1100px) {
   .page-skeleton-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
 }
+
+
+/* Vidly watch pages: a full-bleed app surface with only floating page controls. */
+.watch-screen {
+  width: 100vw;
+  max-width: 100vw;
+  min-height: 100dvh;
+  height: 100dvh;
+  background: #000;
+  isolation: isolate;
+}
+.watch-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  border: 0;
+  background: #000;
+  transform: translateZ(0);
+}
+.watch-player-chrome {
+  position: absolute;
+  z-index: 12;
+  inset: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) auto max(12px, env(safe-area-inset-left));
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  pointer-events: none;
+}
+.watch-player-back,
+.watch-player-display-trigger {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  place-items: center;
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 50%;
+  color: #f8fafc;
+  background: rgba(5,8,14,.72);
+  box-shadow: 0 8px 28px rgba(0,0,0,.3);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+  pointer-events: auto;
+  transition: background .18s ease, transform .18s ease, border-color .18s ease;
+}
+.watch-player-back i,
+.watch-player-display-trigger i {
+  font-size: 18px;
+  line-height: 1;
+}
+.watch-player-back:hover,
+.watch-player-display-trigger:hover {
+  border-color: rgba(0,245,160,.5);
+  background: rgba(10,20,25,.88);
+}
+.watch-player-back:active,
+.watch-player-display-trigger:active {
+  transform: scale(.95);
+}
+.watch-player-display {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: auto;
+}
+.watch-player-display-panel {
+  position: absolute;
+  top: 54px;
+  right: 0;
+  width: min(280px, calc(100vw - 32px));
+  padding: 15px 16px 13px;
+  border: 1px solid rgba(255,255,255,.14);
+  border-radius: 16px;
+  background: rgba(8,12,18,.92);
+  color: #f8fafc;
+  box-shadow: 0 18px 52px rgba(0,0,0,.42);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  backdrop-filter: blur(22px) saturate(160%);
+}
+.watch-player-display-panel label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 12px;
+  color: #f1f5f9;
+  font-size: 12px;
+  font-weight: 750;
+}
+.watch-player-display-panel output {
+  color: #00f5a0;
+  font-variant-numeric: tabular-nums;
+}
+.watch-player-display-panel input[type="range"] {
+  display: block;
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  accent-color: #00f5a0;
+  cursor: pointer;
+}
+.watch-player-display-panel p {
+  margin: 8px 0 0;
+  color: #9ca8b8;
+  font-size: 10px;
+  line-height: 1.45;
+}
+.watch-screen .watch-topbar,
+.watch-screen .series-watch-topbar,
+.watch-screen .series-watch-context,
+.watch-screen .cartoon-watch-topbar,
+.watch-screen .cartoon-watch-context {
+  display: none !important;
+}
+@media (max-width: 600px) {
+  .watch-player-chrome {
+    inset: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) auto max(10px, env(safe-area-inset-left));
+  }
+  .watch-player-back,
+  .watch-player-display-trigger {
+    width: 42px;
+    height: 42px;
+    flex-basis: 42px;
+  }
+  .watch-player-display-panel {
+    top: 50px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .watch-player-back,
+  .watch-player-display-trigger {
+    transition: none;
+  }
+}
