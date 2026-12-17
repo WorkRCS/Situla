@@ -224,6 +224,7 @@ const cartoonMovieSchema = new mongoose.Schema({
   backdropUrl: { type: String, default: null },
   releaseDate: { type: String, default: '' },
   releaseYear: { type: Number, default: null },
+  status: { type: String, default: '' },
   runtime: { type: Number, min: 0, default: null },
   genres: { type: [String], default: [] },
   keywords: { type: [String], default: [] },
