@@ -158,19 +158,20 @@ test("mobile search respects device safe areas and touch controls meet minimum t
 });
 
 
-test("the canonical layout contract loads after both legacy and visual stylesheets", async () => {
-  const [layout, contract] = await Promise.all([
+test("the active layout loads the unified /new visual system without legacy design sheets", async () => {
+  const [layout, css] = await Promise.all([
     read("../app/layout.jsx"),
-    read("../app/situla-layout-system.css")
+    read("../app/new-cinema.css")
   ]);
-  assert.match(layout, /import "\.\/globals\.css";\s*import "\.\/situla-design-system\.css";\s*import "\.\/situla-layout-system\.css";/);
-  assert.match(contract, /--situla-rail-expanded:\s*220px/);
-  assert.match(contract, /--situla-rail-collapsed:\s*72px/);
-  assert.match(contract, /--situla-header-desktop:\s*60px/);
-  assert.match(contract, /@media \(min-width:\s*1101px\)/);
-  assert.match(contract, /@media \(min-width:\s*768px\) and \(max-width:\s*1100px\)/);
-  assert.match(contract, /@media \(max-width:\s*767px\)/);
+  assert.match(layout, /import "\.\/globals\.css";\s*import "\.\/new-cinema\.css";/);
+  assert.doesNotMatch(layout, /situla-design-system|situla-layout-system|situla-cinema/);
+  assert.match(css, /--new-bg:/);
+  assert.match(css, /\.new-header/);
+  assert.match(css, /\.new-hero/);
+  assert.match(css, /@media \(max-width:767px\)/);
+  assert.match(css, /@media \(prefers-reduced-motion:reduce\)/);
 });
+
 
 test("header, sidebar and page content use the same desktop rail width and fixed vertical rhythm", async () => {
   const contract = await read("../app/situla-layout-system.css");

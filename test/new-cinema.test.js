@@ -21,7 +21,8 @@ test("new cinema app has working search, Kids Mode, and resilient poster images"
   assert.match(app, /\}, 3000\);/);
   assert.match(app, /feedAutoLoadArmedRef/);
   assert.match(app, /refreshSeed: catalogSeedRef\.current/);
-  assert.match(app, /Boolean\(batch\.hasMore && !batch\.errors\.length && hasNewItems\)/);
+  assert.match(app, /batch\.hasMore && !batch\.errors\.length && hasNewItems && nextCatalogPage < MAX_CATALOG_PAGES/);
+  assert.match(app, /const MAX_CATALOG_PAGES = 40/);
   assert.match(app, /12_000/);
   assert.match(app, /type="search"/);
   assert.doesNotMatch(app, /onShare=\{shareItem\}[\s\S]{0,100}onShare=\{shareItem\}/);

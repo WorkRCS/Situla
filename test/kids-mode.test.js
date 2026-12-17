@@ -277,7 +277,8 @@ test("legacy Home and catalogue routes no longer mount the retired Situla design
   assert.match(oldRoute, /redirect\("\/new/);
   assert.doesNotMatch(oldRoute, /SitulaApp/);
   assert.doesNotMatch(layout, /PersistentSitulaApp|situla-app\.jsx/);
-  assert.doesNotMatch(wrapper, /SitulaApp/);
+  assert.doesNotMatch(wrapper, /import .*situla-app|<SitulaApp/);
+  assert.match(wrapper, /return children/);
 });
 
 
