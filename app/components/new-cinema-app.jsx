@@ -916,7 +916,8 @@ export default function NewCinemaApp({ view = "home", initialQuery = "", childre
               title="Toggle Kids Mode"
               aria-busy={kidsModeBusy}
             >
-              Kids
+              <span className="new-kids-switch-track" aria-hidden="true"><i /></span>
+              <span className="new-kids-switch-label">Kids</span>
             </button>
             <Link href={accountUser ? "/new/profile" : "/new/login"} className="new-account-link" aria-label={accountUser ? "Open your account" : "Sign in"}>
               {accountUser ? <><UserRound size={17} /><span>{accountUser.name || accountUser.displayName || accountUser.email || "Account"}</span></> : <><LogIn size={17} /><span>{accountReady ? "Sign in" : "Account"}</span></>}
