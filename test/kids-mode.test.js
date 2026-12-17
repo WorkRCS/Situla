@@ -190,9 +190,9 @@ test("Cartoon listing pages use the same responsive catalogue frame and Movie/TV
     read("../app/cartoons/tv/page.jsx")
   ]);
   assert.ok(app.includes('"cartoons-catalog-page"'));
-  assert.match(cartoonsPage, /view="cartoons"/);
-  assert.match(moviesPage, /view="cartoonMovies"/);
-  assert.match(tvPage, /view="cartoonTv"/);
+  assert.match(cartoonsPage, /redirect\("\/new\/cartoons"\)/);
+  assert.match(moviesPage, /redirect\("\/new\/cartoons"\)/);
+  assert.match(tvPage, /redirect\("\/new\/cartoons"\)/);
   assert.ok(app.includes('CartoonsCatalog view={tab} kidsMode={kidsMode}'));
   assert.ok(catalog.includes('kidsMode ? "SITULA KIDS · FAMILY CATALOGUE" : "SITULA · CARTOON CATALOGUE"'));
   assert.ok(catalog.includes('className="pb-8 cartoons-listing-catalog"'));
@@ -277,19 +277,17 @@ test("Kids search is mode-isolated and rejects stale or non-Cartoon results", as
 });
 
 
-test("the legacy /old Home view switches between Normal mixed discovery and Kids mixed Cartoons", async () => {
+test("legacy Home and catalogue routes no longer mount the retired Situla design", async () => {
   const root = await read("../app/page.jsx");
   const oldRoute = await read("../app/old/[[...view]]/page.jsx");
-  const router = await read("../app/components/persistent-situla-app.jsx");
-  const app = await read("../app/components/situla-app.jsx");
+  const layout = await read("../app/layout.jsx");
+  const wrapper = await read("../app/components/persistent-situla-app.jsx");
 
   assert.match(root, /redirect\("\/new"\)/);
-  assert.match(oldRoute, /const view = OLD_VIEWS/);
-  assert.ok(router.includes('"/": "home"'));
-  assert.ok(app.includes('className="home-mode-panel"') && app.includes('hidden={!kidsModeReady || kidsMode}'));
-  assert.ok(app.includes('<div className="kids-mode-panel" hidden={!kidsModeReady || !kidsMode}'));
-  assert.ok(app.includes('<CartoonsCatalog view="kidsHome" kidsMode={kidsMode}'));
-  assert.ok(app.includes('const isDiscover = (tab === "home" && genre === "All") || tab === "movies";'));
+  assert.match(oldRoute, /redirect\("\/new/);
+  assert.doesNotMatch(oldRoute, /SitulaApp/);
+  assert.doesNotMatch(layout, /PersistentSitulaApp|situla-app\.jsx/);
+  assert.doesNotMatch(wrapper, /SitulaApp/);
 });
 
 

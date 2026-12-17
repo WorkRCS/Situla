@@ -17,6 +17,16 @@ test("new cinema app has working search, Kids Mode, and resilient poster images"
   assert.match(app, /posterFallbackUrl/);
   assert.match(app, /situla:watch-history:v1/);
   assert.match(app, /new-kids-toggle/);
+  assert.match(app, /window\.setInterval\(\(\) => \{/);
+  assert.match(app, /\}, 3000\);/);
+  assert.match(app, /feedAutoLoadArmedRef/);
+  assert.match(app, /refreshSeed: catalogSeedRef\.current/);
+  assert.match(app, /Boolean\(batch\.hasMore && !batch\.errors\.length && hasNewItems\)/);
+  assert.match(app, /12_000/);
+  assert.match(app, /type="search"/);
+  assert.doesNotMatch(app, /onShare=\{shareItem\}[\s\S]{0,100}onShare=\{shareItem\}/);
+  assert.match(css, /\.new-search-input:focus-within/);
+  assert.match(css, /new-route-skeleton/);
   assert.match(css, /@media \(max-width: 767px\)/);
   assert.match(css, /aspect-ratio: 2 \/ 3/);
   assert.match(css, /scroll-snap-type: x mandatory/);

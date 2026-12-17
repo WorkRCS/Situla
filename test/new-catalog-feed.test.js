@@ -150,6 +150,27 @@ test("every fresh page-one request uses an unpredictable seed and random orderin
   }
 });
 
+test("page-one and later pages keep one caller-provided shuffle seed for stable pagination", async () => {
+  const seen = [];
+  for (const page of [1, 2, 3]) {
+    await fetchNewCatalogBatch({
+      view: "home",
+      kidsMode: false,
+      page,
+      refreshSeed: "same-feed-session",
+      fetchImpl: async (path) => {
+        seen.push(new URL(path, "http://localhost"));
+        return new Response(JSON.stringify({ items: [], pagination: { page, totalPages: 3 } }));
+      }
+    });
+  }
+  assert.ok(seen.length > 0);
+  assert.ok(seen.every((url) => url.searchParams.get("seed") === "same-feed-session"));
+  assert.ok(seen.some((url) => url.searchParams.get("page") === "1"));
+  assert.ok(seen.some((url) => url.searchParams.get("page") === "2"));
+  assert.ok(seen.some((url) => url.searchParams.get("page") === "3"));
+});
+
 test("Kids Mode home and cartoons routes get a new random seed on each refresh", async () => {
   for (const view of ["home", "cartoons"]) {
     const urls = [];

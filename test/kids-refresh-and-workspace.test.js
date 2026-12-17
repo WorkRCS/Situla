@@ -37,9 +37,14 @@ test("all five normal and Cartoon watch routes render without sidebar or navigat
     "../app/tv/[tmdbId]/page.jsx",
     "../app/cartoons/tv/[tmdbId]/page.jsx"
   ];
-  for (const path of detailPaths) {
+  const detailTargets = [
+    [detailPaths[0], "/new/title/tv/"],
+    [detailPaths[1], "/new/title/cartoon_tv/"]
+  ];
+  for (const [path, target] of detailTargets) {
     const page = await read(path);
-    assert.ok(page.includes("SiteWorkspace"), path + " must keep shared navigation");
+    assert.ok(page.includes('redirect("' + target), path + " must redirect into the /new detail experience");
+    assert.doesNotMatch(page, /SiteWorkspace|TvSeriesExperience|CartoonSeriesDetail/);
   }
 
   const css = await read("../app/globals.css");
