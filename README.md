@@ -30,11 +30,11 @@ npm run db:indexes
 
 For Vercel, run this command from a trusted deployment workstation with the production MongoDB environment configured. Do not run index creation from every serverless instance. For a small VPS or a larger dedicated VPS, the MongoDB client pool defaults to 8 connections per Node.js process and can be tuned with `MONGODB_MAX_POOL_SIZE` (2–100); account for the sum of pools across all processes/instances.
 
-Catalog cache requests use a short Redis timeout and zero SDK retries so a slow Redis service cannot hold an API response for multiple backoff cycles. Redis remains optional; catalog responses can use the process-local cache and stale-if-error fallback when Redis or MongoDB is temporarily unhealthy.
+Catalog responses use a bounded process-memory cache, shared Upstash Redis when configured, request coalescing, and stale-if-error fallback. Redis reads have a short timeout and a circuit breaker temporarily skips Redis after repeated failures, allowing MongoDB and the process cache to continue serving the app. Redis is optional.
 
 ## Native media sharing and announcements
 
-Movie and TV poster cards offer the device-native share sheet. The shared payload contains the title, canonical Situla detail/watch URL, and the poster image file when the browser permits file sharing; otherwise the poster URL is included with the title and link. Movie Watch and TV detail pages provide title, description and poster Open Graph metadata for link previews.
+Poster cards in the active Situla experience offer a Share action below Save. The device share sheet includes the title, media type, canonical catalogue ID, poster URL, and a direct detail link so recipients open the specific shared title. Devices without the native share sheet can copy the same link and details.
 
 Administrators can create, edit, schedule, draft and delete site-wide announcements from the Admin dashboard. Visitors see published announcements only after their scheduled timestamp. Read receipts are stored per signed-in account, while guests use browser-local read state. An announcement can include either a secure HTTPS media URL (direct images render as images; supported YouTube/Vimeo URLs render in an iframe) or an uploaded JPG, PNG, WebP, GIF or AVIF image up to 4 MB. Uploaded images are stored with the announcement in MongoDB, so no additional storage token is required. Schedule times are saved as ISO timestamps and displayed in each visitor's local time zone.
 
@@ -97,20 +97,13 @@ https://YOUR_PRODUCTION_HOST/api/auth/google/callback
 
 Set the resulting `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and the same full URL in `GOOGLE_REDIRECT_URI`. Administrator authority is stored only in the MongoDB `User.role` field; it is not granted by an environment email allowlist. Never commit a real `.env` file or paste its secrets into source control.
 
-### Server-owned access limits
+### Universal playback access
 
-- Guest: 1 hour of watch allowance, then a 2-hour cooldown. Guest usage is keyed by an HMAC of the trusted client IP; the raw IP is not stored.
-- Free: 3 hours of watch allowance, then a 1-hour cooldown; one registered device.
-- Premium Monthly: 5 hours, then a 40-minute cooldown.
-- Premium 6 Months: 10 hours, then a 20-minute cooldown.
-- Premium Yearly: unlimited watch time with no periodic cooldown.
-- Premium accounts can register up to 3 devices; their allowance is shared across devices.
-- Active Premium accounts receive a private date-prioritized Movies, TV and Anime feed using the current calendar year and the previous nine years. Newer releases appear first; older records are used only when the recent window cannot fill a requested page.
-- Catalogue feed responses are capped at 10 records per request for every access tier.
+All visitors and registered accounts use the same playback policy. There are no Guest, Free, Pro or Premium watch quotas, cooldown timers, device-count gates, or membership-specific catalogue feeds. Existing membership fields remain only for compatibility with older account and audit records; they do not grant or remove playback access.
 
-The server validates the media route before issuing a playback session. The iframe is mounted only after that authorization succeeds. Player messages and 15-second heartbeats are used to account for playback time on the server. Because playback uses a third-party iframe, the events it reports are not cryptographic proof of actual playback; this is server-enforced session accounting, not tamper-proof DRM.
+Kids Mode is independent of membership. When enabled, the server limits catalogue results and playback to approved cartoon movies and episodes. The preference is stored for the current account or guest session.
 
-Premium membership can be manually activated or downgraded through the administrator-only `PATCH /api/admin/users/:userId/membership` endpoint. Administrator access is determined only by the signed-in user's MongoDB `role: "admin"`. Assign the first administrator from the project folder with `npm run admin:set-role -- member@example.com admin`; this script requires the existing MongoDB environment variables and updates the user record directly. Payment checkout is intentionally not connected; no payment gateway, payment secret or checkout route is configured.
+The server still validates every media route before creating a playback session. The player iframe is mounted only after authorization succeeds, and player messages plus 15-second heartbeats keep session state current. Third-party iframe events are not cryptographic proof of playback; session accounting is not tamper-proof DRM.
 
 Useful endpoints:
 - `POST /api/auth/email`, `GET /api/auth/google`, `GET /api/auth/google/callback`
