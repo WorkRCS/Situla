@@ -11,9 +11,9 @@ test("Guest, Free and legacy Premium accounts all receive the same unlimited pla
     { accessLevel: "premium", membership: { status: "active", billingCycle: "yearly", expiresAt: "2025-01-01T00:00:00.000Z" } }
   ];
   for (const account of accounts) {
-    assert.equal(getAccessPolicy(account, now), UNLIMITED_WATCH_POLICY);
+    assert.equal(getAccessPolicy(account, now), UNLIMITED_ACCESS_POLICY);
   }
-  assert.deepEqual(UNLIMITED_WATCH_POLICY, {
+  assert.deepEqual(UNLIMITED_ACCESS_POLICY, {
     accessLevel: "unlimited",
     allowanceSeconds: null,
     cooldownSeconds: 0
