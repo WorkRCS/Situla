@@ -60,21 +60,23 @@ test("route navigation and user-triggered server requests share one top progress
   assert.match(css, /\.site-route-progress \{[\s\S]*?height:3px/);
 });
 
-test("TV and Anime use a compact title context while the Movie watch header remains unchanged", async () => {
+test("all watch pages remove title bars and use the shared floating Vidly controls", async () => {
   const tvPage = await read("../app/watch/tv/[tmdbId]/[season]/[episode]/page.jsx");
   const animePage = await read("../app/watch/anime/[malId]/[episode]/[audio]/page.jsx");
   const seriesPlayer = await read("../app/components/media-player.jsx");
+  const cartoonPlayer = await read("../app/components/cartoon-media-player.jsx");
   const moviePlayer = await read("../app/watch/[imdbId]/player.jsx");
+  const chrome = await read("../app/components/watch-player-chrome.jsx");
   const css = await read("../app/globals.css");
 
   assert.match(tvPage, /redirect\("\/new\/player\/tv\//);
   assert.match(animePage, /redirect\("\/new\/player\/anime\//);
-  assert.ok(seriesPlayer.includes('className="series-watch-context"'));
-  assert.ok(seriesPlayer.includes('className="series-watch-context"'));
-  assert.ok(seriesPlayer.includes('role="group" aria-label="Series player information"'));
-  assert.doesNotMatch(seriesPlayer, /watch-topbar|series-watch-topbar/);
-  assert.match(css, /\.series-watch-context\s*\{[\s\S]*?width:max-content/);
-  assert.match(css, /\.series-watch-context\s*\{[\s\S]*?max-width:min\(440px/);
-  assert.ok(moviePlayer.includes('className="watch-topbar"'));
-  assert.ok(moviePlayer.includes("watch-language-switch"));
+  for (const player of [seriesPlayer, cartoonPlayer, moviePlayer]) {
+    assert.match(player, /WatchPlayerChrome/);
+    assert.doesNotMatch(player, /<header className="watch-topbar"/);
+    assert.doesNotMatch(player, /className="series-watch-context"/);
+  }
+  assert.match(chrome, /Back to Situla/);
+  assert.match(chrome, /Screen brightness/);
+  assert.match(css, /\.watch-player-chrome/);
 });
