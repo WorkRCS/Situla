@@ -230,7 +230,6 @@ export function createCatalogResponseCache({
     if (Date.now() >= redisRetryAfter) {
       try {
         redis = await getRedis();
-        if (redis) noteRedisSuccess();
       } catch {
         noteRedisFailure();
       }
