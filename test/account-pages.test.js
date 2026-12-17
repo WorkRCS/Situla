@@ -48,10 +48,9 @@ test("Profile communicates unlimited access and removes membership and upgrade U
 
 test("The old app shell no longer advertises paid access or a tier-specific feed", async () => {
   const app = await read("../app/components/situla-app.jsx");
-  assert.ok(app.includes("const premiumCatalog = false;"));
   assert.ok(app.includes("Full access for everyone"));
   assert.ok(app.includes("No membership tiers, watch quotas or cooldowns."));
-  assert.doesNotMatch(app, /Explore Situla Premium|VIEW PLANS|planId === "premium"/);
+  assert.doesNotMatch(app, /Explore Situla Premium|VIEW PLANS|premiumCatalog|planId === "premium"/);
 });
 
 test("Main app header and workspace preserve responsive account navigation", async () => {
