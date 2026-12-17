@@ -6,7 +6,7 @@ const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
 test("new cinema app has working search, Kids Mode, and resilient poster images", async () => {
   const app = await read("../app/components/new-cinema-app.jsx");
-  const css = await read("../app/new-cinema.css");
+  const [css, detail] = await Promise.all([read("../app/new-cinema.css"), read("../app/components/new-title-detail.jsx")]);
 
   assert.match(app, /\/api\/cartoons\/search\?/);
   assert.match(app, /\/api\/search\?/);
@@ -36,4 +36,16 @@ test("new cinema app has working search, Kids Mode, and resilient poster images"
   assert.match(css, /@media \(max-width: 767px\)/);
   assert.match(css, /aspect-ratio: 2 \/ 3/);
   assert.match(css, /scroll-snap-type: x mandatory/);
+  assert.match(detail, /window\.setTimeout/);
+  assert.match(detail, /12_000/);
+  assert.match(detail, /router\.prefetch\(playerHref\)/);
+  assert.match(detail, /onPointerDown=\{warmPlayer\}/);
+  assert.match(detail, /playerReady/);
+  assert.match(detail, /Try again/);
+  assert.match(detail, /response\.url\?\.includes\("\/browser-check"\)/);
+  assert.match(css, /backdrop-filter: blur\(30px\)/);
+  assert.match(css, /\.new-media-card/);
+  assert.match(css, /\.new-bottom-dock a\.is-active/);
+  assert.match(css, /\.new-media-share/);
+  assert.match(css, /min-height: 44px/);
 });

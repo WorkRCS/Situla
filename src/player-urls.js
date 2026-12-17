@@ -22,6 +22,7 @@ function addVidlyOptions(url, startAt = 0) {
   // Leave playback controls, quality and subtitle options at Vidly's native defaults.
   // Situla only selects the Slate theme and supplies a resume position when present.
   url.searchParams.set("theme", SLATE_THEME);
+  url.searchParams.set("exit", "1");
   const resumeAt = Number(startAt);
   if (Number.isFinite(resumeAt) && resumeAt > 0) {
     url.searchParams.set("t", String(Math.floor(resumeAt)));

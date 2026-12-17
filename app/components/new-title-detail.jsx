@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Play, Star } from "lucide-react";
+import { ArrowLeft, Play, RefreshCw, Star } from "lucide-react";
 import { optimizeTmdbImageUrl } from "../../src/media-image.js";
 
 const API_PATH = Object.freeze({
@@ -23,7 +23,7 @@ function routeFor(kind, id, season, episode, audio) {
   return "/new";
 }
 
-export default function NewTitleDetail({ kind, id }) {
+export default function NewTitleDetail({ kind, id, playbackIssue = "" }) {
   const router = useRouter();
   const [item, setItem] = useState(null);
   const [episodes, setEpisodes] = useState([]);
@@ -33,6 +33,7 @@ export default function NewTitleDetail({ kind, id }) {
   const [loading, setLoading] = useState(true);
   const [episodeLoading, setEpisodeLoading] = useState(false);
   const [error, setError] = useState("");
+  const [retryVersion, setRetryVersion] = useState(0);
   const episodeRef = useRef(episode);
   episodeRef.current = episode;
   const imageCandidates = useMemo(() => Array.from(new Set([
@@ -58,6 +59,11 @@ export default function NewTitleDetail({ kind, id }) {
   useEffect(() => {
     const controller = new AbortController();
     async function loadTitle() {
+      let timedOut = false;
+      const timeout = window.setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, 12_000);
       setLoading(true);
       setError("");
       setItem(null);
@@ -67,30 +73,47 @@ export default function NewTitleDetail({ kind, id }) {
         const response = await fetch(endpoint, {
           cache: "no-store",
           credentials: "same-origin",
+          headers: { Accept: "application/json" },
           signal: controller.signal
         });
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok || !payload.item) throw new Error(payload.error || "Title details are unavailable.");
+        if (response.url?.includes("/browser-check")) {
+          const next = window.location.pathname + window.location.search;
+          window.location.assign("/browser-check?next=" + encodeURIComponent(next));
+          return;
+        }
+        const payload = await response.json().catch(() => null);
+        if (!response.ok || !payload || typeof payload !== "object" || !payload.item || typeof payload.item !== "object") {
+          throw new Error(payload?.error || "Title details are unavailable.");
+        }
         if (controller.signal.aborted) return;
         setItem(payload.item);
         try {
-          const saved = JSON.parse(localStorage.getItem(kind === "movie" ? "situla:progress:v1" : kind === "tv" ? "situla:tv-progress:v1" : "situla:anime-progress:v1") || "[]");
+          const storageKey = kind === "movie" ? "situla:progress:v1"
+            : kind === "tv" ? "situla:tv-progress:v1" : "situla:anime-progress:v1";
+          const saved = JSON.parse(localStorage.getItem(storageKey) || "[]");
           const progress = Array.isArray(saved) ? saved.find((entry) => kind === "movie"
-            ? entry.imdbId === id
-            : kind === "tv" ? Number(entry.tmdbId) === Number(id) : Number(entry.malId) === Number(id)) : null;
+            ? entry?.imdbId === id
+            : kind === "tv" ? Number(entry?.tmdbId) === Number(id) : Number(entry?.malId) === Number(id)) : null;
           if (progress?.season != null) setSeason(String(progress.season));
           if (progress?.episode != null) setEpisode(String(progress.episode));
-          if (progress?.audio) setAudio(progress.audio);
+          if (progress?.audio) setAudio(progress.audio === "dub" ? "dub" : "sub");
         } catch {}
       } catch (requestError) {
-        if (!controller.signal.aborted) setError(requestError.message || "Title details are unavailable.");
+        if (!controller.signal.aborted || timedOut) {
+          setError(timedOut
+            ? "The title request timed out. Check your connection and retry."
+            : requestError.message || "Title details are unavailable.");
+        }
       } finally {
-        if (!controller.signal.aborted) setLoading(false);
+        window.clearTimeout(timeout);
+        if (!controller.signal.aborted || timedOut) setLoading(false);
       }
     }
     loadTitle();
-    return () => controller.abort();
-  }, [kind, id]);
+    return () => {
+      controller.abort();
+    };
+  }, [kind, id, retryVersion]);
 
   const selectedSeason = Number(season) || 1;
   const episodeGuide = useMemo(() => Array.isArray(item?.episodeGuide) ? item.episodeGuide : [], [item]);
@@ -108,6 +131,7 @@ export default function NewTitleDetail({ kind, id }) {
   useEffect(() => {
     if (!item || !["tv", "cartoon_tv"].includes(kind)) {
       setEpisodes([]);
+      setEpisodeLoading(false);
       return undefined;
     }
     if (kind === "tv") {
@@ -115,38 +139,88 @@ export default function NewTitleDetail({ kind, id }) {
       if (inSeason.length) {
         setEpisodes(inSeason);
         if (!inSeason.some((entry) => Number(entry.episodeNumber) === Number(episodeRef.current))) setEpisode(String(inSeason[0].episodeNumber));
+        setEpisodeLoading(false);
         return undefined;
       }
     }
     const controller = new AbortController();
+    let timedOut = false;
+    const timeout = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 12_000);
     const endpoint = kind === "tv"
       ? "/api/tv/" + encodeURIComponent(id) + "/seasons/" + selectedSeason
       : "/api/cartoons/series/" + encodeURIComponent(id) + "/seasons/" + selectedSeason;
     setEpisodeLoading(true);
-    fetch(endpoint, { cache: "no-store", credentials: "same-origin", signal: controller.signal })
+    setError("");
+    fetch(endpoint, {
+      cache: "no-store",
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+      signal: controller.signal
+    })
       .then(async (response) => {
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(payload.error || "Episode guide unavailable.");
+        if (response.url?.includes("/browser-check")) {
+          const next = window.location.pathname + window.location.search;
+          window.location.assign("/browser-check?next=" + encodeURIComponent(next));
+          return null;
+        }
+        const payload = await response.json().catch(() => null);
+        if (!response.ok || !payload || typeof payload !== "object") {
+          throw new Error(payload?.error || "Episode guide unavailable.");
+        }
         const list = kind === "cartoon_tv" ? payload.items : payload.item?.episodes;
-        setEpisodes(Array.isArray(list) ? list : []);
-        if (Array.isArray(list) && list.length && !list.some((entry) => Number(entry.episodeNumber) === Number(episodeRef.current))) {
+        if (list !== undefined && !Array.isArray(list)) throw new Error("The episode guide returned an invalid response.");
+        return Array.isArray(list) ? list : [];
+      })
+      .then((list) => {
+        if (!list || controller.signal.aborted) return;
+        setEpisodes(list);
+        if (list.length && !list.some((entry) => Number(entry.episodeNumber) === Number(episodeRef.current))) {
           setEpisode(String(list[0].episodeNumber));
         }
       })
       .catch((requestError) => {
-        if (!controller.signal.aborted) setError(requestError.message || "Episode guide unavailable.");
+        if (!controller.signal.aborted || timedOut) {
+          setError(timedOut
+            ? "The episode guide request timed out. Please try again."
+            : requestError.message || "Episode guide unavailable.");
+          setEpisodes([]);
+        }
       })
       .finally(() => {
-        if (!controller.signal.aborted) setEpisodeLoading(false);
+        window.clearTimeout(timeout);
+        if (!controller.signal.aborted || timedOut) setEpisodeLoading(false);
       });
-    return () => controller.abort();
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
   }, [item, kind, id, selectedSeason, episodeGuide]);
 
   const poster = imageCandidates[posterIndex] || "";
   const backdrop = backdropCandidates[backdropIndex] || "";
+  const playbackNotice = playbackIssue === "access"
+    ? "Watch access could not be verified. You can try starting the player again."
+    : playbackIssue === "metadata"
+      ? "This title could not be prepared for playback. Please retry the title request."
+      : playbackIssue === "service"
+        ? "The playback service did not respond. Please try again."
+        : "";
   const title = kind === "anime" ? item?.titleEnglish || item?.title : item?.title;
   const playerHref = routeFor(kind, id, selectedSeason, Number(episode) || 1, audio);
   const warmPlayer = useCallback(() => router.prefetch(playerHref), [playerHref, router]);
+  const requiresEpisodeGuide = kind === "tv" || kind === "cartoon_tv";
+  const hasPlaybackId = kind === "movie"
+    ? Number(item?.tmdbId) > 0
+    : Number(id) > 0;
+  const playerReady = Boolean(item) && hasPlaybackId &&
+    (!requiresEpisodeGuide || (!episodeLoading && episodes.length > 0));
+
+  useEffect(() => {
+    if (playerReady && playerHref) router.prefetch(playerHref);
+  }, [playerReady, playerHref, router]);
 
   return (
     <main className="new-detail-page">
@@ -157,7 +231,7 @@ export default function NewTitleDetail({ kind, id }) {
         {loading ? (
           <div className="new-detail-loading"><span /><span /><span /></div>
         ) : error && !item ? (
-          <section className="new-detail-error" role="alert"><h1>Title unavailable</h1><p>{error}</p><Link href="/new">Return home</Link></section>
+          <section className="new-detail-error" role="alert"><h1>Title unavailable</h1><p>{error}</p><div className="new-detail-error-actions"><button type="button" className="new-secondary-action" onClick={() => setRetryVersion((version) => version + 1)}><RefreshCw size={16} />Try again</button><Link href="/new">Return home</Link></div></section>
         ) : item ? (
           <div className="new-detail-layout">
             {poster && <img className="new-detail-poster" src={optimizeTmdbImageUrl(poster, "w500")} alt={title + " poster"} onError={() => setPosterIndex((index) => index + 1)} />}
@@ -185,9 +259,16 @@ export default function NewTitleDetail({ kind, id }) {
                   )}
                 </div>
               )}
+              {playbackNotice && <p className="new-detail-playback-notice" role="status">{playbackNotice}</p>}
               {error && <p className="new-form-error" role="status">{error}</p>}
               <div className="new-hero-actions">
-                <Link href={playerHref} onMouseEnter={warmPlayer} onFocus={warmPlayer} className="new-primary-action"><Play size={18} fill="currentColor" />Play</Link>
+                {playerReady ? (
+                  <Link href={playerHref} onMouseEnter={warmPlayer} onFocus={warmPlayer} className="new-primary-action" onPointerDown={warmPlayer} onClick={warmPlayer}><Play size={18} fill="currentColor" />Play</Link>
+                ) : (
+                  <button type="button" className="new-primary-action" disabled aria-disabled="true">
+                    <Play size={18} fill="currentColor" />{episodeLoading ? "Preparing episode…" : "Episode unavailable"}
+                  </button>
+                )}
                 <button type="button" className="new-secondary-action" onClick={() => {
                   try {
                     const key = "situla:saved:v1";

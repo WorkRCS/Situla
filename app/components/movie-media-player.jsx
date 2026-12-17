@@ -18,6 +18,16 @@ export default function MovieMediaPlayer({ imdbId }) {
   const playbackSessionRef = useRef(null);
   const heartbeatQueueRef = useRef(Promise.resolve());
   const playingRef = useRef(false);
+  const detailHref = "/new/title/movie/" + encodeURIComponent(imdbId);
+  function returnToDetails(issue) {
+    const target = new URL(detailHref, window.location.origin);
+    target.searchParams.set("playbackError", issue);
+    window.location.replace(target.toString());
+  }
+  function returnToBrowserCheck() {
+    const next = window.location.pathname + window.location.search;
+    window.location.replace("/browser-check?next=" + encodeURIComponent(next));
+  }
 
   function sendPlaybackHeartbeat(playing, stop = false) {
     const sessionId = playbackSessionRef.current;
@@ -30,6 +40,7 @@ export default function MovieMediaPlayer({ imdbId }) {
           method: "POST",
           credentials: "same-origin",
           keepalive: Boolean(stop),
+          signal: stop ? undefined : AbortSignal.timeout(8_000),
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(stop ? { sessionId } : { sessionId, playing: Boolean(playing) })
         });
@@ -43,12 +54,14 @@ export default function MovieMediaPlayer({ imdbId }) {
           playbackSessionRef.current = null;
           setPlaybackSessionId(null);
           setPlaybackError(payload.error || "Your watch allowance has ended. Playback is locked until cooldown finishes.");
+          returnToDetails("access");
         }
       } catch {
         if (!stop) {
           playbackSessionRef.current = null;
           setPlaybackSessionId(null);
           setPlaybackError("The playback connection was lost. Reopen the Watch Page to verify access again.");
+          returnToDetails("service");
         }
       }
     };
@@ -66,6 +79,11 @@ export default function MovieMediaPlayer({ imdbId }) {
 
   useEffect(() => {
     const controller = new AbortController();
+    let timedOut = false;
+    const timeout = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 12_000);
     async function loadMovie() {
       try {
         const cached = JSON.parse(localStorage.getItem("situla:movie:" + imdbId) || "null");
@@ -77,8 +95,12 @@ export default function MovieMediaPlayer({ imdbId }) {
           cache: "no-store",
           signal: controller.signal
         });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(data.error || "Movie metadata is unavailable.");
+        if (response.url?.includes("/browser-check")) {
+          returnToBrowserCheck();
+          return;
+        }
+        const data = await response.json().catch(() => null);
+        if (!response.ok || !data || typeof data !== "object") throw new Error(data?.error || "Movie metadata is unavailable.");
         if (!data.item) throw new Error("Movie metadata was empty.");
         const hasVidlyId = Number(data.item.tmdbId) > 0;
         setMovie({
@@ -86,23 +108,34 @@ export default function MovieMediaPlayer({ imdbId }) {
           playerError: hasVidlyId ? "" : "This movie is missing its TMDB playback ID. Refresh the movie metadata before opening Vidly."
         });
         setCatalogVerified(hasVidlyId);
+        if (!hasVidlyId) returnToDetails("metadata");
       } catch (error) {
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted || timedOut) {
           setMovie((current) => current
             ? { ...current, playerError: error.message || "Unable to load this movie." }
             : { imdbId, playerError: error.message || "Unable to load this movie." });
+          returnToDetails(timedOut ? "service" : "metadata");
         }
       } finally {
-        if (!controller.signal.aborted) setLoading(false);
+        window.clearTimeout(timeout);
+        if (!controller.signal.aborted || timedOut) setLoading(false);
       }
     }
     loadMovie();
-    return () => controller.abort();
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
   }, [imdbId]);
 
   useEffect(() => {
     if (!catalogVerified) return undefined;
     const controller = new AbortController();
+    let timedOut = false;
+    const timeout = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 12_000);
     let createdSessionId = null;
     async function authorizePlayback() {
       setPlaybackError("");
@@ -116,17 +149,27 @@ export default function MovieMediaPlayer({ imdbId }) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ mediaType: "movie", mediaId: imdbId })
         });
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok || !payload.sessionId) throw new Error(payload.error || "Watch access could not be verified.");
+        if (response.url?.includes("/browser-check")) {
+          returnToBrowserCheck();
+          return;
+        }
+        const payload = await response.json().catch(() => null);
+        if (!response.ok || !payload?.sessionId) throw new Error(payload?.error || "Watch access could not be verified.");
         createdSessionId = payload.sessionId;
         playbackSessionRef.current = payload.sessionId;
         setPlaybackSessionId(payload.sessionId);
       } catch (error) {
-        if (!controller.signal.aborted) setPlaybackError(error.message || "Watch access could not be verified.");
+        if (!controller.signal.aborted || timedOut) {
+          setPlaybackError(error.message || "Watch access could not be verified.");
+          returnToDetails(timedOut ? "service" : "access");
+        }
+      } finally {
+        window.clearTimeout(timeout);
       }
     }
     authorizePlayback();
     return () => {
+      window.clearTimeout(timeout);
       controller.abort();
       if (createdSessionId && playbackSessionRef.current === createdSessionId) {
         sendPlaybackHeartbeat(false, true);

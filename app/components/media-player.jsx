@@ -29,6 +29,24 @@ export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode
   const playbackSessionRef = useRef(null);
   const heartbeatQueueRef = useRef(Promise.resolve());
   const playingRef = useRef(false);
+  const detailHref = kind === "tv" && tvRoute
+    ? "/new/title/tv/" + encodeURIComponent(tvRoute.tmdbId)
+    : kind === "anime" && animeRoute
+      ? "/new/title/anime/" + encodeURIComponent(animeRoute.malId)
+      : "/new";
+  function returnToDetails(issue) {
+    if (detailHref === "/new") {
+      window.location.replace("/new");
+      return;
+    }
+    const target = new URL(detailHref, window.location.origin);
+    target.searchParams.set("playbackError", issue);
+    window.location.replace(target.toString());
+  }
+  function returnToBrowserCheck() {
+    const next = window.location.pathname + window.location.search;
+    window.location.replace("/browser-check?next=" + encodeURIComponent(next));
+  }
   const mediaKey = kind === "tv" && tvRoute
     ? "tv:" + tvRoute.tmdbId + ":" + tvRoute.season + ":" + tvRoute.episode
     : kind === "anime" && animeRoute
@@ -46,6 +64,7 @@ export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode
           method: "POST",
           credentials: "same-origin",
           keepalive: Boolean(stop),
+          signal: stop ? undefined : AbortSignal.timeout(8_000),
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(stop ? { sessionId } : { sessionId, playing: Boolean(playing) })
         });
@@ -59,12 +78,14 @@ export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode
           playbackSessionRef.current = null;
           setPlaybackSessionId(null);
           setMetadataError(payload.error || "Your watch allowance has ended. Playback is locked until cooldown finishes.");
+          returnToDetails("access");
         }
       } catch {
         if (!stop) {
           playbackSessionRef.current = null;
           setPlaybackSessionId(null);
           setMetadataError("The playback connection was lost. Reopen the Watch Page to verify access again.");
+          returnToDetails("service");
         }
       }
     };
@@ -74,12 +95,18 @@ export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode
 
   useEffect(() => {
     const controller = new AbortController();
+    let timedOut = false;
+    const timeout = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 12_000);
     setLoading(true);
     setMetadataError("");
     setVerifiedMediaKey("");
     if ((kind === "tv" && !tvRoute) || (kind === "anime" && !animeRoute)) {
       setMetadataError("This episode link is invalid. Return to the series and choose an episode.");
       setLoading(false);
+      returnToDetails("metadata");
       return () => controller.abort();
     }
 
@@ -89,11 +116,16 @@ export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode
 
     fetch(endpoint, { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok || !payload.item || typeof payload.item !== "object") {
+        if (response.url?.includes("/browser-check")) {
+          returnToBrowserCheck();
+          return null;
+        }
+        const payload = await response.json().catch(() => null);
+        if (!response.ok || !payload || !payload.item || typeof payload.item !== "object") {
           throw new Error(payload.error || "Series metadata is unavailable.");
         }
 
+        if (!payload || controller.signal.aborted) return;
         const preferredTitle = payload.item.titleEnglish || payload.item.title;
         setTitle(typeof preferredTitle === "string" && preferredTitle.trim()
           ? preferredTitle.trim()
@@ -124,15 +156,20 @@ export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode
         setVerifiedMediaKey(mediaKey);
       })
       .catch((requestError) => {
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted || timedOut) {
           setMetadataError(requestError.message || "Series metadata is unavailable.");
+          returnToDetails(timedOut ? "service" : "metadata");
         }
       })
       .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+        window.clearTimeout(timeout);
+        if (!controller.signal.aborted || timedOut) setLoading(false);
       });
 
-    return () => controller.abort();
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
   }, [kind, tmdbId, malId, season, episode, tvRoute?.tmdbId, animeRoute?.malId, animeRoute?.episode, animeRoute?.audio, mediaKey]);
 
   useEffect(() => {
@@ -152,6 +189,11 @@ export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode
   useEffect(() => {
     if (!mediaKey || verifiedMediaKey !== mediaKey) return undefined;
     const controller = new AbortController();
+    let timedOut = false;
+    const timeout = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 12_000);
     let createdSessionId = null;
     async function authorizePlayback() {
       setMetadataError("");
@@ -168,17 +210,27 @@ export default function SeriesMediaPlayer({ kind, tmdbId, malId, season, episode
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(media)
         });
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok || !payload.sessionId) throw new Error(payload.error || "Watch access could not be verified.");
+        if (response.url?.includes("/browser-check")) {
+          returnToBrowserCheck();
+          return;
+        }
+        const payload = await response.json().catch(() => null);
+        if (!response.ok || !payload?.sessionId) throw new Error(payload?.error || "Watch access could not be verified.");
         createdSessionId = payload.sessionId;
         playbackSessionRef.current = payload.sessionId;
         setPlaybackSessionId(payload.sessionId);
       } catch (error) {
-        if (!controller.signal.aborted) setMetadataError(error.message || "Watch access could not be verified.");
+        if (!controller.signal.aborted || timedOut) {
+          setMetadataError(error.message || "Watch access could not be verified.");
+          returnToDetails(timedOut ? "service" : "access");
+        }
+      } finally {
+        window.clearTimeout(timeout);
       }
     }
     authorizePlayback();
     return () => {
+      window.clearTimeout(timeout);
       controller.abort();
       if (createdSessionId && playbackSessionRef.current === createdSessionId) {
         sendPlaybackHeartbeat(false, true);

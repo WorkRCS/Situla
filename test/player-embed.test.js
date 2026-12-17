@@ -13,12 +13,14 @@ test("Movies, TV, Anime and Cartoons all produce Vidly Slate playback URLs", () 
   const movie = new URL(moviePlaybackUrl(603, 90));
   assert.equal(movie.origin + movie.pathname, "https://vidly.pro/movie/603");
   assert.equal(movie.searchParams.get("theme"), "slate");
+  assert.equal(movie.searchParams.get("exit"), "1");
   assert.equal(movie.searchParams.get("t"), "90");
   assert.equal(movie.searchParams.has("color"), false);
   assert.equal(movie.searchParams.has("autoplay"), false);
   const tv = new URL(tvSeriesPlaybackUrl(1399, 2, 8, 128));
   assert.equal(tv.origin + tv.pathname, "https://vidly.pro/tv/1399/2/8");
   assert.equal(tv.searchParams.get("theme"), "slate");
+  assert.equal(tv.searchParams.get("exit"), "1");
   assert.equal(tv.searchParams.has("nextEpisode"), false);
   assert.equal(tv.searchParams.has("color"), false);
   assert.equal(tv.searchParams.has("autoplay"), false);
@@ -27,16 +29,19 @@ test("Movies, TV, Anime and Cartoons all produce Vidly Slate playback URLs", () 
   assert.equal(anime.origin + anime.pathname, "https://vidly.pro/anime/mal/5114/64");
   assert.equal(anime.searchParams.get("audio"), "dub");
   assert.equal(anime.searchParams.get("theme"), "slate");
+  assert.equal(anime.searchParams.get("exit"), "1");
   assert.equal(anime.searchParams.has("nextEpisode"), false);
   assert.equal(anime.searchParams.has("color"), false);
   assert.equal(anime.searchParams.has("autoplay"), false);
   const cartoonMovie = new URL(cartoonMoviePlaybackUrl(23456, 12));
   assert.equal(cartoonMovie.origin + cartoonMovie.pathname, "https://vidly.pro/movie/23456");
   assert.equal(cartoonMovie.searchParams.get("theme"), "slate");
+  assert.equal(cartoonMovie.searchParams.get("exit"), "1");
   assert.equal(cartoonMovie.searchParams.get("t"), "12");
   const cartoonTv = new URL(cartoonTvPlaybackUrl(23456, 2, 7));
   assert.equal(cartoonTv.origin + cartoonTv.pathname, "https://vidly.pro/tv/23456/2/7");
   assert.equal(cartoonTv.searchParams.get("theme"), "slate");
+  assert.equal(cartoonTv.searchParams.get("exit"), "1");
   assert.equal(cartoonTv.searchParams.has("nextEpisode"), false);
   assert.equal(VIDLY_PLAYBACK_ORIGIN, "https://vidly.pro");
 });
@@ -76,6 +81,9 @@ test("all media players render only Vidly's iframe and keep trusted event handli
     assert.match(player, /src=\{playerUrl \|\| "about:blank"\}/);
     assert.match(player, /allowFullScreen/);
     assert.doesNotMatch(player, /WatchPlayerNavigation|WatchPlayerChrome|brightness|watch-player-display|player-message|<nav|<button/);
+    assert.match(player, /returnToDetails/);
+    assert.match(player, /returnToBrowserCheck/);
+    assert.match(player, /playbackError/);
     assert.match(player, /event\.origin !== VIDLY_PLAYBACK_ORIGIN/);
   }
   await assert.rejects(read("../app/components/watch-player-navigation.jsx"));

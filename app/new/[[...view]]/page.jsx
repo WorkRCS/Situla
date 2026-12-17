@@ -15,7 +15,10 @@ export default async function NewRoutePage({ params, searchParams }) {
   if (parts[0] === "title" && parts.length === 3) {
     const [, kind, id] = parts;
     if (["movie", "tv", "anime", "cartoon_movie", "cartoon_tv"].includes(kind) && id) {
-      return <NewCinemaApp view="detail"><NewTitleDetail kind={kind} id={id} /></NewCinemaApp>;
+      const playbackIssue = ["access", "metadata", "service"].includes(String(resolvedSearch?.playbackError || ""))
+        ? String(resolvedSearch.playbackError)
+        : "";
+      return <NewCinemaApp view="detail"><NewTitleDetail kind={kind} id={id} playbackIssue={playbackIssue} /></NewCinemaApp>;
     }
   }
   if (parts[0] === "player") {

@@ -68,8 +68,28 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
     ? "cartoon_movie:" + tmdbId
     : "cartoon_tv:" + tmdbId + ":s" + seasonNumber + ":e" + episodeNumber;
 
+  const detailHref = isMovie
+    ? "/new/title/cartoon_movie/" + encodeURIComponent(tmdbId)
+    : "/new/title/cartoon_tv/" + encodeURIComponent(tmdbId);
+
+  function returnToDetails(issue) {
+    const target = new URL(detailHref, window.location.origin);
+    target.searchParams.set("playbackError", issue);
+    window.location.replace(target.toString());
+  }
+
+  function returnToBrowserCheck() {
+    const next = window.location.pathname + window.location.search;
+    window.location.replace("/browser-check?next=" + encodeURIComponent(next));
+  }
+
   useEffect(() => {
     const controller = new AbortController();
+    let timedOut = false;
+    const timeout = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 12_000);
     async function loadMetadata() {
       setLoading(true);
       setError("");
@@ -85,8 +105,14 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
         const response = await fetch(endpoint, {
           cache: "no-store", credentials: "same-origin", signal: controller.signal
         });
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok || !payload.item) throw new Error(payload.error || "Approved cartoon title not found.");
+        if (response.url?.includes("/browser-check")) {
+          returnToBrowserCheck();
+          return;
+        }
+        const payload = await response.json().catch(() => null);
+        if (!response.ok || !payload || typeof payload !== "object" || !payload.item || typeof payload.item !== "object") {
+          throw new Error(payload?.error || "Approved cartoon title not found.");
+        }
         if (controller.signal.aborted) return;
         setItem(payload.item);
 
@@ -109,18 +135,30 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
         }
         setPlaybackReady(true);
       } catch (requestError) {
-        if (!controller.signal.aborted) setError(requestError.message || "Cartoon playback metadata could not be loaded.");
+        if (!controller.signal.aborted || timedOut) {
+          setError(requestError.message || "Cartoon playback metadata could not be loaded.");
+          returnToDetails(timedOut ? "service" : "metadata");
+        }
       } finally {
-        if (!controller.signal.aborted) setLoading(false);
+        window.clearTimeout(timeout);
+        if (!controller.signal.aborted || timedOut) setLoading(false);
       }
     }
     loadMetadata();
-    return () => controller.abort();
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
   }, [isMovie, tmdbId, seasonNumber, episodeNumber, historyKey]);
 
   useEffect(() => {
     if (!playbackReady || !iframeUrl) return undefined;
     const controller = new AbortController();
+    let timedOut = false;
+    const timeout = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 12_000);
     let createdSession = "";
     async function authorize() {
       try {
@@ -133,8 +171,12 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
             ? { mediaType, mediaId: String(tmdbId) }
             : { mediaType, mediaId: String(tmdbId), season: Number(seasonNumber), episode: Number(episodeNumber) })
         });
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok || !payload.sessionId) throw new Error(payload.error || "Watch access could not be verified.");
+        if (response.url?.includes("/browser-check")) {
+          returnToBrowserCheck();
+          return;
+        }
+        const payload = await response.json().catch(() => null);
+        if (!response.ok || !payload?.sessionId) throw new Error(payload?.error || "Watch access could not be verified.");
         if (controller.signal.aborted) {
           void stopSession(payload.sessionId);
           return;
@@ -143,11 +185,17 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
         sessionRef.current = payload.sessionId;
         setSessionId(payload.sessionId);
       } catch (requestError) {
-        if (!controller.signal.aborted) setError(requestError.message || "Watch access could not be verified.");
+        if (!controller.signal.aborted || timedOut) {
+          setError(requestError.message || "Watch access could not be verified.");
+          returnToDetails(timedOut ? "service" : "access");
+        }
+      } finally {
+        window.clearTimeout(timeout);
       }
     }
     authorize();
     return () => {
+      window.clearTimeout(timeout);
       controller.abort();
       if (createdSession) {
         void stopSession(createdSession);
@@ -163,6 +211,7 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
       await fetch("/api/playback/heartbeat", {
         method: "POST",
         credentials: "same-origin",
+        signal: AbortSignal.timeout(8_000),
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ sessionId: activeSession, playing: Boolean(isPlaying) })
       });
