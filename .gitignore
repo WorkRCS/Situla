@@ -23,3 +23,7 @@ android/.idea/
 # Generated cartoon seed files and local cache
 data/.cartoon-seed-cache/
 data/cartoon-*.generated.json
+
+# Generated global catalogue seed cache and report
+data/.global-catalog-seed-cache/
+data/global-catalog-seed-report.json
