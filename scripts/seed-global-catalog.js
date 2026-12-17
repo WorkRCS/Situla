@@ -409,6 +409,7 @@ function mapMovie(details, candidate) {
   const collection = details.belongs_to_collection;
   return {
     imdbId,
+    tmdbId: Number(details.id),
     title,
     originalTitle,
     overview,
