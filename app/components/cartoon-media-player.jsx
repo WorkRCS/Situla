@@ -10,6 +10,7 @@ import {
 } from "../../src/player-urls.js";
 import IframeConnectionHints from "./iframe-connection-hints.jsx";
 import { attachFullscreenLandscapeLock } from "../../src/player-fullscreen.js";
+import WatchPlayerChrome from "./watch-player-chrome.jsx";
 
 function readResume(key) {
   try {
@@ -65,6 +66,7 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
   const [playbackRetryVersion, setPlaybackRetryVersion] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [brightness, setBrightness] = useState(1);
 
   const isMovie = type === "movie";
   const mediaType = isMovie ? "cartoon_movie" : "cartoon_tv";
@@ -272,7 +274,8 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
           key={playerUrl}
           className={"watch-frame" + (isMovie ? "" : " series-watch-frame")}
           src={playerUrl}
-          title={title + (isMovie ? " cartoon movie player" : " · S" + seasonNumber + " E" + episodeNumber)}
+          style={{ filter: "brightness(" + brightness + ")" }}
+          title={title + (isMovie ? " cartoon movie player" : " · S" + seasonNumber + " E" + episodeNumber) + " · Vidly Slate"}
           allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
           allowFullScreen
           referrerPolicy="strict-origin-when-cross-origin"
@@ -309,26 +312,12 @@ export default function CartoonMediaPlayer({ type, tmdbId, seasonNumber, episode
           </div>
         </div>
       )}
-      {isMovie ? (
-        <header className="watch-topbar cartoon-watch-topbar">
-          <button type="button" onClick={backToDetail} className="watch-control" aria-label="Back to Cartoon Movies">
-            <i className="bi bi-arrow-left" aria-hidden="true" />
-          </button>
-          <div className="watch-title">
-            <div className="cartoon-player-brand"><img src="/icon.svg" alt="" width="24" height="24" /><p className="cartoon-player-kicker">SITULA PLAYER · CARTOON MOVIE</p></div>
-            <h1 className="truncate text-sm font-bold">{title}</h1>
-          </div>
-        </header>
-      ) : (
-        <div className="series-watch-context cartoon-watch-context" role="group" aria-label="Cartoon episode player information">
-          <button type="button" onClick={backToDetail} className="watch-control" aria-label="Back to Cartoon Series">
-            <i className="bi bi-arrow-left" aria-hidden="true" />
-          </button>
-          <div className="watch-title">
-            <div className="cartoon-player-brand"><img src="/icon.svg" alt="" width="24" height="24" /><p className="cartoon-player-kicker">SITULA · CARTOON TV PLAYER</p></div>
-            <h1 className="truncate text-sm font-bold">{title}{episodeLabel}</h1>
-          </div>
-        </div>
+      {playerUrl && (
+        <WatchPlayerChrome
+          onBack={backToDetail}
+          brightness={brightness}
+          onBrightnessChange={setBrightness}
+        />
       )}
     </main>
   );
