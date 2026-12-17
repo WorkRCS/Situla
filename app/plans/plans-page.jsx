@@ -29,7 +29,7 @@ export default function PlansPage() {
         <section className="plans-intro" aria-labelledby="plans-title">
           <span className="plans-eyebrow">SITULA ACCESS</span>
           <h1 id="plans-title">One experience. No tiers.</h1>
-          <p>Situla no longer separates access into Guest, Free or Premium plans. Every visitor can browse and watch without membership-based quotas or cooldowns.</p>
+          <p>Situla offers the same full experience to every visitor. Browse and watch without account-based quotas or cooldowns.</p>
         </section>
 
         <section className="plans-cards" aria-label="Included Situla access">
