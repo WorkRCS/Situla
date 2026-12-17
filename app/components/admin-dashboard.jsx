@@ -467,7 +467,6 @@ export default function AdminDashboard() {
             <div className="admin-detail-actions">{guestMore && <button className="admin-secondary-button" onClick={loadGuestMore} disabled={guestLoading}>{guestLoading ? "Loading…" : "Load 10 older visits"}</button>}</div>
             <h3 className="admin-subheading">Watch activity</h3>
             {guestDetail.playback.length ? <div className="admin-simple-list">{guestDetail.playback.map((item,index) => <div key={index}><span>{item.mediaType.toUpperCase()} · {item.mediaId}{item.episode ? " · Ep " + item.episode : ""}</span><small>{dateTime(item.startedAt)} · {item.status}</small></div>)}</div> : <p className="admin-muted">No playback sessions recorded.</p>}
-            <p className="admin-muted">Historical playback time recorded: {duration(guestDetail.usage.watchedSeconds)} · Last watched {dateTime(guestDetail.usage.lastUsedAt)}</p>
           </>}
         </div> : modal === "users" && selectedUser ? <div className="admin-detail-view">
           <button className="admin-back-button" onClick={() => { setSelectedUser(null); setUserDetail(null); }}><ArrowLeft size={15} /> Back to users</button>
@@ -494,7 +493,6 @@ export default function AdminDashboard() {
               <div><span>WATCH LIMIT</span><strong>None</strong></div>
               <div><span>COOLDOWN</span><strong>None</strong></div>
               <div><span>ACTIVE TIME</span><strong>{duration(userDetail.totals.activeSeconds)}</strong></div>
-              <div><span>WATCH TIME</span><strong>{duration(userDetail.usage.watchedSeconds)}</strong></div>
               <div><span>RECORDED SESSIONS</span><strong>{userDetail.activityPage.total.toLocaleString("en-IN")}</strong></div>
             </div>
             <div className="admin-detail-actions">
