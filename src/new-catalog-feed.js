@@ -1,32 +1,37 @@
-function source(kind, path, limit, page) {
+function source(kind, path, limit, page, refreshSeed) {
   const query = new URLSearchParams({ page: String(page), limit: String(limit) });
-  if (kind.startsWith("cartoon_")) query.set("sort", "popular");
+  if (kind.startsWith("cartoon_")) {
+    query.set("sort", "random");
+  } else if (page === 1) {
+    query.set("random", "true");
+  }
+  if (refreshSeed) query.set("seed", refreshSeed);
   return { kind, path: path + "?" + query.toString(), limit };
 }
 
-function cartoonSources(page, movieLimit = 8, seriesLimit = 8) {
+function cartoonSources(page, movieLimit = 8, seriesLimit = 8, refreshSeed) {
   return [
-    source("cartoon_movie", "/api/cartoons/movies", movieLimit, page),
-    source("cartoon_tv", "/api/cartoons/series", seriesLimit, page)
+    source("cartoon_movie", "/api/cartoons/movies", movieLimit, page, refreshSeed),
+    source("cartoon_tv", "/api/cartoons/series", seriesLimit, page, refreshSeed)
   ];
 }
 
-export function getNewCatalogSources(view, kidsMode, page) {
+export function getNewCatalogSources(view, kidsMode, page, refreshSeed) {
   if (view === "cartoons" || kidsMode) {
-    if (view === "movies") return [source("cartoon_movie", "/api/cartoons/movies", 16, page)];
-    if (view === "tv") return [source("cartoon_tv", "/api/cartoons/series", 16, page)];
-    if (view === "anime") return cartoonSources(page);
+    if (view === "movies") return [source("cartoon_movie", "/api/cartoons/movies", 16, page, refreshSeed)];
+    if (view === "tv") return [source("cartoon_tv", "/api/cartoons/series", 16, page, refreshSeed)];
+    if (view === "anime") return cartoonSources(page, 8, 8, refreshSeed);
     return cartoonSources(page);
   }
-  if (view === "movies") return [source("movie", "/api/movies", 16, page)];
-  if (view === "tv") return [source("tv", "/api/tv", 16, page)];
-  if (view === "anime") return [source("anime", "/api/anime", 16, page)];
+  if (view === "movies") return [source("movie", "/api/movies", 16, page, refreshSeed)];
+  if (view === "tv") return [source("tv", "/api/tv", 16, page, refreshSeed)];
+  if (view === "anime") return [source("anime", "/api/anime", 16, page, refreshSeed)];
   if (view === "home") {
     return [
-      source("movie", "/api/movies", 4, page),
-      source("tv", "/api/tv", 4, page),
-      source("anime", "/api/anime", 4, page),
-      ...cartoonSources(page, 2, 2)
+      source("movie", "/api/movies", 4, page, refreshSeed),
+      source("tv", "/api/tv", 4, page, refreshSeed),
+      source("anime", "/api/anime", 4, page, refreshSeed),
+      ...cartoonSources(page, 2, 2, refreshSeed)
     ];
   }
   return [];
@@ -72,7 +77,11 @@ export function mergeFreshCatalogItems(current, incoming) {
 }
 
 export async function fetchNewCatalogBatch({ view, kidsMode, page, signal, fetchImpl = fetch }) {
-  const sources = getNewCatalogSources(view, kidsMode, page);
+  // A unique seed keeps page-one random responses distinct across refreshes,
+  // including when the shared Redis cache is enabled.
+  const refreshSeed = globalThis.crypto?.randomUUID?.() ||
+    (Date.now().toString(36) + "-" + Math.random().toString(36).slice(2));
+  const sources = getNewCatalogSources(view, kidsMode, page, refreshSeed);
   const responses = await Promise.all(sources.map(async (catalogSource) => {
     try {
       const response = await fetchImpl(catalogSource.path, {
