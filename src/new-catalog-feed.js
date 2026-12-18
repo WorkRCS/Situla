@@ -44,14 +44,18 @@ export function readNewCatalogItems(payload) {
   return null;
 }
 
-function catalogItemKey(item) {
-  const kind = item?._kind || item?.mediaType || "movie";
+export function getSavedKey(item, kind = item?._kind || item?.mediaType || "movie") {
   const id = kind === "movie"
     ? item?.imdbId
     : ["tv", "cartoon_movie", "cartoon_tv"].includes(kind)
       ? item?.tmdbId
       : item?.malId;
-  return id === undefined || id === null || id === "" ? "" : kind + ":" + String(id);
+  return kind + ":" + String(id || "");
+}
+
+function catalogItemKey(item) {
+  const key = getSavedKey(item);
+  return key.endsWith(":") ? "" : key;
 }
 
 export function mergeCatalogItems(current, incoming) {

@@ -31,7 +31,7 @@ import {
   X
 } from "lucide-react";
 import { optimizeTmdbImageUrl } from "../../src/media-image";
-import { fetchNewCatalogBatch, mergeCatalogItems, mergeFreshCatalogItems } from "../../src/new-catalog-feed.js";
+import { fetchNewCatalogBatch, getSavedKey, mergeCatalogItems, mergeFreshCatalogItems } from "../../src/new-catalog-feed.js";
 
 const SHARE_POSTER_CACHE_LIMIT = 8;
 const SHARE_POSTER_MAX_BYTES = 8 * 1024 * 1024;

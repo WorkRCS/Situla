@@ -13,6 +13,8 @@ test("new cinema app has working search, Kids Mode, and resilient poster images"
   assert.match(app, /AbortController/);
   assert.match(app, /Kids Mode/);
   assert.match(app, /\/api\/kids-mode/);
+  assert.match(app, /import \{[^}]*getSavedKey[^}]*\} from "\.\.\/\.\.\/src\/new-catalog-feed\.js"/);
+  assert.match(app, /getSavedKey\(item, itemKind\)/);
   assert.match(app, /function SafeImage/);
   assert.match(app, /posterFallbackUrl/);
   assert.match(app, /situla:watch-history:v1/);

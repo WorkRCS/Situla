@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   fetchNewCatalogBatch,
   getNewCatalogSources,
+  getSavedKey,
   mergeCatalogItems,
   mergeFreshCatalogItems,
   readNewCatalogItems
@@ -19,6 +20,14 @@ test("catalog refresh prepends unseen titles, updates known titles and preserves
   ]);
   assert.deepEqual(refreshed.map((item) => item.title), ["New title", "Updated first", "Series"]);
   assert.deepEqual(refreshed.map((item) => item.imdbId || item.tmdbId), ["tt0000003", "tt0000001", 2]);
+});
+
+test("catalogue card and saved-list keys are exported for the client UI", () => {
+  assert.equal(getSavedKey({ _kind: "movie", imdbId: "tt1234567" }), "movie:tt1234567");
+  assert.equal(getSavedKey({ _kind: "tv", tmdbId: 42 }), "tv:42");
+  assert.equal(getSavedKey({ _kind: "cartoon_movie", tmdbId: 43 }), "cartoon_movie:43");
+  assert.equal(getSavedKey({ _kind: "anime", malId: 44 }), "anime:44");
+  assert.equal(getSavedKey({ _kind: "movie" }), "movie:");
 });
 
 test("append-only catalogue merging deduplicates known IDs without collapsing keyless records", () => {
