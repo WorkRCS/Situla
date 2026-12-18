@@ -31,7 +31,7 @@ import {
   X
 } from "lucide-react";
 import { optimizeTmdbImageUrl } from "../../src/media-image";
-import { fetchNewCatalogBatch, mergeFreshCatalogItems } from "../../src/new-catalog-feed.js";
+import { fetchNewCatalogBatch, mergeCatalogItems, mergeFreshCatalogItems } from "../../src/new-catalog-feed.js";
 
 const SHARE_POSTER_CACHE_LIMIT = 8;
 const SHARE_POSTER_MAX_BYTES = 8 * 1024 * 1024;
@@ -192,24 +192,6 @@ function playerRoute(item, kind) {
       : mediaRoute(item, kind);
   }
   return null;
-}
-
-function getSavedKey(item, kind) {
-  const id = kind === "movie" ? item.imdbId : kind === "tv" || kind === "cartoon_tv" || kind === "cartoon_movie" ? item.tmdbId : item.malId;
-  return kind + ":" + String(id || "");
-}
-
-function mergeCatalogItems(current, incoming) {
-  const seen = new Set(current.map((item) => getSavedKey(item, item._kind || item.mediaType || "movie")));
-  const next = current.slice();
-  incoming.forEach((item) => {
-    const key = getSavedKey(item, item._kind || item.mediaType || "movie");
-    if (!seen.has(key)) {
-      seen.add(key);
-      next.push(item);
-    }
-  });
-  return next;
 }
 
 function imageCandidates(item) {

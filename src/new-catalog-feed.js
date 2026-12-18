@@ -54,21 +54,46 @@ function catalogItemKey(item) {
   return id === undefined || id === null || id === "" ? "" : kind + ":" + String(id);
 }
 
+export function mergeCatalogItems(current, incoming) {
+  const seen = new Set();
+  const merged = [];
+
+  // Keep existing order, but clean up any duplicate canonical IDs already in state.
+  for (const item of current) {
+    const key = catalogItemKey(item);
+    if (key && seen.has(key)) continue;
+    if (key) seen.add(key);
+    merged.push(item);
+  }
+
+  for (const item of incoming) {
+    const key = catalogItemKey(item);
+    // Items without a canonical ID cannot be safely deduplicated. Preserve them
+    // rather than treating every missing ID in a category as the same record.
+    if (key && seen.has(key)) continue;
+    if (key) seen.add(key);
+    merged.push(item);
+  }
+
+  return merged;
+}
+
 export function mergeFreshCatalogItems(current, incoming) {
   const currentKeys = new Set(current.map(catalogItemKey).filter(Boolean));
   const incomingByKey = new Map();
-  const fresh = [];
+  const incomingOrder = [];
 
   for (const item of incoming) {
     const key = catalogItemKey(item);
     if (!key) continue;
+    if (!incomingByKey.has(key)) incomingOrder.push(key);
+    // Keep the last complete version if a response repeats the same ID.
     incomingByKey.set(key, item);
-    if (!currentKeys.has(key)) {
-      currentKeys.add(key);
-      fresh.push(item);
-    }
   }
 
+  const fresh = incomingOrder
+    .filter((key) => !currentKeys.has(key))
+    .map((key) => incomingByKey.get(key));
   const updatedCurrent = current.map((item) => {
     const update = incomingByKey.get(catalogItemKey(item));
     return update ? { ...item, ...update } : item;

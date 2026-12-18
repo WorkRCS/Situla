@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   fetchNewCatalogBatch,
   getNewCatalogSources,
+  mergeCatalogItems,
   mergeFreshCatalogItems,
   readNewCatalogItems
 } from "../src/new-catalog-feed.js";
@@ -18,6 +19,48 @@ test("catalog refresh prepends unseen titles, updates known titles and preserves
   ]);
   assert.deepEqual(refreshed.map((item) => item.title), ["New title", "Updated first", "Series"]);
   assert.deepEqual(refreshed.map((item) => item.imdbId || item.tmdbId), ["tt0000003", "tt0000001", 2]);
+});
+
+test("append-only catalogue merging deduplicates known IDs without collapsing keyless records", () => {
+  const current = [
+    { _kind: "movie", imdbId: "tt0000001", title: "First" },
+    { _kind: "movie", imdbId: "tt0000001", title: "Duplicate current" },
+    { _kind: "tv", tmdbId: 2, title: "Series" }
+  ];
+  const merged = mergeCatalogItems(current, [
+    { _kind: "movie", imdbId: "tt0000001", title: "Already loaded" },
+    { _kind: "cartoon_movie", tmdbId: 3, title: "Cartoon" },
+    { _kind: "cartoon_movie", tmdbId: 3, title: "Duplicate cartoon" },
+    { _kind: "movie", title: "Missing ID one" },
+    { _kind: "movie", title: "Missing ID two" }
+  ]);
+
+  assert.deepEqual(merged.map((item) => item.title), [
+    "First",
+    "Series",
+    "Cartoon",
+    "Missing ID one",
+    "Missing ID two"
+  ]);
+});
+
+test("fresh catalogue merging keeps the latest version of repeated incoming IDs", () => {
+  const existing = [
+    { _kind: "movie", imdbId: "tt0000001", title: "Old title" },
+    { _kind: "tv", tmdbId: 2, title: "Series" }
+  ];
+  const refreshed = mergeFreshCatalogItems(existing, [
+    { _kind: "movie", imdbId: "tt0000001", title: "Updated title" },
+    { _kind: "movie", imdbId: "tt0000003", title: "New title v1" },
+    { _kind: "movie", imdbId: "tt0000003", title: "New title v2" },
+    { _kind: "movie", title: "No canonical ID" }
+  ]);
+
+  assert.deepEqual(refreshed.map((item) => item.title), [
+    "New title v2",
+    "Updated title",
+    "Series"
+  ]);
 });
 
 test("the home feed requests five titles across five catalogues", () => {
